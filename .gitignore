@@ -1,5 +1,6 @@
 # Local Word exports of the SRS (not versioned)
-docs/word_srs/
+docs/tp1/srs/word_srs/
+docs/aulas/
 
 # BMAD personal settings (each member has their own)
 _bmad/config.user.toml
