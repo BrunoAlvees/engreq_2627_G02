@@ -13,17 +13,21 @@ O núcleo do domínio é a AMAP e os seus membros: todos os outros contextos ref
 
 ![Bounded contexts do FAIR-AMAP (context map)](../../requirements/diagrams/images/DominioContextosEN.png)
 
+O diagrama de classes abaixo mostra os principais conceitos de todo o domínio numa só vista, sem atributos; a cor de cada classe é o seu bounded context.
+
+![Diagrama de classes geral do domínio](DominioGeralEN.png)
+
 | Bounded context | Objetivo | Funcionalidades | Conceitos principais |
 |---|---|---|---|
-| Membership (adesão) | Quem pertence a cada AMAP, com que papel e estado, e com que regras | 3.1 | FAIR (plataforma), AMAP, regras da AMAP, pessoa, adesão, consentimento, pedido de desistência, candidatura de produtor, visita à exploração |
+| Membership (adesão) | Quem pertence a cada AMAP, com que papel e estado, e com que regras | 3.1 | Administrador FAIR, AMAP, regras da AMAP, pessoa, adesão (coprodutor, produtor, gestão da AMAP), consentimento, pedido de desistência, candidatura de produtor, visita à exploração |
 | Catálogo e subscrições | O que cada produtor oferece em cada ciclo e o que cada coprodutor subscreve | 3.2, 3.3 | Perfil do produtor, produto, variante, ciclo, oferta, subscrição, linha de subscrição, exclusão |
 | Entregas | O que acontece em cada data de entrega, para cada coprodutor | 3.4 | Data de entrega, entrega, item entregue, falta, ausência, levantamento, etiqueta do saco |
-| Pagamentos | Quanto paga cada coprodutor, a quem, e o que a FAIR cobra | 3.5 | Regras de pagamento, pedido de pagamento, parte do produtor, pagamento, valor cobrado pela FAIR |
+| Pagamentos | Quanto paga cada coprodutor, a quem, e o que a FAIR cobra | 3.5 | Regras de pagamento, pedido de pagamento, parte do produtor, pagamento, modelo de preços, valor cobrado pela FAIR |
 | Comunicação e comunidade | Notificações, mensagens, documentos e a vida da AMAP como comunidade | 3.6, 3.7, 3.8 | Notificação, aviso, mensagem, notícia, documento, evento, grupo de trabalho, turno da escala, assembleia, feedback, exportação de dados |
 
 ## 5.2 Membership (adesão)
 
-A FAIR gere a plataforma: define o modelo de preços, é a subcontratante no tratamento de dados (NFR-08) e os seus administradores autorizam cada AMAP e atribuem o primeiro gestor (FR-01, FR-06). Uma AMAP regista-se na plataforma e, depois de autorizada, as suas regras (duração do ciclo, entregas experimentais, modo de renovação, destinos do cabaz nas ausências, regras de desistência) são configuradas pela sua própria gestão (FR-01, NFR-24). Uma pessoa pode ter várias adesões: em várias AMAP, ou como produtor e gestão da mesma AMAP (FR-06, FR-07). A adesão tem o papel e o estado, cujo ciclo de vida está nos diagramas de estado da secção 12.2. Os consentimentos guardam a versão e a data de cada documento aceite (FR-05). Um produtor entra através de uma candidatura, normalmente depois de uma visita à exploração (FR-08); um coprodutor que quer sair a meio do período faz um pedido de desistência (FR-07).
+Os administradores FAIR só atuam ao nível da plataforma: autorizam cada AMAP e atribuem o primeiro gestor (FR-01, FR-06). Uma AMAP regista-se na plataforma e, depois de autorizada, as suas regras (duração do ciclo, entregas experimentais, modo de renovação, destinos do cabaz nas ausências, regras de desistência) são configuradas pela sua própria gestão (FR-01, NFR-24). Uma pessoa pode ter várias adesões: em várias AMAP, ou como produtor e gestão da mesma AMAP (FR-06, FR-07). Cada adesão tem um papel, modelado como especialização: coprodutor, produtor ou gestão da AMAP. A adesão tem o estado, cujo ciclo de vida está nos diagramas de estado da secção 12.2. Os consentimentos guardam a versão e a data de cada documento aceite (FR-05). Um produtor entra através de uma candidatura, normalmente depois de uma visita à exploração (FR-08); um coprodutor que quer sair a meio do período faz um pedido de desistência (FR-07).
 
 ![Diagrama de classes – Membership](../../requirements/diagrams/images/DominioMembershipEN.png)
 
@@ -41,7 +45,7 @@ Cada ciclo tem um calendário de datas de entrega por produtor (FR-24). Em cada 
 
 ## 5.5 Pagamentos
 
-As regras de pagamento indicam os meios aceites pela AMAP, a conta de cada produtor e quando é cobrado cada produto (FR-30). Um pedido de pagamento junta, para um coprodutor e um período, as partes de todos os produtores (FR-31). O coprodutor paga-o com um só pagamento, processado pelo prestador licenciado, que transfere a parte de cada produtor; o sistema nunca guarda o dinheiro (FR-32, NFR-19). Os pagamentos feitos fora da plataforma registam-se à mão (FR-32). O valor cobrado pela FAIR é o que a FAIR cobra a cada AMAP por período: uma mensalidade por AMAP mais uma percentagem das transações (FR-34, NFR-21).
+As regras de pagamento indicam os meios aceites pela AMAP, a conta de cada produtor e quando é cobrado cada produto (FR-30). Um pedido de pagamento junta, para um coprodutor e um período, as partes de todos os produtores (FR-31). O coprodutor paga-o com um só pagamento, processado pelo prestador licenciado, que transfere a parte de cada produtor; o sistema nunca guarda o dinheiro (FR-32, NFR-19). Os pagamentos feitos fora da plataforma registam-se à mão (FR-32). O valor cobrado pela FAIR é o que a FAIR cobra a cada AMAP por período, calculado com o modelo de preços definido pela FAIR: uma mensalidade por AMAP mais uma percentagem das transações, quase grátis durante o piloto (FR-34, NFR-21).
 
 ![Diagrama de classes – Pagamentos](../../requirements/diagrams/images/DominioPagamentosEN.png)
 

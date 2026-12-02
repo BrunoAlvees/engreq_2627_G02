@@ -13,17 +13,21 @@ The core of the domain is the AMAP and its members: every other context refers t
 
 ![Bounded contexts of FAIR-AMAP (context map)](../../requirements/diagrams/images/DominioContextosEN.png)
 
+The class diagram below shows the main concepts of the whole domain in a single view, without attributes; the colour of each class is its bounded context.
+
+![Overview class diagram of the domain](DominioGeralEN.png)
+
 | Bounded context | Purpose | Features | Main concepts |
 |---|---|---|---|
-| Membership | Who belongs to each AMAP, with which role and status, and under which rules | 3.1 | FAIR (platform), AMAP, AMAP rules, Person, Membership, Consent, Withdrawal request, Producer application, Farm visit |
+| Membership | Who belongs to each AMAP, with which role and status, and under which rules | 3.1 | FAIR administrator, AMAP, AMAP rules, Person, Membership (Co-producer, Producer, AMAP management), Consent, Withdrawal request, Producer application, Farm visit |
 | Catalogue and subscriptions | What each producer offers in each cycle and what each co-producer subscribes to | 3.2, 3.3 | Producer profile, Product, Variant, Cycle, Offer, Subscription, Subscription line, Exclusion |
 | Deliveries | What happens on each delivery date, for each co-producer | 3.4 | Delivery date, Delivery, Delivered item, Missing item, Absence, Collection, Bag label |
-| Payments | How much each co-producer pays, to whom, and what FAIR charges | 3.5 | Payment rules, Payment request, Producer share, Payment, FAIR charge |
+| Payments | How much each co-producer pays, to whom, and what FAIR charges | 3.5 | Payment rules, Payment request, Producer share, Payment, Pricing model, FAIR charge |
 | Communication and community | Notifications, messages, documents and the life of the AMAP as a community | 3.6, 3.7, 3.8 | Notification, Notice, Message, News post, Document, Event, Working group, Rota shift, Assembly, Feedback, Data export |
 
 ## 5.2 Membership
 
-FAIR runs the platform: it sets the pricing model, is the data processor (NFR-08) and its administrators authorise each AMAP and assign its first manager (FR-01, FR-06). An AMAP is registered on the platform and, once authorised, its rules (cycle length, trial deliveries, renewal mode, absence destinations, withdrawal rules) are configured by its own management (FR-01, NFR-24). A person can hold several memberships: in several AMAPs, or as producer and management of the same AMAP (FR-06, FR-07). The membership carries the role and the status whose life cycle is shown in the state diagrams of section 12.2. Consents keep the version and date of each document accepted (FR-05). A producer joins through an application, usually after a farm visit (FR-08); a co-producer who wants to leave mid-period makes a withdrawal request (FR-07).
+FAIR administrators act only at platform level: they authorise each AMAP and assign its first manager (FR-01, FR-06). An AMAP is registered on the platform and, once authorised, its rules (cycle length, trial deliveries, renewal mode, absence destinations, withdrawal rules) are configured by its own management (FR-01, NFR-24). A person can hold several memberships: in several AMAPs, or as producer and management of the same AMAP (FR-06, FR-07). Each membership has one role, modelled as a specialisation: co-producer, producer or AMAP management. The membership carries the status whose life cycle is shown in the state diagrams of section 12.2. Consents keep the version and date of each document accepted (FR-05). A producer joins through an application to the AMAP, usually after a farm visit (FR-08); a co-producer who wants to leave mid-period makes a withdrawal request (FR-07).
 
 ![Class diagram – Membership](../../requirements/diagrams/images/DominioMembershipEN.png)
 
@@ -41,7 +45,7 @@ Each cycle has a calendar of delivery dates per producer (FR-24). On each date, 
 
 ## 5.5 Payments
 
-Payment rules state the methods accepted by the AMAP, the account of each producer and when each product is charged (FR-30). A payment request groups, for one co-producer and one period, the shares of all producers (FR-31). The co-producer settles it with one payment, processed by the licensed payment provider, which transfers each producer's share; the system never holds the money (FR-32, NFR-19). Payments made outside the platform are recorded manually (FR-32). The FAIR charge is what FAIR charges each AMAP per period: a fee per AMAP plus a percentage of the transactions (FR-34, NFR-21).
+Payment rules state the methods accepted by the AMAP, the account of each producer and when each product is charged (FR-30). A payment request groups, for one co-producer and one period, the shares of all producers (FR-31). The co-producer settles it with one payment, processed by the licensed payment provider, which transfers each producer's share; the system never holds the money (FR-32, NFR-19). Payments made outside the platform are recorded manually (FR-32). The FAIR charge is what FAIR charges each AMAP per period, calculated with the pricing model set by FAIR: a fee per AMAP plus a percentage of the transactions, almost free during the pilot (FR-34, NFR-21).
 
 ![Class diagram – Payments](../../requirements/diagrams/images/DominioPagamentosEN.png)
 

@@ -78,6 +78,16 @@ The first release is for Portuguese AMAPs: none of the solutions analysed has a 
 There are no requirements that do not fit the previous sections. The other non-functional requirements are:
 
 - **constraints** from regulation, the AMAP principles, FAIR's business model and the architecture (NFR-18 to NFR-24): section 2.4;
-- **external interfaces** (notifications, spreadsheet export, payment provider; NFR-15 to NFR-17): section 6.
+- **external interfaces** (notifications, spreadsheet export, payment provider; NFR-15 to NFR-17): table below; their detail is in section 6.
+
+## External interface requirements
+
+*External interface requirements (M = Must, S = Should, C = Could)*
+
+| ID | Requirement | Prio. | Source | Status |
+|---|---|---|---|---|
+| NFR-15 | The system shall send notifications by **email** and, when the user turns them on, as **push** notifications on the phone (through the PWA). *(Could)* It may also send them by **WhatsApp** (or SMS) through the official WhatsApp Business API, with individual messages and not through a bot in a group. | M | D-A, D-C §4.6, E-2 §2, E-3 §9, §12, group decisions of 21/10 and 28/10 (unofficial bots break WhatsApp's rules) | Proposed |
+| NFR-16 | The system shall export data to spreadsheets (CSV/XLSX). | S | E-2 §2 (current Excel) | Proposed |
+| NFR-17 | The system shall be able to integrate with a licensed payment provider (e.g. MB Way) able to split one payment among several producers. | S | Group proposal (based on E-5), CA, PSD2, E-1 | Proposed |
 
 Legal requirements (GDPR and PSD2) are covered by NFR-04 to NFR-08 (section 7.3) and NFR-19 (section 2.4).

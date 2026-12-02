@@ -77,7 +77,7 @@ Ficheiro Word partilhado; PDF em `docs/tp2/sprint1_report/`.
 | R4 | 4 Diagrama de componentes e tabela de tecnologias | D5, T4 | Liane | 08/12 | Por fazer |
 | R5 | 5 Modelo de domínio | T3 | João (modelo do Bruno) | 07/12 | Por fazer |
 | R6 | 6 Diagramas de atividade (6.1 a 6.7), com autorizações e notificações | US correspondentes | Responsável de cada US (6.1 Liane, 6.2 Leonor, 6.3 Jakub, 6.4 Bruno, 6.5 João, 6.6 Leonor, 6.7 João) | 12/12 | Por fazer |
-| R7 | 7 Uma secção por US: texto da US, responsável, story map, justificação da prioridade, critérios de aceitação, screenshots | D2, D3, US1–US7 | Responsável de cada US | 12/12 | Por fazer |
+| R7 | 7 Uma secção por US: texto da US, responsável, story map, justificação da prioridade, critérios de aceitação, screenshots | D2, D3, US1–US7 | US do Produtor – Jakub Piwko; US do Coprodutor e do Gestor da AMAP – João Mata | 12/12 | Por fazer |
 | R8 | 8 Requisitos não funcionais e como foram resolvidos | D7, R4, implementação | Jakub (pergunta a cada responsável de US) | 12/12 | Por fazer |
 | R9 | 9 Utilização de IA (a partir do [ai-usage-log.md](ai-usage-log.md)) | — | Liane | 12/12 | Por fazer |
 | R10 | 10 Conclusão: retrospetiva, estado final de cada US, plano do Sprint 2 | Sprint Review | Scrum Master | 13/12 | Por fazer |
