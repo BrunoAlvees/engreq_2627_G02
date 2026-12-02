@@ -77,7 +77,7 @@ Shared Word file; PDF in `docs/tp2/sprint1_report/`.
 | R4 | 4 Component diagram and technology table | D5, T4 | | | To do |
 | R5 | 5 Domain model | T3 | | | To do |
 | R6 | 6 Activity diagrams (6.1 to 6.7), with authorisations and notifications | Matching US | | | To do |
-| R7 | 7 One section per US: US text, owner, story map, prioritisation rationale, acceptance criteria, screenshots | D2, D3, US1–US7 | Each US owner | | To do |
+| R7 | 7 One section per US: US text, owner, story map, prioritisation rationale, acceptance criteria, screenshots | D2, D3, US1–US7 | Producer US - Jakub Piwko ; Co-producer US and AMAP Manager US - Joao Mata| | To do |
 | R8 | 8 Non-functional requirements and how they were addressed | D7, implementation | | | To do |
 | R9 | 9 Use of AI (from [ai-usage-log.md](ai-usage-log.md)) | — | | | To do |
 | R10 | 10 Conclusion: retrospective, final status of each US, Sprint 2 plan | Sprint Review | | | To do |
