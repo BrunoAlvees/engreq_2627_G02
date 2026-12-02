@@ -78,6 +78,16 @@ A primeira versão é para AMAPs portuguesas: nenhuma das soluções analisadas 
 Não há requisitos que não caibam nas secções anteriores. Os restantes requisitos não funcionais são:
 
 - **restrições** da regulamentação, dos princípios das AMAP, do modelo de negócio da FAIR e da arquitetura (NFR-18 a NFR-24): secção 2.4;
-- **interfaces externas** (notificações, exportação para folha de cálculo, prestador de pagamentos; NFR-15 a NFR-17): secção 6.
+- **interfaces externas** (notificações, exportação para folha de cálculo, prestador de pagamentos; NFR-15 a NFR-17): tabela abaixo; o detalhe está na secção 6.
+
+## Requisitos de interfaces externas
+
+*Requisitos de interfaces externas (M = Must, S = Should, C = Could)*
+
+| ID | Requisito | Prio. | Fonte | Estado |
+|---|---|---|---|---|
+| NFR-15 | O sistema deve enviar notificações por **email** e, quando o utilizador as ativar, por **push** no telemóvel (através da PWA). *(Could)* Pode também enviar por **WhatsApp** (ou SMS) através da API oficial do WhatsApp Business, com mensagens individuais e não através de um bot num grupo. | M | D-A, D-C §4.6, E-2 §2, E-3 §9, §12, decisões do grupo de 21/10 e 28/10 (os bots não oficiais violam as regras do WhatsApp) | Proposto |
+| NFR-16 | O sistema deve exportar dados para folha de cálculo (CSV/XLSX). | S | E-2 §2 (Excel atual) | Proposto |
+| NFR-17 | O sistema deve poder integrar-se com um prestador de pagamentos licenciado (ex.: MB Way), capaz de dividir um pagamento por vários produtores. | S | Proposta do grupo (a partir de E-5), CA, PSD2, E-1 | Proposto |
 
 Os requisitos legais (RGPD e PSD2) estão cobertos pelos NFR-04 a NFR-08 (secção 7.3) e pelo NFR-19 (secção 2.4).
