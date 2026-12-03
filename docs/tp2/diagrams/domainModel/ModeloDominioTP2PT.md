@@ -1,7 +1,7 @@
 # Modelo de domínio – TP2, Sprint 1
 
 **Autor:** Bruno Alves · **Atualizado em:** 02/12/2026 · **Estado:** validado com o professor em 02/12/2026 (catálogo e produtor); falta validar com o cliente as perguntas abertas
-**Âmbito:** o necessário para as 7 US do Sprint 1 ([enunciado](../briefs/engreq_tp2_2026_27.pdf), secção 1.3). Responde à tarefa T3 do [plano do Sprint 1](Sprint1PlanoPT.md) e às [recomendações da defesa do TP1](recommendations/RecomendacoesDefesaTP1PT.md) (pontos 1 a 4 e 6).
+**Âmbito:** o necessário para as 7 US do Sprint 1 ([enunciado](../../../briefs/engreq_tp2_2026_27.pdf), secção 1.3). Responde à tarefa T3 do [plano do Sprint 1](../../Sprint1PlanEN.md) e às [recomendações da defesa do TP1](../../recommendations/RecomendacoesDefesaTP1PT.md) (pontos 1 a 4 e 6).
 **Ficheiros:** [diagrama editável (draw.io)](DomainModelTP2EN.drawio) · [imagem](DomainModelTP2EN.png) · [PDF](ModeloDominioTP2.pdf) · [Word com explicação](ModeloDominioTP2.docx)
 
 ![Modelo de domínio do Sprint 1](DomainModelTP2EN.png)

@@ -37,7 +37,7 @@ was produced, what the group changed.
 
 ## Repository conventions
 
-- Documents for the report: Markdown, **PT and EN** versions (suffix `PT` / `EN`).
-  BMAD planning/implementation artifacts can be English only.
+- TP2 documents (report sections, plans, BMAD artifacts): Markdown, **English only**
+  (suffix `EN`). TP1 documents keep their existing PT and EN versions.
 - Do not edit or delete other members' files without being asked.
 - Never `git push` or commit unless the member explicitly asks.

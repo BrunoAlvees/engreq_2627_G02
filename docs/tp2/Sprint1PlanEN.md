@@ -12,7 +12,7 @@ Take these first: the tasks in sections 2 and 3 depend on them.
 
 | # | Decision | Options / notes | What the group decided | Date |
 |---|---|---|---|---|
-| D1 | Who is the Scrum Master in Sprint 1 | May change in Sprint 2 (brief, 1.2) | | |
+| D1 | Who is the Scrum Master in Sprint 1 | May change in Sprint 2 (brief, 1.2) | Bruno | 02/12 |
 | D2 | Split of the 7 user stories among members | One main owner per US; the report asks for the owner of each US (5a) | Proposal: US1 and US3 Leonor · US2 Liane · US4 Jakub · US5 Bruno · US6 and US7 João (see section 5) | |
 | D3 | Story map and priorities (MVP / MVI1 / MVI2 / Backlog) | Story mapping technique from classes TP6/TP7; every priority must be justified | | |
 | D4 | Prioritisation technique to combine with the story map | E.g. MoSCoW, RICE (class TP5) | | |
@@ -75,13 +75,13 @@ Shared Word file; PDF in `docs/tp2/sprint1_report/`.
 | R2 | 2 Scrum process: roles and events (planning, dailies, client, lecturer validations, review) | D1, T1 | Scrum Master | 12/12 | To do |
 | R3 | 3 Story map, product backlog and prioritisation technique | D3, D4, T2 | Jakub | 08/12 | To do |
 | R4 | 4 Component diagram and technology table | D5, T4 | Liane | 08/12 | To do |
-| R5 | 5 Domain model | T3 | João (model by Bruno) | 07/12 | To do |
+| R5 | 5 Domain model | T3 | Bruno | 07/12 | In progress ([draft](diagrams/domainModel/DomainModelTP2EN.md)) |
 | R6 | 6 Activity diagrams (6.1 to 6.7), with authorisations and notifications | Matching US | Owner of each US (6.1 Liane, 6.2 Leonor, 6.3 Jakub, 6.4 Bruno, 6.5 João, 6.6 Leonor, 6.7 João) | 12/12 | To do |
-| R7 | 7 One section per US: US text, owner, story map, prioritisation rationale, acceptance criteria, screenshots | D2, D3, US1–US7 | Producer US - Jakub Piwko ; Co-producer US and AMAP Manager US - Joao Mata | 12/12 | To do |
+| R7 | 7 One section per US: US text, owner, story map, prioritisation rationale, acceptance criteria, screenshots | D2, D3, US1–US7 | Owner of each US | 12/12 | To do |
 | R8 | 8 Non-functional requirements and how they were addressed | D7, R4, implementation | Jakub (asks each US owner) | 12/12 | To do |
 | R9 | 9 Use of AI (from [ai-usage-log.md](ai-usage-log.md)) | — | Liane | 12/12 | To do |
 | R10 | 10 Conclusion: retrospective, final status of each US, Sprint 2 plan | Sprint Review | Scrum Master | 13/12 | To do |
-| R11 | 11 Appendices: full prompts, Daily Scrum logs, endpoint list | — | Scrum Master (dailies); everyone (prompts) | 13/12 | To do |
+| R11 | 11 Appendices: Daily Scrum logs, endpoint list | — | Scrum Master | 13/12 | To do |
 | R12 | Delete every "[Guidance – delete before submission]" note and export the final PDF | R1–R11 | Liane | 13/12 | To do |
 
 ### 3.4 Throughout the sprint
@@ -90,7 +90,7 @@ Shared Word file; PDF in `docs/tp2/sprint1_report/`.
 |---|---|---|---|
 | C1 | Record each Daily Scrum (date, attendees, blockers) for the appendices | Scrum Master | To do |
 | C2 | Record every use of AI in [ai-usage-log.md](ai-usage-log.md) | Everyone | In progress |
-| C3 | Show models and requirements to the lecturer in class and record the feedback (recommendation 7) | Liane | To do |
+| C3 | Show models and requirements to the lecturer in class and record the feedback (recommendation 7) | Everyone | To do |
 | C4 | Prepare the Sprint Review presentation for the PO and the client | Scrum Master, with everyone | To do |
 
 ## 4. Dates
@@ -110,10 +110,10 @@ Liane's proposal to discuss at Sprint Planning: none of this is decided. It buil
 
 | Member | User stories | Other tasks | Why |
 |---|---|---|---|
-| Bruno | US5 | Domain model (T3), code project (T5) | Wrote the requirements and the domain model in TP1 and installed BMAD; US5 (calculation with balances) is the most technical. T3 and T5 block everyone, so he has no report section |
-| João | US6, US7 | Authentication and roles (T6), early in the sprint; section 5 (domain model) | Wrote use cases RF05–RF08, the reports and the data model in TP1; US6 and US7 start late, so he does T6 and section 5 first |
+| Bruno | US5 | Domain model (T3) and section 5, code project (T5) | Wrote the requirements and the domain model in TP1 and installed BMAD; US5 (calculation with balances) is the most technical. T3 and T5 block everyone; section 5 is already drafted with the model |
+| João | US6, US7 | Authentication and roles (T6), early in the sprint | Wrote use cases RF05–RF08, the reports and the data model in TP1; US6 and US7 start late, so he does T6 first |
 | Leonor | US1, US3 | — | Wrote the SRS interfaces (section 6); catalogue and offer follow each other and are the most UI-heavy screens |
 | Jakub | US4 | Product backlog and story map (T2, section 3), NFRs (section 8) | Wrote the backlog and the glossary in TP1, and collected everyone's hours for SRS 10.3; section 8 needs input from every US owner |
-| Liane | US2 | Report coordination (R12), component diagram and technologies (T4, section 4), AI (R9), lecturer validations (C3) | Built the report structure, the introduction and this plan; US2 is done early and blocks no one; the component diagram is ready by 08/12 so section 8 can refer to it |
+| Liane | US2 | Report coordination (R12), component diagram and technologies (T4, section 4), AI (R9) | Built the report structure, the introduction and this plan; US2 is done early and blocks no one; the component diagram is ready by 08/12 so section 8 can refer to it |
 
-The Scrum Master (D1) keeps the Daily Scrum log, section 2 and the conclusion. Due dates are proposed so that each US is ready before the ones that depend on it.
+The Scrum Master (D1: Bruno, decided in class on 02/12) keeps the Daily Scrum log, section 2 and the conclusion. Due dates are proposed so that each US is ready before the ones that depend on it.

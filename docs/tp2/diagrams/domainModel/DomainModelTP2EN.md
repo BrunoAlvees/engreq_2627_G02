@@ -1,7 +1,7 @@
 # Domain model – TP2, Sprint 1
 
 **Author:** Bruno Alves · **Updated:** 02/12/2026 · **Status:** validated with the professor on 02/12/2026 (catalogue and producer); open questions still to validate with the client
-**Scope:** what the 7 Sprint 1 user stories need ([brief](../briefs/engreq_tp2_2026_27.pdf), section 1.3). Answers task T3 of the [Sprint 1 plan](Sprint1PlanEN.md) and the [TP1 defence recommendations](recommendations/RecomendacoesDefesaTP1PT.md) (points 1 to 4 and 6).
+**Scope:** what the 7 Sprint 1 user stories need ([brief](../../../briefs/engreq_tp2_2026_27.pdf), section 1.3). Answers task T3 of the [Sprint 1 plan](../../Sprint1PlanEN.md) and the [TP1 defence recommendations](../../recommendations/RecomendacoesDefesaTP1PT.md) (points 1 to 4 and 6).
 **Files:** [editable diagram (draw.io)](DomainModelTP2EN.drawio) · [image](DomainModelTP2EN.png) · [PDF](ModeloDominioTP2.pdf) · [Word with explanation (PT)](ModeloDominioTP2.docx)
 
 ![Sprint 1 domain model](DomainModelTP2EN.png)
