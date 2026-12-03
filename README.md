@@ -4,6 +4,7 @@ FAIR-AMAP: platform to support AMAPs/CSAs (pilot: AMAP Porto).
 
 - **TP1:** SRS in [`docs/tp1/srs/`](docs/tp1/srs/)
 - **TP2:** MVP implementation, brief in [`docs/briefs/engreq_tp2_2026_27.pdf`](docs/briefs/engreq_tp2_2026_27.pdf)
+- **Code:** [`app/`](app/README.md) (TypeScript, Express, React, PostgreSQL)
 - Professor feedback after TP1: [`docs/tp2/recommendations/RecomendacoesDefesaTP1PT.md`](docs/tp2/recommendations/RecomendacoesDefesaTP1PT.md)
 
 ## 🤖 Implementation with AI: BMAD Method

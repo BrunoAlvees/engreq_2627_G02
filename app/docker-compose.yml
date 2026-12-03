@@ -1,0 +1,14 @@
+# Local PostgreSQL for development. Start with: npm run db:up
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: fairamap
+      POSTGRES_PASSWORD: fairamap
+      POSTGRES_DB: fairamap
+    ports:
+      - "5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+volumes:
+  db-data:
