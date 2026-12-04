@@ -7,3 +7,87 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+// ---- US1: product catalogue ------------------------------------------------------------------
+
+enum Unit {
+  KG
+  G
+  L
+  ML
+  UNIT
+  DOZEN
+  BUNCH
+}
+
+// A producer is a farm (an organisation), not a person.
+model Producer {
+  id           String        @id
+  name         String
+  products     Product[]
+  simpleOffers SimpleOffer[]
+  baskets      Basket[]
+}
+
+model ProductFamily {
+  id    String        @id
+  name  String
+  types ProductType[]
+}
+
+model ProductType {
+  id       String        @id
+  name     String
+  familyId String
+  family   ProductFamily @relation(fields: [familyId], references: [id])
+  products Product[]
+}
+
+// Product = what is produced (potato).
+model Product {
+  id           String        @id
+  producerId   String
+  name         String
+  description  String
+  photoUrl     String
+  typeId       String
+  producer     Producer      @relation(fields: [producerId], references: [id])
+  type         ProductType   @relation(fields: [typeId], references: [id])
+  simpleOffers SimpleOffer[]
+}
+
+// SimpleOffer = one product in one packaging, with a reference price in euro cents.
+model SimpleOffer {
+  id                  String       @id
+  producerId          String
+  productId           String
+  packagingAmount     Decimal      @db.Decimal(12, 3)
+  packagingUnit       Unit
+  referencePriceCents Int
+  producer            Producer     @relation(fields: [producerId], references: [id])
+  product             Product      @relation(fields: [productId], references: [id])
+  basketLines         BasketLine[]
+}
+
+// Basket = composite offer; its composition is a list of lines (SimpleOffer x quantity).
+model Basket {
+  id                  String       @id
+  producerId          String
+  name                String
+  description         String
+  photoUrl            String
+  referencePriceCents Int
+  producer            Producer     @relation(fields: [producerId], references: [id])
+  composition         BasketLine[]
+}
+
+model BasketLine {
+  basketId      String
+  simpleOfferId String
+  amount        Decimal     @db.Decimal(12, 3)
+  unit          Unit
+  basket        Basket      @relation(fields: [basketId], references: [id], onDelete: Cascade)
+  simpleOffer   SimpleOffer @relation(fields: [simpleOfferId], references: [id])
+
+  @@id([basketId, simpleOfferId])
+}

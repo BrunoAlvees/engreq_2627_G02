@@ -1,22 +1,8 @@
-import { useEffect, useState } from 'react'
+import Catalogue from './catalogue/Catalogue.tsx'
 
-// Start page: shows whether the API answers. Each user story adds its own screens.
+// Each user story adds its own screens. US1: the producer's product catalogue.
 function App() {
-  const [api, setApi] = useState('checking…')
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((body) => setApi(body.status))
-      .catch(() => setApi('not reachable'))
-  }, [])
-
-  return (
-    <main>
-      <h1>FAIR-AMAP</h1>
-      <p>API: {api}</p>
-    </main>
-  )
+  return <Catalogue />
 }
 
 export default App
