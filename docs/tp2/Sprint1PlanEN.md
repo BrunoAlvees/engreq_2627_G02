@@ -35,7 +35,7 @@ Proposal for the group to review: these are points the brief leaves open. Before
 | Q4 | Are the amounts to pay/receive based on subscribed or on delivered quantities? | US5, US6 | Nothing found || **Answered by the brief** (05/12): "tendo em conta as subscrições realizadas e os pagamentos realizados" (US5): subscribed quantities and payments made |
 | Q5 | Is there a limit to how much delivered quantities can differ from subscribed ones? Who must be informed? | US6 | FR-26 covers recording shortages, compensations and actual delivered quantities; no limit is defined || **Answered by the brief** (05/12): changes may be "positivas e negativas" (US6); no limit is set |
 | Q6 | Which KPIs are mandatory in Sprint 1, beyond the two examples in the brief? | US7 | FR-43 (RF08) covers social and environmental indicators, priority Could; the US7 management KPIs are different || **Answered by the brief** (05/12): the two examples in US7 (value delivered per producer; average value subscribed per co-producer, per delivery and per period); others go to the backlog |
-| Q7 | In US7, is the "Manager" the AMAP Manager or a platform (FAIR) manager? | US7 | Nothing found || **Assumption** (05/12): the AMAP Manager, as in the other US; confirm with the client together with Q3 |
+| Q7 | In US7, is the "Manager" the AMAP Manager or a platform (FAIR) manager? | US7 | Nothing found || **Decided by the group** (05/12): the AMAP Manager, as in the other US |
 
 ## 3. Tasks
 
