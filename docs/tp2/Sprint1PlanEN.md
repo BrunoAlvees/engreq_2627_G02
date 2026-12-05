@@ -15,7 +15,7 @@ Take these first: the tasks in sections 2 and 3 depend on them.
 | D1 | Who is the Scrum Master in Sprint 1 | May change in Sprint 2 (brief, 1.2) | Bruno | 02/12 |
 | D2 | Split of the 7 user stories among members | One main owner per US; the report asks for the owner of each US (5a) | US1 and US3 Leonor · US2 Liane · US4 Jakub · US5 Bruno · US6 and US7 João (proposal in section 5 accepted) | 02/12 |
 | D3 | Story map and priorities (MVP / MVI1 / MVI2 / Backlog) | Story mapping technique from classes TP6/TP7; every priority must be justified | | |
-| D4 | Prioritisation technique to combine with the story map | E.g. MoSCoW, RICE (class TP5) | | |
+| D4 | Prioritisation technique to combine with the story map | E.g. MoSCoW, RICE (class TP5) | MoSCoW (Must / Should / Could / Won't), as in TP1 | 05/12 |
 | D5 | Technologies (frontend, backend, database, notifications) | Must be freely accessible ("de livre acesso", free of charge) and the API must follow REST; justify each choice | TypeScript · Node + Express (REST API) · React + Vite · PostgreSQL + Prisma · Vitest + Supertest; rationale in [TechStackEN.md](TechStackEN.md) | 02/12 |
 | D6 | Architecture (components of the solution) | Basis for the component diagram (defence recommendation 5) | | |
 | D7 | Which SRS NFRs are in scope for Sprint 1 | E.g. NFR-22 (multi-AMAP) is a goal in the brief; NFR-12 (weak network) matches the brief's example | | |
