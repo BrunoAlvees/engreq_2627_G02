@@ -29,13 +29,13 @@ Proposal for the group to review: these are points the brief leaves open. Before
 
 | # | Question | US | What TP1 already says | Answer (date) |
 |---|---|---|---|---|
-| Q1 | Is the content of a composite product (basket) fixed in the catalogue, or does it change on each delivery date? | US1, US3 | [RF04](../tp1/requirements/RF04_CalendarioEntregasEN.md) places the basket content in each delivery: suggests it changes, to confirm | |
-| Q2 | Which payment methods and instalment options must exist (e.g. full, monthly, per delivery)? | US3, US4 | [RF05](../tp1/requirements/RF05_PagamentosFaturacaoEN.md) describes current practice (monthly fee, meat after weighing, mushrooms at each delivery) | |
-| Q3 | What exactly is the balance carried over from previous periods (credit, debt, both)? | US5 | Nothing found | |
-| Q4 | Are the amounts to pay/receive based on subscribed or on delivered quantities? | US5, US6 | Nothing found | |
-| Q5 | Is there a limit to how much delivered quantities can differ from subscribed ones? Who must be informed? | US6 | FR-26 covers recording shortages, compensations and actual delivered quantities; no limit is defined | |
-| Q6 | Which KPIs are mandatory in Sprint 1, beyond the two examples in the brief? | US7 | FR-43 (RF08) covers social and environmental indicators, priority Could; the US7 management KPIs are different | |
-| Q7 | In US7, is the "Manager" the AMAP Manager or a platform (FAIR) manager? | US7 | Nothing found | |
+| Q1 | Is the content of a composite product (basket) fixed in the catalogue, or does it change on each delivery date? | US1, US3 | [RF04](../tp1/requirements/RF04_CalendarioEntregasEN.md) places the basket content in each delivery: suggests it changes, to confirm || **Answered** (professor, 02/12): it changes; one BasketComposition per delivery date (domain model D4) |
+| Q2 | Which payment methods and instalment options must exist (e.g. full, monthly, per delivery)? | US3, US4 | [RF05](../tp1/requirements/RF05_PagamentosFaturacaoEN.md) describes current practice (monthly fee, meat after weighing, mushrooms at each delivery) || **Answered by the brief** (05/12): each producer defines its own payment options, full or in instalments (US3); the co-producer picks one of them (US4). No fixed list |
+| Q3 | What exactly is the balance carried over from previous periods (credit, debt, both)? | US5 | Nothing found || **Open: ask the client.** Working assumption: the difference between delivered (US6) and subscribed becomes a balance for the next period, in favour of or against the co-producer |
+| Q4 | Are the amounts to pay/receive based on subscribed or on delivered quantities? | US5, US6 | Nothing found || **Answered by the brief** (05/12): "tendo em conta as subscrições realizadas e os pagamentos realizados" (US5): subscribed quantities and payments made |
+| Q5 | Is there a limit to how much delivered quantities can differ from subscribed ones? Who must be informed? | US6 | FR-26 covers recording shortages, compensations and actual delivered quantities; no limit is defined || **Answered by the brief** (05/12): changes may be "positivas e negativas" (US6); no limit is set |
+| Q6 | Which KPIs are mandatory in Sprint 1, beyond the two examples in the brief? | US7 | FR-43 (RF08) covers social and environmental indicators, priority Could; the US7 management KPIs are different || **Answered by the brief** (05/12): the two examples in US7 (value delivered per producer; average value subscribed per co-producer, per delivery and per period); others go to the backlog |
+| Q7 | In US7, is the "Manager" the AMAP Manager or a platform (FAIR) manager? | US7 | Nothing found || **Assumption** (05/12): the AMAP Manager, as in the other US; confirm with the client together with Q3 |
 
 ## 3. Tasks
 
