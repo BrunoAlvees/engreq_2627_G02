@@ -52,10 +52,7 @@ export default function Catalogue() {
 
   const field = (form: HTMLFormElement, name: string) => (form.elements.namedItem(name) as HTMLInputElement).value
   const cents = (v: string) => Math.round(Number(v.replace(',', '.')) * 100)
-  const offerLabel = (id: string) => {
-    const o = data.simple.find((s) => s.id === id)
-    return o ? `${o.product?.name ?? '?'} ${o.packaging.amount} ${o.packaging.unit}` : id
-  }
+  const productName = (id: string) => products.find((p) => p.id === id)?.name ?? id
 
   const onProducer = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -111,14 +108,14 @@ export default function Catalogue() {
   const onBasket = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget
-    const composition = data.simple
-      .map((o) => ({
-        simpleOfferId: o.id,
-        amount: Number(field(form, `qty-${o.id}`) || 0),
-        unit: field(form, `unit-${o.id}`) as Unit,
+    const composition = products
+      .map((p) => ({
+        productId: p.id,
+        amount: Number(field(form, `qty-${p.id}`) || 0),
+        unit: field(form, `unit-${p.id}`) as Unit,
       }))
       .filter((l) => l.amount > 0)
-      .map((l) => ({ simpleOfferId: l.simpleOfferId, quantity: { amount: l.amount, unit: l.unit } }))
+      .map((l) => ({ productId: l.productId, quantity: { amount: l.amount, unit: l.unit } }))
     void run(async () => {
       await api.createBasket(producerId, {
         name: field(form, 'name'),
@@ -208,12 +205,12 @@ export default function Catalogue() {
               <input name="price" placeholder="Reference price (€)" required />
               <fieldset>
                 <legend>Composition (leave 0 to skip)</legend>
-                {data.simple.length === 0 && <p className="muted">Add simple offers first.</p>}
-                {data.simple.map((o) => (
-                  <div className="row" key={o.id}>
-                    <span>{offerLabel(o.id)}</span>
-                    <input name={`qty-${o.id}`} type="number" step="any" min="0" defaultValue="0" aria-label="Quantity" />
-                    <select name={`unit-${o.id}`} defaultValue={o.packaging.unit} aria-label="Unit">
+                {products.length === 0 && <p className="muted">Add products first.</p>}
+                {products.map((p) => (
+                  <div className="row" key={p.id}>
+                    <span>{p.name}</span>
+                    <input name={`qty-${p.id}`} type="number" step="any" min="0" defaultValue="0" aria-label="Quantity" />
+                    <select name={`unit-${p.id}`} defaultValue="KG" aria-label="Unit">
                       {UNITS.map((u) => (<option key={u}>{u}</option>))}
                     </select>
                   </div>
@@ -244,7 +241,7 @@ export default function Catalogue() {
                   <p><b>{euros(b.referencePrice.cents)}</b></p>
                   <ul>
                     {b.composition.map((l) => (
-                      <li key={l.simpleOfferId}>{l.quantity.amount} {l.quantity.unit} · {offerLabel(l.simpleOfferId)}</li>
+                      <li key={l.productId}>{l.quantity.amount} {l.quantity.unit} · {productName(l.productId)}</li>
                     ))}
                   </ul>
                 </article>

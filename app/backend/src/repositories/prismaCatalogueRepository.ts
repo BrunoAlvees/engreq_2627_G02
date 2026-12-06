@@ -110,7 +110,7 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
         referencePriceCents: b.referencePrice.cents,
         composition: {
           create: b.composition.map((l) => ({
-            simpleOfferId: l.simpleOfferId,
+            productId: l.productId,
             amount: l.quantity.amount,
             unit: l.quantity.unit,
           })),
@@ -132,7 +132,7 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
           referencePriceCents: b.referencePrice.cents,
           composition: {
             create: b.composition.map((l) => ({
-              simpleOfferId: l.simpleOfferId,
+              productId: l.productId,
               amount: l.quantity.amount,
               unit: l.quantity.unit,
             })),
@@ -163,7 +163,7 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
         photoUrl: r.photoUrl,
         referencePrice: { cents: r.referencePriceCents, currency: 'EUR' },
         composition: r.composition.map((l) => ({
-          simpleOfferId: l.simpleOfferId,
+          productId: l.productId,
           quantity: { amount: Number(l.amount), unit: l.unit },
         })),
       }),

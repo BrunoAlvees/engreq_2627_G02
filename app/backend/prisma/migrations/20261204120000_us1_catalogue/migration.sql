@@ -68,11 +68,11 @@ CREATE TABLE "Basket" (
 -- CreateTable
 CREATE TABLE "BasketLine" (
     "basketId" TEXT NOT NULL,
-    "simpleOfferId" TEXT NOT NULL,
+    "productId" TEXT NOT NULL,
     "amount" DECIMAL(12,3) NOT NULL,
     "unit" "Unit" NOT NULL,
 
-    CONSTRAINT "BasketLine_pkey" PRIMARY KEY ("basketId","simpleOfferId")
+    CONSTRAINT "BasketLine_pkey" PRIMARY KEY ("basketId","productId")
 );
 
 -- AddForeignKey
@@ -97,5 +97,5 @@ ALTER TABLE "Basket" ADD CONSTRAINT "Basket_producerId_fkey" FOREIGN KEY ("produ
 ALTER TABLE "BasketLine" ADD CONSTRAINT "BasketLine_basketId_fkey" FOREIGN KEY ("basketId") REFERENCES "Basket"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "BasketLine" ADD CONSTRAINT "BasketLine_simpleOfferId_fkey" FOREIGN KEY ("simpleOfferId") REFERENCES "SimpleOffer"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "BasketLine" ADD CONSTRAINT "BasketLine_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 

@@ -205,17 +205,17 @@ export class CatalogueService {
     const seen = new Set<string>();
     const composition: BasketLine[] = [];
     for (const [i, raw] of input.composition.entries()) {
-      const simpleOfferId = text((raw as { simpleOfferId?: unknown })?.simpleOfferId, `composition[${i}].simpleOfferId`);
+      const productId = text((raw as { productId?: unknown })?.productId, `composition[${i}].productId`);
       const lineQuantity = quantity((raw as { quantity?: unknown })?.quantity, `composition[${i}].quantity`);
-      if (seen.has(simpleOfferId)) {
-        throw invalid('DUPLICATE_LINE', `composition[${i}] repeats an offer already in the basket`);
+      if (seen.has(productId)) {
+        throw invalid('DUPLICATE_LINE', `composition[${i}] repeats a product already in the basket`);
       }
-      seen.add(simpleOfferId);
-      const offer = await this.repo.findSimpleOffer(simpleOfferId);
-      if (!offer || offer.producerId !== producerId) {
-        throw invalid('UNKNOWN_OFFER', `composition[${i}].simpleOfferId is not an offer of this producer`);
+      seen.add(productId);
+      const product = await this.repo.findProduct(productId);
+      if (!product || product.producerId !== producerId) {
+        throw invalid('UNKNOWN_PRODUCT', `composition[${i}].productId is not a product of this producer`);
       }
-      composition.push({ simpleOfferId, quantity: lineQuantity });
+      composition.push({ productId, quantity: lineQuantity });
     }
     return { producerId, name, description, photoUrl: photo, referencePrice, composition };
   }

@@ -44,7 +44,7 @@ export interface Basket {
   description: string
   photoUrl: string
   referencePrice: Money
-  composition: { simpleOfferId: string; quantity: Quantity }[]
+  composition: { productId: string; quantity: Quantity }[]
 }
 export interface Catalogue {
   simple: SimpleOffer[]
@@ -80,7 +80,7 @@ export const api = {
       description: string
       photoUrl: string
       referencePrice: { cents: number }
-      composition: { simpleOfferId: string; quantity: Quantity }[]
+      composition: { productId: string; quantity: Quantity }[]
     },
   ) => call<Basket>('POST', `/producers/${pid}/baskets`, body),
   catalogue: (pid: string) => call<Catalogue>('GET', `/producers/${pid}/catalogue`),

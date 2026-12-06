@@ -52,13 +52,16 @@ export interface SimpleOffer {
   referencePrice: Money;
 }
 
+// A basket line points to a Product (not to a SimpleOffer): "2 kg of potato". So KPIs and the harvest
+// list count products directly (domain model D4, Bruno 03/12).
 export interface BasketLine {
-  simpleOfferId: string;
+  productId: string;
   quantity: Quantity;
 }
 
-// Basket = composite offer. ASSUMPTION A1 (client question Q1 still open): the composition is stored on
-// the basket itself; the domain model's one-composition-per-delivery-date arrives with the offer (US3).
+// Basket = composite offer. Q1 was answered (professor, 02/12): the content changes on each delivery, so the
+// domain model has one BasketComposition per delivery date. Dates only exist with US2, so for now the lines
+// are stored on the basket itself (ASSUMPTION A1); they already point to a Product.
 export interface Basket {
   id: string;
   producerId: string;

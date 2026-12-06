@@ -62,22 +62,26 @@ describe('AC1 simple offer: a producer defines a simple product with packaging a
   });
 });
 
-describe('AC2 composite offer: a producer defines a basket made of its simple offers', () => {
+describe('AC2 composite offer: a producer defines a basket made of products with quantities', () => {
   it('creates a basket with name, description, photo, price and composition', async () => {
-    const potato = await newSimpleOffer(producerId, await newProduct(producerId, 'Potato'));
-    const onion = await newSimpleOffer(producerId, await newProduct(producerId, 'Onion'), { amount: 1, unit: 'BUNCH' }, 90);
+    const potato = await newProduct(producerId, 'Potato');
+    const onion = await newProduct(producerId, 'Onion');
     const res = await post(`/api/producers/${producerId}/baskets`, {
       name: 'Farm basket',
       description: 'Seasonal vegetables',
       photoUrl: PHOTO,
       referencePrice: { cents: 1600 },
       composition: [
-        { simpleOfferId: potato, quantity: { amount: 2, unit: 'KG' } },
-        { simpleOfferId: onion, quantity: { amount: 3, unit: 'BUNCH' } },
+        { productId: potato, quantity: { amount: 2, unit: 'KG' } },
+        { productId: onion, quantity: { amount: 3, unit: 'UNIT' } },
       ],
     });
     expect(res.status).toBe(201);
-    expect(res.body.composition).toHaveLength(2);
+    // each line is "product x quantity" (e.g. 2 kg of potato), not an offer
+    expect(res.body.composition).toEqual([
+      { productId: potato, quantity: { amount: 2, unit: 'KG' } },
+      { productId: onion, quantity: { amount: 3, unit: 'UNIT' } },
+    ]);
 
     const catalogue = await request(app).get(`/api/producers/${producerId}/catalogue`);
     expect(catalogue.body.composite).toHaveLength(1);
@@ -133,7 +137,7 @@ describe('AC4 price and units: positive euro cents, positive quantity, known uni
   });
 });
 
-describe('AC5 basket composition: at least one line, no repeats, only the producer\'s own offers', () => {
+describe('AC5 basket composition: at least one line, no repeats, only the producer\'s own products', () => {
   const basket = (composition: unknown) => ({
     name: 'Farm basket',
     description: 'Seasonal vegetables',
@@ -148,18 +152,25 @@ describe('AC5 basket composition: at least one line, no repeats, only the produc
     expect(res.body.error.code).toBe('EMPTY_COMPOSITION');
   });
 
-  it('rejects the same offer twice in one basket', async () => {
-    const offer = await newSimpleOffer(producerId, await newProduct(producerId));
-    const line = { simpleOfferId: offer, quantity: { amount: 1, unit: 'KG' } };
+  it('rejects the same product twice in one basket', async () => {
+    const product = await newProduct(producerId);
+    const line = { productId: product, quantity: { amount: 1, unit: 'KG' } };
     const res = await post(`/api/producers/${producerId}/baskets`, basket([line, line]));
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('DUPLICATE_LINE');
   });
 
-  it('rejects an offer that does not exist', async () => {
-    const res = await post(`/api/producers/${producerId}/baskets`, basket([{ simpleOfferId: 'nope', quantity: { amount: 1, unit: 'KG' } }]));
+  it('rejects a product that does not exist', async () => {
+    const res = await post(`/api/producers/${producerId}/baskets`, basket([{ productId: 'nope', quantity: { amount: 1, unit: 'KG' } }]));
     expect(res.status).toBe(422);
-    expect(res.body.error.code).toBe('UNKNOWN_OFFER');
+    expect(res.body.error.code).toBe('UNKNOWN_PRODUCT');
+  });
+
+  it('rejects a line quantity of zero', async () => {
+    const product = await newProduct(producerId);
+    const res = await post(`/api/producers/${producerId}/baskets`, basket([{ productId: product, quantity: { amount: 0, unit: 'KG' } }]));
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('INVALID_QUANTITY');
   });
 });
 
@@ -167,7 +178,7 @@ describe('AC6 each producer has its own catalogue (a basket belongs to one produ
   it('does not let a producer sell, or put in a basket, another producer\'s product', async () => {
     const other = await newProducer('Quinta da Serrinha');
     const otherProduct = await newProduct(other, 'Olive oil');
-    const otherOffer = await newSimpleOffer(other, otherProduct, { amount: 1, unit: 'L' }, 900);
+    await newSimpleOffer(other, otherProduct, { amount: 1, unit: 'L' }, 900);
 
     const sell = await post(`/api/producers/${producerId}/simple-offers`, {
       productId: otherProduct,
@@ -182,10 +193,10 @@ describe('AC6 each producer has its own catalogue (a basket belongs to one produ
       description: 'd',
       photoUrl: PHOTO,
       referencePrice: { cents: 1000 },
-      composition: [{ simpleOfferId: otherOffer, quantity: { amount: 1, unit: 'L' } }],
+      composition: [{ productId: otherProduct, quantity: { amount: 1, unit: 'L' } }],
     });
     expect(basket.status).toBe(422);
-    expect(basket.body.error.code).toBe('UNKNOWN_OFFER');
+    expect(basket.body.error.code).toBe('UNKNOWN_PRODUCT');
   });
 
   it('lists only the producer\'s own offers', async () => {
@@ -263,14 +274,14 @@ describe('AC9 editing: a producer edits its products, simple offers and baskets'
   });
 
   it('replaces the composition of a basket', async () => {
-    const potato = await newSimpleOffer(producerId, await newProduct(producerId, 'Potato'));
-    const onion = await newSimpleOffer(producerId, await newProduct(producerId, 'Onion'), { amount: 1, unit: 'BUNCH' }, 90);
+    const potato = await newProduct(producerId, 'Potato');
+    const onion = await newProduct(producerId, 'Onion');
     const created = await post(`/api/producers/${producerId}/baskets`, {
       name: 'Farm basket',
       description: 'Seasonal vegetables',
       photoUrl: PHOTO,
       referencePrice: { cents: 1600 },
-      composition: [{ simpleOfferId: potato, quantity: { amount: 2, unit: 'KG' } }],
+      composition: [{ productId: potato, quantity: { amount: 2, unit: 'KG' } }],
     });
     const res = await request(app)
       .put(`/api/producers/${producerId}/baskets/${created.body.id}`)
@@ -279,10 +290,10 @@ describe('AC9 editing: a producer edits its products, simple offers and baskets'
         description: 'Seasonal vegetables',
         photoUrl: PHOTO,
         referencePrice: { cents: 2200 },
-        composition: [{ simpleOfferId: onion, quantity: { amount: 4, unit: 'BUNCH' } }],
+        composition: [{ productId: onion, quantity: { amount: 4, unit: 'UNIT' } }],
       });
     expect(res.status).toBe(200);
-    expect(res.body.composition).toEqual([{ simpleOfferId: onion, quantity: { amount: 4, unit: 'BUNCH' } }]);
+    expect(res.body.composition).toEqual([{ productId: onion, quantity: { amount: 4, unit: 'UNIT' } }]);
     const list = await request(app).get(`/api/producers/${producerId}/baskets`);
     expect(list.body[0]).toMatchObject({ name: 'Farm basket XL', referencePrice: { cents: 2200 } });
   });

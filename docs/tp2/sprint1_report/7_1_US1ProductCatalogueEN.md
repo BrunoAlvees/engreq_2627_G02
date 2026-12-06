@@ -8,16 +8,16 @@
 |---|---|
 | **User story** | As a Producer I want to define the catalogue of products I produce, with name, short description, photo, reference price and delivery units of each product. A product may be simple (e.g. aged goat cheese) or composite (e.g. a basket of mixed vegetables; the elements of a basket are often sold separately). |
 | **Owner** | Leonor |
-| **Description** | The producer registers what the farm produces (products, classified by type and family) and what it sells: **simple offers** (one product in one packaging, with a reference price) and **baskets** (composite offers made of simple offers). The catalogue is the basis of the offer created in US3. |
+| **Description** | The producer registers what the farm produces (products, classified by type and family) and what it sells: **simple offers** (one product in one packaging, with a reference price) and **baskets** (composite offers made of products with quantities). The catalogue is the basis of the offer created in US3. |
 
 ## Story Map (MVP / MVI1 / MVI2 / Backlog) – proposal
 
 | Level | Items |
 |---|---|
-| **MVP** | Create products with name, short description, photo and type · create simple offers (packaging, delivery unit, reference price) · create baskets with a composition of simple offers · list the catalogue (simple and composite) · mandatory-field and price validation |
+| **MVP** | Create products with name, short description, photo and type · create simple offers (packaging, delivery unit, reference price) · create baskets with a composition of products and quantities (e.g. 2 kg of potato) · list the catalogue (simple and composite) · mandatory-field and price validation |
 | **MVI1** | Edit products, simple offers and baskets (API done; edit screen still to do) |
 | **MVI2** | Product search and filters by type and family (domain model D2) |
-| **Backlog** | Photo upload (today: URL) · delete or archive offers not used in any period · composition per delivery date (depends on client question Q1) · seasonal availability |
+| **Backlog** | Photo upload (today: URL) · delete or archive offers not used in any period · composition per delivery date (needs the delivery dates of US2; Q1 answered: the content changes on each delivery) · seasonal availability |
 
 ## Prioritisation Rationale – proposal
 
@@ -28,13 +28,13 @@
 
 ## Acceptance Criteria
 
-Each criterion has at least one automated test (`app/backend/tests/catalogue.test.ts`, 27 tests passing).
+Each criterion has at least one automated test (`app/backend/tests/catalogue.test.ts`, 28 tests passing).
 
 1. **AC1** A producer defines a simple product and a simple offer for it (packaging amount and unit, reference price); both appear in the catalogue.
-2. **AC2** A producer defines a basket with name, description, photo, reference price and a composition made of its own simple offers; it appears as composite.
+2. **AC2** A producer defines a basket with name, description, photo, reference price and a composition of its own products with quantities (e.g. 2 kg of potato); it appears as composite.
 3. **AC3** Name, description and photo are mandatory; the photo must be an http(s) URL.
 4. **AC4** The reference price is a positive integer in euro cents; quantities are greater than 0; the unit is a known unit.
-5. **AC5** A basket has at least one line, repeats no offer, and uses only offers of the same producer.
+5. **AC5** A basket has at least one line with a quantity greater than 0, repeats no product, and uses only products of the same producer.
 6. **AC6** Each producer has its own catalogue and cannot sell or use another producer's products.
 7. **AC7** A product has a type; a type belongs to a family.
 8. **AC8** REST: 201 and `Location` on creation, 404 unknown producer, 422 validation, 400 malformed JSON.
