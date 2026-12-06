@@ -3,7 +3,7 @@
 **Sprint 1:** 23/11/2026 → 13/12/2026 · **Document status:** proposal for Sprint Planning
 **Sources:** [TP2 brief](../briefs/engreq_tp2_2026_27.pdf), [TP1 defence recommendations](recommendations/RecomendacoesDefesaTP1PT.md), [SRS NFRs](../tp1/requirements/RNF_AtributosQualidadeEN.md), [report template](sprint1_report/engreq_tp2_sprint1_report_g002_draft.pdf)
 
-Task owners and due dates are a **proposal** (section 5) to discuss at Sprint Planning; the group fills in the decisions.
+Task owners follow the division accepted on 02/12 (D2, section 5); due dates are still a proposal.
 **Status:** To do · In progress · Done · Blocked.
 
 ## 1. Group decisions
@@ -13,14 +13,14 @@ Take these first: the tasks in sections 2 and 3 depend on them.
 | # | Decision | Options / notes | What the group decided | Date |
 |---|---|---|---|---|
 | D1 | Who is the Scrum Master in Sprint 1 | May change in Sprint 2 (brief, 1.2) | Bruno | 02/12 |
-| D2 | Split of the 7 user stories among members | One main owner per US; the report asks for the owner of each US (5a) | Proposal: US1 and US3 Leonor · US2 Liane · US4 Jakub · US5 Bruno · US6 and US7 João (see section 5) | |
+| D2 | Split of the 7 user stories among members | One main owner per US; the report asks for the owner of each US (5a) | US1 and US3 Leonor · US2 Liane · US4 Jakub · US5 Bruno · US6 and US7 João (proposal in section 5 accepted) | 02/12 |
 | D3 | Story map and priorities (MVP / MVI1 / MVI2 / Backlog) | Story mapping technique from classes TP6/TP7; every priority must be justified | | |
-| D4 | Prioritisation technique to combine with the story map | E.g. MoSCoW, RICE (class TP5) | | |
-| D5 | Technologies (frontend, backend, database, notifications) | Must be freely accessible ("de livre acesso", free of charge) and the API must follow REST; justify each choice | | |
+| D4 | Prioritisation technique to combine with the story map | E.g. MoSCoW, RICE (class TP5) | MoSCoW (Must / Should / Could / Won't), as in TP1 | 05/12 |
+| D5 | Technologies (frontend, backend, database, notifications) | Must be freely accessible ("de livre acesso", free of charge) and the API must follow REST; justify each choice | TypeScript · Node + Express (REST API) · React + Vite · PostgreSQL + Prisma · Vitest + Supertest; rationale in [TechStackEN.md](TechStackEN.md) | 02/12 |
 | D6 | Architecture (components of the solution) | Basis for the component diagram (defence recommendation 5) | | |
 | D7 | Which SRS NFRs are in scope for Sprint 1 | E.g. NFR-22 (multi-AMAP) is a goal in the brief; NFR-12 (weak network) matches the brief's example | | |
 | D8 | How to handle the people who pick the products in the field | Defence recommendation 6: actor/stakeholder in the story map or backlog | | |
-| D9 | How to work on the code | Code repository/folder, branches, review of AI-generated code, use of BMAD | | |
+| D9 | How to work on the code | Code repository/folder, branches, review of AI-generated code, use of BMAD | Code in `app/`; one branch per US, merged into `main` only after another member reviews it (`bmad-code-review`) | 02/12 |
 | D10 | Daily Scrum schedule outside classes | In practical classes the lecturer must be present | | |
 
 ## 2. Questions for the client
@@ -29,13 +29,13 @@ Proposal for the group to review: these are points the brief leaves open. Before
 
 | # | Question | US | What TP1 already says | Answer (date) |
 |---|---|---|---|---|
-| Q1 | Is the content of a composite product (basket) fixed in the catalogue, or does it change on each delivery date? | US1, US3 | [RF04](../tp1/requirements/RF04_CalendarioEntregasEN.md) places the basket content in each delivery: suggests it changes, to confirm | |
-| Q2 | Which payment methods and instalment options must exist (e.g. full, monthly, per delivery)? | US3, US4 | [RF05](../tp1/requirements/RF05_PagamentosFaturacaoEN.md) describes current practice (monthly fee, meat after weighing, mushrooms at each delivery) | |
-| Q3 | What exactly is the balance carried over from previous periods (credit, debt, both)? | US5 | Nothing found | |
-| Q4 | Are the amounts to pay/receive based on subscribed or on delivered quantities? | US5, US6 | Nothing found | |
-| Q5 | Is there a limit to how much delivered quantities can differ from subscribed ones? Who must be informed? | US6 | FR-26 covers recording shortages, compensations and actual delivered quantities; no limit is defined | |
-| Q6 | Which KPIs are mandatory in Sprint 1, beyond the two examples in the brief? | US7 | FR-43 (RF08) covers social and environmental indicators, priority Could; the US7 management KPIs are different | |
-| Q7 | In US7, is the "Manager" the AMAP Manager or a platform (FAIR) manager? | US7 | Nothing found | |
+| Q1 | Is the content of a composite product (basket) fixed in the catalogue, or does it change on each delivery date? | US1, US3 | [RF04](../tp1/requirements/RF04_CalendarioEntregasEN.md) places the basket content in each delivery: suggests it changes, to confirm | **Answered** (professor, 02/12): it changes; one BasketComposition per delivery date (domain model D4) |
+| Q2 | Which payment methods and instalment options must exist (e.g. full, monthly, per delivery)? | US3, US4 | [RF05](../tp1/requirements/RF05_PagamentosFaturacaoEN.md) describes current practice (monthly fee, meat after weighing, mushrooms at each delivery) | **Answered by the brief** (05/12): each producer defines its own payment options, full or in instalments (US3); the co-producer picks one of them (US4). No fixed list |
+| Q3 | What exactly is the balance carried over from previous periods (credit, debt, both)? | US5 | Nothing found | **Open: confirm with the client.** Working assumption (05/12): co-producers share the production risk (AMAP principle), so differences between delivered (US6) and subscribed quantities do not change the amounts; the producer compensates in kind later (FR-26). The balance comes from payments: subscribed value minus payments made (US5 brief), carried to the next period |
+| Q4 | Are the amounts to pay/receive based on subscribed or on delivered quantities? | US5, US6 | Nothing found | **Answered by the brief** (05/12): "tendo em conta as subscrições realizadas e os pagamentos realizados" (US5): subscribed quantities and payments made |
+| Q5 | Is there a limit to how much delivered quantities can differ from subscribed ones? Who must be informed? | US6 | FR-26 covers recording shortages, compensations and actual delivered quantities; no limit is defined | **Answered by the brief** (05/12): changes may be "positivas e negativas" (US6); no limit is set |
+| Q6 | Which KPIs are mandatory in Sprint 1, beyond the two examples in the brief? | US7 | FR-43 (RF08) covers social and environmental indicators, priority Could; the US7 management KPIs are different | **Answered by the brief** (05/12): the two examples in US7 (value delivered per producer; average value subscribed per co-producer, per delivery and per period); others go to the backlog |
+| Q7 | In US7, is the "Manager" the AMAP Manager or a platform (FAIR) manager? | US7 | Nothing found | **Decided by the group** (05/12): the AMAP Manager, as in the other US |
 
 ## 3. Tasks
 
@@ -43,11 +43,11 @@ Proposal for the group to review: these are points the brief leaves open. Before
 
 | # | Task | Depends on | Owner | Due | Status |
 |---|---|---|---|---|---|
-| T1 | Sprint Planning: fill in this document and record the date, decisions and capacity | — | Scrum Master | 02/12 | To do |
+| T1 | Sprint Planning: fill in this document and record the date, decisions and capacity | — | Scrum Master | 02/12 | In progress (D1, D2, D5, D9 decided; D3, D4, D6, D7, D8, D10 open) |
 | T2 | Product backlog with every US: ID, title, owner, estimate, priority, dependencies | D2, D3 | Jakub | 06/12 | To do |
-| T3 | TP2 domain model: glossary classes with the same names, basket broken down into products, static model (recommendations 1–4) | — | Bruno (João reviews) | 05/12 | To do |
+| T3 | TP2 domain model: glossary classes with the same names, basket broken down into products, static model (recommendations 1–4) | — | Bruno (João reviews) | 05/12 | Done (validated with the lecturer on 02/12) |
 | T4 | Component diagram | D5, D6 | Liane | 08/12 | To do |
-| T5 | Set up the code project (structure, database, automated tests) | D5, D9 | Bruno | 05/12 | To do |
+| T5 | Set up the code project (structure, database, automated tests) | D5, D9 | Bruno | 05/12 | Done (03/12, [app/](../../app/README.md)) |
 | T6 | Authentication and roles (Producer, Co-producer, AMAP Manager), needed for the authorisations in the diagrams | T5 | João | 06/12 | To do |
 
 ### 3.2 User story implementation
@@ -98,7 +98,7 @@ Shared Word file; PDF in `docs/tp2/sprint1_report/`.
 | Date | What |
 |---|---|
 | 23/11/2026 | Sprint 1 starts |
-| | Sprint Planning |
+| 02/12/2026 | Sprint Planning (in class) |
 | | Client meeting (questions Q1–Q7) |
 | | Sprint Review |
 | 13/12/2026 | Sprint 1 ends |
@@ -106,7 +106,7 @@ Shared Word file; PDF in `docs/tp2/sprint1_report/`.
 
 ## 5. Proposed division of work
 
-Liane's proposal to discuss at Sprint Planning: none of this is decided. It builds on what each member did in TP1 ([SRS work split](../tp1/srs/SRSWorkSplitEN.md)). With 7 US and 5 people, two people take two US; Liane takes one because she coordinates the report.
+Liane's proposal, accepted at Sprint Planning on 02/12 (D2). It builds on what each member did in TP1 ([SRS work split](../tp1/srs/SRSWorkSplitEN.md)). With 7 US and 5 people, two people take two US; Liane takes one because she coordinates the report.
 
 | Member | User stories | Other tasks | Why |
 |---|---|---|---|
