@@ -1,0 +1,33 @@
+# Production stack on hpserver (https://fairamap.b-host.me). Started by infra/deploy/deploy.sh.
+# The database password comes from app/.env.prod on the server (not versioned).
+name: fairamap
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fairamap
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in app/.env.prod}
+      POSTGRES_DB: fairamap
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fairamap"]
+      interval: 5s
+      retries: 10
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://fairamap:${DB_PASSWORD}@db:5432/fairamap
+      APP_VERSION: ${APP_VERSION:-unknown}
+    depends_on:
+      db: { condition: service_healthy }
+  web:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8097:80"
+    depends_on: [backend]
+volumes:
+  db-data:

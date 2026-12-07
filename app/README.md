@@ -1,5 +1,7 @@
 # FAIR-AMAP: code (TP2)
 
+**Live:** https://fairamap.b-host.me (every push to `main` with passing tests is deployed automatically, see [infra/deploy](../infra/deploy/README.md)).
+
 Stack (proposal for decision D5, see [TechStackEN.md](../docs/tp2/TechStackEN.md)):
 TypeScript · Node + Express (REST API) · React + Vite · PostgreSQL + Prisma · Vitest + Supertest.
 

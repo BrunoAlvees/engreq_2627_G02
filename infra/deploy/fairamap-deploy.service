@@ -1,0 +1,6 @@
+[Unit]
+Description=FAIR-AMAP: deploy the latest main if CI passed
+
+[Service]
+Type=oneshot
+ExecStart=%h/apps/fairamap/infra/deploy/deploy.sh
