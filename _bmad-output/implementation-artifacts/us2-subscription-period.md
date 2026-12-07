@@ -1,0 +1,132 @@
+# US2: Subscription period, delivery dates and producer notification
+
+**Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
+**Status:** in progress: steps 2 and 3 done (period, create and list), to review by Liane; step 4 next
+**Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (João, to do).
+**Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
+creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
+from `main` (Liane, 07/12) and does not touch Producer until US1 is merged; only step 5 (notification) needs it.
+
+## User story (brief, section 1.3, US2)
+
+> Como Gestor da AMAP quero definir um período de subscrição com uma determinada duração
+> (e.g., semestral), definindo datas de início e fim, bem como as datas nas quais serão
+> realizadas entregas (dentro do período), notificando de forma automática os produtores do
+> início do processo.
+
+As an AMAP Manager I want to define a subscription period of a given length (e.g. six months),
+with start and end dates and the delivery dates within the period, and the producers are
+notified automatically that the process has started.
+
+## Sources
+
+Order of authority (AGENTS.md): brief → TP2 domain model → TP1 SRS. Where the SRS and the brief disagree,
+the brief and the TP2 domain model win.
+
+| Source | What it gives US2 |
+|---|---|
+| Brief, US2 | The story above |
+| [Domain model](../../docs/tp2/diagrams/domainModel/DomainModelTP2EN.md) | Classes **AMAP**, **AMAPManager**, **SubscriptionPeriod**, **DeliveryDate**, **Producer** |
+| [TP1 SRS, final](../../docs/tp1/srs/engreq_tp1_SRS_g002_final.pdf), FR-17 and Table 27 | "AMAP management opens a cycle → notifies the active members" |
+| SRS Table 70 (CYCLE) | Status *draft → open → closed for subscriptions → running → ended*; dates: opening ≤ subscription deadline ≤ start < end; no "length" field (length comes from the dates) |
+| SRS Table 40 (use case FR-35) and Table 95 (NOTIFICATION) | Only active members are notified; email by default; each notification is recorded; a failed channel is recorded; notification type "cycle opening" |
+| NFR-04 | Authentication; each role only accesses what it needs |
+| NFR-14 | Dates in dd/mm/yyyy, Portuguese time zone |
+| NFR-15 | Notifications by email (push optional, when the user turns it on) |
+| NFR-22, NFR-24 | Multi-AMAP, each AMAP's data kept separate; a producer may be a member of **more than one AMAP** |
+
+Differences with the SRS, where the brief wins: in TP1 each delivery date belonged to a producer, with a
+pick-up point and a time slot; in US2 the AMAP Manager sets the period's delivery dates. The SRS notifies
+"the active members" when a cycle opens; US2 notifies the producers.
+
+## Proposals (Liane, 07/12, from the SRS): for the group to confirm or change
+
+| # | Proposal | Why |
+|---|---|---|
+| P1 | A period is created as **draft**; the manager adds the delivery dates and then **opens** it; the producers are notified **when it opens**, not when it is created | Answers Q-US2-1. The dates are added after the period is created, so an email at creation would have no dates, and every correction would need a second email. The brief speaks of "the start of the process"; the SRS has the draft → open status and "opens a cycle → notifies" |
+| P2 | Only two statuses in Sprint 1: **draft** and **open** | The other SRS statuses (closed for subscriptions, running, ended) only make sense with subscriptions (US4) and deliveries (US6); a status is easy to add later |
+| P3 | No "duration" field: the length is the result of the start and end dates; the screen may offer a shortcut ("6 months") that fills in the end date | Answers Q-US2-2. Storing both would allow values that disagree; the SRS CYCLE has no length field |
+| P4 | Only **producers** are notified when the period opens, not co-producers | The brief says producers; at this point only producers have something to do (create their offer, US3); co-producers are told later, when there are offers |
+| P5 | Once a period is **open**, its delivery dates cannot be changed (Sprint 1) | Answers Q-US2-4 for now. The SRS "date change" notification goes to the backlog |
+| P6 | A producer can belong to several AMAPs (Producer–AMAP many-to-many) | NFR-24. Changes US1's Producer: agree with Leonor before step 5 |
+
+## Acceptance criteria
+
+| # | Criterion | Source |
+|---|---|---|
+| AC1 | The AMAP Manager creates a SubscriptionPeriod for their AMAP with a start date and an end date; it starts as **draft**; the end date must be after the start date, otherwise the period is refused | Brief; SRS Table 70; P1 |
+| AC2 | The AMAP Manager adds DeliveryDates to a draft period; a date outside [start, end] is refused | Brief ("dentro do período") |
+| AC3 | The same delivery date cannot be added twice to the same period | Proposal (to confirm, Q-US2-5) |
+| AC4 | When the manager opens the period, every active Producer of that AMAP receives an automatic email with the period and its delivery dates; each notification is recorded | Brief, SRS Table 40, NFR-15; P1, P4 |
+| AC5 | Only an AMAP Manager of that AMAP can create, change or open its periods; other roles and other AMAPs' managers are refused | NFR-04, NFR-22 |
+| AC6 | The periods of an AMAP, with their delivery dates and status, can be listed and seen; dates shown as dd/mm/yyyy on screen | NFR-14 |
+| AC7 | An open period cannot be opened again, and its delivery dates cannot be changed | P5 |
+
+## Open questions
+
+| # | Question | Who | Status |
+|---|---|---|---|
+| Q-US2-1 | When does "the process start"? | Group | Proposal P1 |
+| Q-US2-2 | Is the duration a field or the result of the dates? | Group | Proposal P3 |
+| Q-US2-3 | Can two periods of the same AMAP overlap? | Group / client | Open: no rule implemented |
+| Q-US2-4 | Can delivery dates change after the period opens? | Group | Proposal P5 |
+| Q-US2-5 | Can two deliveries fall on the same date (e.g. different pick-up points)? | Group | Open: AC3 refuses it for now |
+| Q-US2-6 | **Subscription deadline** (FR-17): does it enter US4 (subscriptions) or Sprint 2? Without it, co-producers can subscribe at any time, even in the middle of the period. If it enters US4, the field lives in the period and US2 can have it as optional | **Jakub (US4)** and the group | Open: out of US2 (not in the brief's text) |
+| Q-US2-7 | Which producers are notified? | Group | SRS Table 40: active members only (AC4) |
+
+## Technical notes
+
+- **REST resources:** `POST/GET /api/amaps` (only until T6 creates AMAPs properly), `POST/GET
+  /api/amaps/{amapId}/subscription-periods`, `GET /api/subscription-periods/{id}`; later
+  `POST /api/subscription-periods/{id}/delivery-dates`, `DELETE .../delivery-dates/{date}` and
+  `POST /api/subscription-periods/{id}/opening` (opening = a resource created once).
+  Status codes as in US1: 201 + `Location` on creation, 400 malformed JSON, 422 invalid data,
+  403 not this AMAP's manager, 404 not found, 409 conflict (duplicate date, already open).
+- **Domain types:** `CalendarDate` (a day, no time zone; ISO `YYYY-MM-DD` in the API) and `DateRange`
+  (start < end) in `domain/calendarDate.ts`; `DomainError` in `domain/errors.ts`. US1 has the same
+  `DomainError` in `domain/types.ts`: when both are in `main`, keep one class.
+- **Email in development:** a free local mail catcher in docker-compose (e.g. Mailpit), so no real
+  email is sent; the sender is behind an interface so a real service can replace it later.
+- **Authentication:** depends on T6 (João). Until it exists, AC5 has no test; the check is added when T6 lands.
+
+## Steps (one at a time, each reviewed before the next)
+
+1. ~~Story and acceptance criteria~~ (this file; proposals P1–P6 to confirm with the group)
+2. ~~Domain types and Prisma models: AMAP (minimal), SubscriptionPeriod with status~~ (07/12)
+3. ~~API: create and list periods (AC1, AC6) with tests~~ (07/12; AC6 for periods only, delivery dates come in step 4)
+4. API: delivery dates (AC2, AC3, AC7) with tests
+5. Opening and notification to producers by email (AC4, AC7) with tests; needs Producer (US1) and P6
+6. Screens: create period, add dates, open, see the list
+7. Report material: screenshots, activity diagram 6.1, story map entry
+
+## Tests (steps 2 and 3)
+
+`app/backend/tests/subscriptionPeriod.test.ts`, `describe` blocks named after the criteria:
+
+| AC | What is tested |
+|---|---|
+| AC1 | 201 + `Location`, status DRAFT; end equal to or before start → 422; missing, malformed (`01/01/2027`) or impossible (`2027-02-30`) dates → 422; unknown AMAP → 404; malformed JSON → 400 |
+| AC6 | Lists only that AMAP's periods, by start date (NFR-22); one period by id; unknown period or AMAP → 404 |
+| — | AMAP (support until T6): created with a name, blank name → 422 |
+
+Result (07/12): `npm test` → **9 tests passing** (8 US2 + health). `npm run build -w backend` compiles.
+
+## What was not verified
+
+- **PostgreSQL** (`PrismaSubscriptionPeriodRepository`, migration `20261207120000_us2_subscription_period`):
+  the schema validates and the code compiles, but it was **not run against a real database** (Docker Desktop
+  was not running). The migration SQL was generated with `prisma migrate diff`, without a database.
+  To check: open Docker Desktop, `npm run db:up`, `npx prisma migrate deploy` (in `app/backend`),
+  `npm run dev:backend`, then create a period with the API.
+- **Merge with US1:** both branches change `app.ts`, `server.ts` and `schema.prisma`, and both define
+  `DomainError` (`domain/types.ts` in US1, `domain/errors.ts` here). Expect small conflicts; keep both
+  routers and one `DomainError` with all the statuses.
+
+## Files changed
+
+- `app/backend/src/domain/calendarDate.ts` (`CalendarDate`, `DateRange`), `app/backend/src/domain/errors.ts`
+- `app/backend/src/domain/subscriptionPeriod.ts` (AMAP, SubscriptionPeriod, service)
+- `app/backend/src/repositories/inMemorySubscriptionPeriodRepository.ts`, `app/backend/src/repositories/prismaSubscriptionPeriodRepository.ts`
+- `app/backend/src/routes/subscriptionPeriods.ts`, `app/backend/src/app.ts`, `app/backend/src/server.ts`
+- `app/backend/prisma/schema.prisma`, `app/backend/prisma/migrations/20261207120000_us2_subscription_period/`, `migration_lock.toml`
+- `app/backend/tests/subscriptionPeriod.test.ts`

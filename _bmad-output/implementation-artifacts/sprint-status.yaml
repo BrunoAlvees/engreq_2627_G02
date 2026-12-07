@@ -21,7 +21,7 @@ story_location: "_bmad-output/implementation-artifacts"
 development_status:
   epic-1: in-progress
   1-1-us1-product-catalogue: review          # Leonor, due 07/12; branch us1-product-catalogue, 27 tests passing, not reviewed
-  1-2-us2-subscription-period: backlog       # Liane, due 07/12
+  1-2-us2-subscription-period: in-progress   # Liane, due 07/12; branch us2-subscription-period, steps 2-3 of 7 (period create/list, 9 tests passing)
   1-3-us3-producer-offer: backlog            # Leonor, due 09/12; blocked by US1 (review) and US2; story drafted on branch us1-product-catalogue
   1-4-us4-co-producer-subscription: backlog  # Jakub, due 10/12; needs US3
   1-5-us5-amounts-and-balances: backlog      # Bruno, due 11/12; needs US4; Q3 working assumption (balance from payments)

@@ -7,3 +7,28 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+// ---- US2: subscription period ----------------------------------------------------------------
+
+// An AMAP using the platform (multi-AMAP, NFR-22). Minimal until T6 (authentication and roles).
+model AMAP {
+  id                  String               @id
+  name                String
+  subscriptionPeriods SubscriptionPeriod[]
+}
+
+// Sprint 1 statuses (US2 story file, proposal P2): DRAFT while the manager sets the dates, OPEN once opened.
+enum SubscriptionPeriodStatus {
+  DRAFT
+  OPEN
+}
+
+// Start and end are calendar days (DATE, no time); the length is not stored (proposal P3).
+model SubscriptionPeriod {
+  id        String                   @id
+  amapId    String
+  startDate DateTime                 @db.Date
+  endDate   DateTime                 @db.Date
+  status    SubscriptionPeriodStatus @default(DRAFT)
+  amap      AMAP                     @relation(fields: [amapId], references: [id])
+}
