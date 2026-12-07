@@ -4,8 +4,9 @@ import type { EmailMessage, EmailSender, ProducerContact, ProducerDirectory } fr
 // - producers: read from the Producer table once US1 (Leonor) is in main and proposal P6 is agreed;
 // - email: a real sender once the group chooses the email technology (decision D5).
 
-// No producers are known yet, so opening a period emails nobody: say so in the server log.
+// No producers are known yet: `ready` is false, so the service refuses to open a period (code review, D1).
 export class NoProducersYet implements ProducerDirectory {
+  readonly ready = false;
   async activeProducersOf(amapId: string): Promise<ProducerContact[]> {
     console.warn(`[US2] No producer list yet (needs US1): nobody notified for AMAP ${amapId}`);
     return [];

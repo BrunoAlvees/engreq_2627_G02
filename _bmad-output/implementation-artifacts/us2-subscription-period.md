@@ -219,6 +219,12 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
   products → translated error; EN and back; 375 px (the two-column grid is one column on phones). Build,
   69 tests, lint unchanged. Test data left in the local database ("Quinta do Teste"). To tell Leonor.
 
+- **Code review** (07/12, Liane with AI reviewers, agreed with Bruno): report in
+  [us2-subscription-period-review.md](us2-subscription-period-review.md). Decisions D1 (no opening until
+  producers can be notified) and D2 (correct or delete a draft period) taken by Liane; 7 patches applied on
+  `us2-review-fixes`; 78 tests passing (47 US1, 1 health, 30 US2). Until step 5b, **periods cannot be opened**
+  (409 `NOTIFICATIONS_NOT_READY`, button disabled with an explanation).
+
 ## Files changed
 
 - `app/backend/src/domain/calendarDate.ts` (`CalendarDate`, `DateRange`), `app/backend/src/domain/errors.ts`

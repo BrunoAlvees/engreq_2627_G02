@@ -11,11 +11,14 @@ import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemo
 // AC5 (only the AMAP's manager) waits for authentication (T6).
 
 let app: ReturnType<typeof createApp>;
+let service: SubscriptionPeriodService;
 let amapId: string;
 // Fakes for the producer list and the email sender (the real ones come in step 5b).
 let producersByAmap: Record<string, ProducerContact[]>;
 let sent: EmailMessage[];
 let failingAddress: string | undefined;
+let producersReady: boolean;
+let producerLookupFails: boolean;
 
 const post = (path: string, body: unknown) => request(app).post(path).send(body as object);
 const newPeriod = (id: string, start: unknown, end: unknown) => post(`/api/amaps/${id}/subscription-periods`, { start, end });
@@ -26,14 +29,25 @@ beforeEach(async () => {
   producersByAmap = {};
   sent = [];
   failingAddress = undefined;
-  const producers = { activeProducersOf: async (id: string) => producersByAmap[id] ?? [] };
+  producersReady = true;
+  producerLookupFails = false;
+  const producers = {
+    get ready() {
+      return producersReady;
+    },
+    activeProducersOf: async (id: string) => {
+      if (producerLookupFails) throw new Error('producer table unavailable');
+      return producersByAmap[id] ?? [];
+    },
+  };
   const email = {
     send: async (m: EmailMessage) => {
       if (m.to === failingAddress) throw new Error('mailbox unavailable');
       sent.push(m);
     },
   };
-  app = createApp({ periods: new SubscriptionPeriodService(new InMemorySubscriptionPeriodRepository(), producers, email) });
+  service = new SubscriptionPeriodService(new InMemorySubscriptionPeriodRepository(), producers, email);
+  app = createApp({ periods: service });
   amapId = (await post('/api/amaps', { name: 'AMAP Porto' })).body.id;
 });
 
@@ -151,6 +165,13 @@ describe('AC2 delivery dates: the manager adds delivery dates inside a draft per
     expect((await request(app).get(`/api/subscription-periods/${periodId}/delivery-dates`)).body).toEqual([]);
     expect((await request(app).delete(`/api/subscription-periods/${periodId}/delivery-dates/${date.id}`)).status).toBe(404);
   });
+
+  it('a date of another period cannot be removed through this period (404, review P3)', async () => {
+    const other = (await newPeriod(amapId, '2027-07-01', '2027-12-31')).body.id;
+    const date = (await addDate(other, '2027-07-06')).body;
+    expect((await request(app).delete(`/api/subscription-periods/${periodId}/delivery-dates/${date.id}`)).status).toBe(404);
+    expect((await request(app).get(`/api/subscription-periods/${other}/delivery-dates`)).body).toHaveLength(1);
+  });
 });
 
 describe('AC3 no duplicates: the same delivery date cannot be added twice to the same period', () => {
@@ -163,6 +184,60 @@ describe('AC3 no duplicates: the same delivery date cannot be added twice to the
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('DUPLICATE_DELIVERY_DATE');
     expect((await addDate(second, '2027-01-05')).status).toBe(201);
+  });
+});
+
+describe('AC3 no duplicates at the same time: the storage refuses the second one (review P5)', () => {
+  // Called on the service, for the same reason as the AC7 test with two openings.
+  it('the same date added twice at once: one succeeds, the other gets 409, one date stored', async () => {
+    const periodId = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
+    const add = () => service.addDeliveryDate(periodId, { date: '2027-01-05' });
+    const results = await Promise.allSettled([add(), add()]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(refused.reason).toMatchObject({ status: 409, code: 'DUPLICATE_DELIVERY_DATE' });
+    expect((await request(app).get(`/api/subscription-periods/${periodId}/delivery-dates`)).body).toHaveLength(1);
+  });
+});
+
+describe('AC5 change (review D2): the manager corrects or deletes a draft period', () => {
+  let periodId: string;
+  const patch = (id: string, body: unknown) => request(app).patch(`/api/subscription-periods/${id}`).send(body as object);
+  const remove = (id: string) => request(app).delete(`/api/subscription-periods/${id}`);
+  beforeEach(async () => {
+    periodId = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
+    await addDate(periodId, '2027-03-02');
+  });
+
+  it('changes the end (or the start) of a draft period (200)', async () => {
+    const res = await patch(periodId, { end: '2027-07-31' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ start: '2027-01-01', end: '2027-07-31', status: 'DRAFT' });
+    expect((await patch(periodId, { start: '2027-02-01' })).body.start).toBe('2027-02-01');
+  });
+
+  it('refuses a range that leaves a delivery date outside (422), an invalid range (422) and no field (422)', async () => {
+    const outside = await patch(periodId, { end: '2027-02-28' });
+    expect(outside.status).toBe(422);
+    expect(outside.body.error.code).toBe('DATE_OUTSIDE_PERIOD');
+    expect((await patch(periodId, { start: '2027-12-01' })).body.error.code).toBe('INVALID_DATE_RANGE');
+    expect((await patch(periodId, {})).status).toBe(422);
+    expect((await request(app).get(`/api/subscription-periods/${periodId}`)).body.end).toBe('2027-06-30');
+  });
+
+  it('deletes a draft period and its dates (204); then 404', async () => {
+    expect((await remove(periodId)).status).toBe(204);
+    expect((await request(app).get(`/api/subscription-periods/${periodId}`)).status).toBe(404);
+    expect((await request(app).get(`/api/amaps/${amapId}/subscription-periods`)).body).toEqual([]);
+    expect((await remove(periodId)).status).toBe(404);
+  });
+
+  it('an open period can be neither changed nor deleted (409)', async () => {
+    await open(periodId);
+    const changed = await patch(periodId, { end: '2027-07-31' });
+    expect(changed.status).toBe(409);
+    expect(changed.body.error.code).toBe('PERIOD_NOT_DRAFT');
+    expect((await remove(periodId)).status).toBe(409);
   });
 });
 
@@ -195,8 +270,8 @@ describe('AC4 notification: opening the period emails the active producers of th
     expect(res.status).toBe(200);
     expect(res.body.period.status).toBe('OPEN');
     expect(res.body.notifications).toEqual([
-      { producerId: 'p1', channel: 'EMAIL', status: 'SENT' },
-      { producerId: 'p2', channel: 'EMAIL', status: 'SENT' },
+      { producerId: 'p1', producerName: 'BioGoods', channel: 'EMAIL', status: 'SENT' },
+      { producerId: 'p2', producerName: 'Quinta da Serrinha', channel: 'EMAIL', status: 'SENT' },
     ]);
     expect(sent.map((m) => m.to)).toEqual(['biogoods@example.org', 'serrinha@example.org']);
     expect((await request(app).get(`/api/subscription-periods/${periodId}`)).body.status).toBe('OPEN');
@@ -215,7 +290,27 @@ describe('AC4 notification: opening the period emails the active producers of th
     const res = await open(periodId);
     expect(res.status).toBe(200);
     expect(res.body.notifications.map((n: { status: string }) => n.status)).toEqual(['FAILED', 'SENT']);
+    expect(res.body.notifications[0].producerName).toBe('BioGoods'); // the manager knows whom to contact (review P1)
     expect(res.body.period.status).toBe('OPEN');
+  });
+
+  it('if the producers cannot be read, the opening fails and the period stays a draft (review P2)', async () => {
+    producerLookupFails = true;
+    expect((await open(periodId)).status).toBe(500);
+    expect((await request(app).get(`/api/subscription-periods/${periodId}`)).body.status).toBe('DRAFT');
+    expect(sent).toEqual([]);
+  });
+
+  it('refuses to open while producers cannot be notified yet (409, review D1); the status says so', async () => {
+    producersReady = false;
+    expect((await request(app).get('/api/notifications/status')).body).toEqual({ ready: false });
+    const res = await open(periodId);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('NOTIFICATIONS_NOT_READY');
+    expect((await request(app).get(`/api/subscription-periods/${periodId}`)).body.status).toBe('DRAFT');
+    expect(sent).toEqual([]);
+    producersReady = true;
+    expect((await request(app).get('/api/notifications/status')).body).toEqual({ ready: true });
   });
 
   it('refuses to open a period with no delivery dates (422, proposal P7) and an unknown period (404)', async () => {
@@ -238,6 +333,19 @@ describe('AC7 open period: it cannot be opened again and its delivery dates cann
     const again = await open(periodId);
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('PERIOD_ALREADY_OPEN');
+    expect(sent).toHaveLength(1);
+  });
+
+  // Called on the service: two HTTP requests to the test server run one after the other, so only here do both
+  // openings read the period as a draft before either one stores it (review P4).
+  it('two openings at the same time: one succeeds, the other gets 409, one email per producer (review P4)', async () => {
+    const periodId = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
+    await addDate(periodId, '2027-01-05');
+    producersByAmap[amapId] = [{ id: 'p1', name: 'BioGoods', email: 'biogoods@example.org' }];
+    const results = await Promise.allSettled([service.openPeriod(periodId), service.openPeriod(periodId)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(refused.reason).toMatchObject({ status: 409, code: 'PERIOD_ALREADY_OPEN' });
     expect(sent).toHaveLength(1);
   });
 

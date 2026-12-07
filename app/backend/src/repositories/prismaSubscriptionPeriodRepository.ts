@@ -87,8 +87,28 @@ export class PrismaSubscriptionPeriodRepository implements SubscriptionPeriodRep
       throw err;
     }
   }
-  async removeDeliveryDate(id: string) {
-    await this.db.deliveryDate.delete({ where: { id } });
+  // deleteMany: a date already removed by another request gives false (404), not a Prisma error (500).
+  async removeDeliveryDate(periodId: string, id: string) {
+    const { count } = await this.db.deliveryDate.deleteMany({ where: { id, periodId } });
+    return count === 1;
+  }
+
+  async updatePeriodDates(id: string, dates: DateRange) {
+    const { count } = await this.db.subscriptionPeriod.updateMany({
+      where: { id, status: 'DRAFT' },
+      data: { startDate: dates.start.toUtcDate(), endDate: dates.end.toUtcDate() },
+    });
+    return count === 1;
+  }
+  // The dates go first (foreign key), in one transaction with the period.
+  async deletePeriod(id: string) {
+    return this.db.$transaction(async (tx) => {
+      const draft = await tx.subscriptionPeriod.findFirst({ where: { id, status: 'DRAFT' } });
+      if (!draft) return false;
+      await tx.deliveryDate.deleteMany({ where: { periodId: id } });
+      await tx.subscriptionPeriod.delete({ where: { id } });
+      return true;
+    });
   }
 
   // Conditional update: only one of two simultaneous "open" requests changes the row, so producers are emailed once.

@@ -3,8 +3,8 @@ import type { SubscriptionPeriod } from './subscriptionPeriod.js';
 // US2, AC4: when the manager opens a period, the AMAP's active producers are told by email
 // (TP1 NFR-15: email is the default channel; SRS use case FR-35: a failed channel is recorded, not fatal).
 
-// What US2 needs to know about a producer to notify them. The Producer class comes from US1 (Leonor); until
-// it is in main, the producers are read through this port (US2 story file, step 5b and proposal P6).
+// What US2 needs to know about a producer to notify them. The Producer class comes from US1 (Leonor); its email
+// and its AMAPs wait for Bruno's answer on the domain model (US2 story file, step 5b and proposal P6).
 export interface ProducerContact {
   id: string;
   name: string;
@@ -12,6 +12,9 @@ export interface ProducerContact {
 }
 
 export interface ProducerDirectory {
+  // False while the producers cannot be read yet (temporary adapter until step 5b): opening is then refused,
+  // so that no period is opened without its producers being told (code review 07/12, decision D1).
+  readonly ready: boolean;
   // Active producers of one AMAP (SRS use case FR-35: only active members are notified).
   activeProducersOf(amapId: string): Promise<ProducerContact[]>;
 }
@@ -29,8 +32,10 @@ export interface EmailSender {
 
 export type NotificationStatus = 'SENT' | 'FAILED';
 
+// The producer's name is given too, so the manager knows whom to contact when an email failed (code review P1).
 export interface NotificationResult {
   producerId: string;
+  producerName: string;
   channel: 'EMAIL';
   status: NotificationStatus;
 }
