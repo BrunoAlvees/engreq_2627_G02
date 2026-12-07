@@ -12,7 +12,7 @@
 # Timestamps use MM-DD-YYYY HH:MM.
 
 generated: 12-05-2026 19:00
-last_updated: 12-07-2026 11:10
+last_updated: 12-07-2026 16:00
 project: FAIR-AMAP
 project_key: NOKEY
 tracking_system: file-system
@@ -21,7 +21,7 @@ story_location: "_bmad-output/implementation-artifacts"
 development_status:
   epic-1: in-progress
   1-1-us1-product-catalogue: done            # Leonor; reviewed by Bruno (bmad-code-review), merged into main 07/12, 48 tests
-  1-2-us2-subscription-period: in-progress   # Liane, due 07/12; branch us2-subscription-period, main merged in 07/12; steps 2-5a and 6 of 7 (API and screens; 69 tests passing with US1); 5b blocked by P6 (producer email, Producer-AMAP) and the email technology; AC5 needs T6
+  1-2-us2-subscription-period: in-progress   # Liane, due 07/12; merged into main 07/12 (approved by Bruno), review by Liane on branch us2-review-fixes; steps 2-5a and 6 of 7 done (69 tests with US1); 5b waits for Bruno's answer on the producer email and Notification; AC5 needs T6
   1-3-us3-producer-offer: backlog            # Leonor, due 09/12; blocked by US1 (review) and US2; story drafted on branch us1-product-catalogue
   1-4-us4-co-producer-subscription: backlog  # Jakub, due 10/12; needs US3
   1-5-us5-amounts-and-balances: backlog      # Bruno, due 11/12; needs US4; Q3 working assumption (balance from payments)

@@ -1,7 +1,8 @@
 # US2: Subscription period, delivery dates and producer notification
 
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
-**Status:** in progress: steps 2 to 5a and 6 done (API and screens), main merged in (07/12); step 5b blocked (see below)
+**Status:** in progress: steps 2 to 5a and 6 done (API and screens), merged into `main` on 07/12 with Bruno's approval;
+code review by Liane on branch `us2-review-fixes`; step 5b waits for Bruno's answer (producer email, Notification)
 **Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (João, to do).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
