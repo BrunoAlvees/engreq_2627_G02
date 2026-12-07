@@ -90,4 +90,10 @@ export class PrismaSubscriptionPeriodRepository implements SubscriptionPeriodRep
   async removeDeliveryDate(id: string) {
     await this.db.deliveryDate.delete({ where: { id } });
   }
+
+  // Conditional update: only one of two simultaneous "open" requests changes the row, so producers are emailed once.
+  async openPeriod(id: string) {
+    const { count } = await this.db.subscriptionPeriod.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'OPEN' } });
+    return count === 1;
+  }
 }

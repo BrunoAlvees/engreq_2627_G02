@@ -2,13 +2,16 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { DomainError } from './domain/errors.js';
 import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
 import { InMemorySubscriptionPeriodRepository } from './repositories/inMemorySubscriptionPeriodRepository.js';
+import { ConsoleEmailSender, NoProducersYet } from './notifications/temporaryAdapters.js';
 import { healthRouter } from './routes/health.js';
 import { subscriptionPeriodRouter } from './routes/subscriptionPeriods.js';
 
 // Builds the Express app without starting the server, so tests can call it directly.
 // Services are injected: PostgreSQL in production, memory in the tests (same pattern as US1).
 export function createApp(options: { periods?: SubscriptionPeriodService } = {}) {
-  const periods = options.periods ?? new SubscriptionPeriodService(new InMemorySubscriptionPeriodRepository());
+  const periods =
+    options.periods ??
+    new SubscriptionPeriodService(new InMemorySubscriptionPeriodRepository(), new NoProducersYet(), new ConsoleEmailSender());
   const app = express();
   app.use(express.json());
   app.use('/api/health', healthRouter);

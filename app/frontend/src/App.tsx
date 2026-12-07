@@ -1,22 +1,9 @@
-import { useEffect, useState } from 'react'
+import SubscriptionPeriods from './subscriptionPeriods/SubscriptionPeriods.tsx'
 
-// Start page: shows whether the API answers. Each user story adds its own screens.
+// Each user story adds its own screens. US2: the AMAP Manager's subscription periods.
+// US1 (branch us1-product-catalogue) also changes this file: when both are in main, show both screens.
 function App() {
-  const [api, setApi] = useState('checking…')
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((body) => setApi(body.status))
-      .catch(() => setApi('not reachable'))
-  }, [])
-
-  return (
-    <main>
-      <h1>FAIR-AMAP</h1>
-      <p>API: {api}</p>
-    </main>
-  )
+  return <SubscriptionPeriods />
 }
 
 export default App

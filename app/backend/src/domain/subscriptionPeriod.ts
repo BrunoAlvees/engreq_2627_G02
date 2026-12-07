@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { CalendarDate, DateRange } from './calendarDate.js';
 import { DomainError, invalid, notFound } from './errors.js';
+import { type EmailSender, type NotificationResult, periodOpenedEmail, type ProducerDirectory } from './notification.js';
 
 // US2: "As an AMAP Manager I want to define a subscription period (...) with start and end dates".
 // Names follow the domain model (docs/tp2/diagrams/domainModel/DomainModelTP2EN.md).
@@ -44,6 +45,8 @@ export interface SubscriptionPeriodRepository {
   // Fails with DUPLICATE_DELIVERY_DATE (409) if the period already has that date (AC3).
   addDeliveryDate(d: DeliveryDate): Promise<DeliveryDate>;
   removeDeliveryDate(id: string): Promise<void>;
+  // DRAFT → OPEN only if the period is still a draft; false if it was not (two managers opening at once).
+  openPeriod(id: string): Promise<boolean>;
 }
 
 export interface AmapInput {
@@ -57,11 +60,22 @@ export interface DeliveryDateInput {
   date?: unknown;
 }
 
+const alreadyOpen = () => new DomainError(409, 'PERIOD_ALREADY_OPEN', 'the period is already open');
+
 export const duplicateDeliveryDate = (date: CalendarDate) =>
-  new DomainError(409, 'DUPLICATE_DELIVERY_DATE', `the period already has a delivery on ${date}`);
+  new DomainError(409, 'DUPLICATE_DELIVERY_DATE', `the period already has a delivery on ${date.toDisplay()}`);
+
+export interface PeriodOpening {
+  period: SubscriptionPeriod;
+  notifications: NotificationResult[];
+}
 
 export class SubscriptionPeriodService {
-  constructor(private readonly repo: SubscriptionPeriodRepository) {}
+  constructor(
+    private readonly repo: SubscriptionPeriodRepository,
+    private readonly producers: ProducerDirectory,
+    private readonly email: EmailSender,
+  ) {}
 
   // AMAPs are created here only so that periods have an owner: T6 (João) replaces this.
   async createAmap(input: AmapInput): Promise<AMAP> {
@@ -99,7 +113,7 @@ export class SubscriptionPeriodService {
     const period = await this.draftPeriod(periodId);
     const date = CalendarDate.parse(input.date, 'date');
     if (!period.dates.contains(date)) {
-      throw invalid('DATE_OUTSIDE_PERIOD', `${date} is outside the period ${period.dates.start} to ${period.dates.end}`);
+      throw invalid('DATE_OUTSIDE_PERIOD', `${date.toDisplay()} is outside the period ${period.dates.start.toDisplay()} to ${period.dates.end.toDisplay()}`);
     }
     if (period.deliveryDates.some((d) => d.date.compareTo(date) === 0)) throw duplicateDeliveryDate(date);
     return this.repo.addDeliveryDate({ id: randomUUID(), periodId, date });
@@ -114,6 +128,31 @@ export class SubscriptionPeriodService {
     const period = await this.draftPeriod(periodId);
     if (!period.deliveryDates.some((d) => d.id === deliveryDateId)) throw notFound('Delivery date');
     await this.repo.removeDeliveryDate(deliveryDateId);
+  }
+
+  // AC4 and AC7: the manager opens a draft period once; its active producers are emailed with the dates (P1, P4).
+  // A failed email is reported and does not undo the opening (SRS use case FR-35, exceptions).
+  async openPeriod(id: string): Promise<PeriodOpening> {
+    const period = await this.getPeriod(id);
+    if (period.status !== 'DRAFT') throw alreadyOpen();
+    if (period.deliveryDates.length === 0) {
+      throw invalid('NO_DELIVERY_DATES', 'add at least one delivery date before opening the period'); // proposal P7
+    }
+    if (!(await this.repo.openPeriod(id))) throw alreadyOpen();
+    const opened: SubscriptionPeriod = { ...period, status: 'OPEN' };
+
+    const amap = await this.amap(period.amapId);
+    const notifications: NotificationResult[] = [];
+    for (const producer of await this.producers.activeProducersOf(period.amapId)) {
+      try {
+        await this.email.send(periodOpenedEmail(producer, amap.name, opened));
+        notifications.push({ producerId: producer.id, channel: 'EMAIL', status: 'SENT' });
+      } catch (err) {
+        console.error(`Email to producer ${producer.id} failed`, err);
+        notifications.push({ producerId: producer.id, channel: 'EMAIL', status: 'FAILED' });
+      }
+    }
+    return { period: opened, notifications };
   }
 
   private async draftPeriod(id: string): Promise<SubscriptionPeriod> {

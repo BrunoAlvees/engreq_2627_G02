@@ -32,6 +32,12 @@ export class CalendarDate {
     return `${pad(this.year, 4)}-${pad(this.month)}-${pad(this.day)}`;
   }
 
+  // How people read it: dd/mm/yyyy (TP1 NFR-14).
+  toDisplay(): string {
+    const pad = (n: number, size = 2) => String(n).padStart(size, '0');
+    return `${pad(this.day)}/${pad(this.month)}/${pad(this.year, 4)}`;
+  }
+
   toJSON(): string {
     return this.toString();
   }

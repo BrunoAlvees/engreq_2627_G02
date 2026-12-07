@@ -1,0 +1,24 @@
+/* US2 screens. Same look as the US1 catalogue (catalogue.css), under their own class. */
+.periods { max-width: 960px; margin: 0 auto; padding: 24px 20px 80px; text-align: left; }
+.periods h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 6px; }
+.periods h2 { font-size: 1.1rem; margin: 28px 0 10px; }
+.periods h3 { font-size: 1rem; margin: 16px 0 6px; color: var(--text-h); }
+.periods section { border-top: 1px solid var(--border); padding-top: 4px; }
+.periods .muted { color: var(--text); opacity: 0.75; }
+.periods .small { font-size: 0.85rem; }
+.periods .error { background: #fde8e8; color: #9b1c1c; padding: 10px 14px; border-radius: 8px; }
+.periods .notice { background: #e6f4ea; color: #1e5631; padding: 10px 14px; border-radius: 8px; margin-top: 12px; }
+.periods .row { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; align-items: center; }
+.periods input, .periods select, .periods button { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; }
+.periods button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
+.periods button:disabled { opacity: 0.5; cursor: not-allowed; }
+.periods button.secondary { background: transparent; color: var(--accent); }
+.periods button.link { background: none; border: none; color: var(--accent); padding: 0 0 0 12px; text-decoration: underline; }
+.periods table { width: 100%; border-collapse: collapse; }
+.periods th, .periods td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.periods tr.selected { background: var(--accent-bg); }
+.periods .tag { display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; }
+.periods .tag.draft { background: #fde9d2; color: #a35a10; }
+.periods .tag.open { background: #e6f4ea; color: #1e5631; }
+.periods ul.dates { list-style: none; padding: 0; margin: 6px 0; columns: 3; }
+.periods ul.dates li { padding: 2px 0; }

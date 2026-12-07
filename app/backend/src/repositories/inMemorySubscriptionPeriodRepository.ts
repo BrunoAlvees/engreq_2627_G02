@@ -51,10 +51,11 @@ export class InMemorySubscriptionPeriodRepository implements SubscriptionPeriodR
     this.deliveryDates = this.deliveryDates.filter((d) => d.id !== id);
   }
 
-  // Test helper: lets a test put a period in a given status before the "open" action exists (step 5).
-  async setStatus(id: string, status: SubscriptionPeriod['status']) {
+  async openPeriod(id: string) {
     const period = this.periods.find((p) => p.id === id);
-    if (period) period.status = status;
+    if (!period || period.status !== 'DRAFT') return false;
+    period.status = 'OPEN';
+    return true;
   }
 
   private withDates(p: Omit<SubscriptionPeriod, 'deliveryDates'>): SubscriptionPeriod {

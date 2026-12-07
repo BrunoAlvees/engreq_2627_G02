@@ -1,7 +1,7 @@
 # US2: Subscription period, delivery dates and producer notification
 
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
-**Status:** in progress: steps 2 to 4 done (period and delivery dates), to review by Liane; step 5 (open and notify) next
+**Status:** in progress: steps 2 to 5a and 6 done (API and screens), to review by Liane; step 5b blocked (see below)
 **Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (João, to do).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
@@ -48,7 +48,8 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 | P3 | No "duration" field: the length is the result of the start and end dates; the screen may offer a shortcut ("6 months") that fills in the end date | Answers Q-US2-2. Storing both would allow values that disagree; the SRS CYCLE has no length field |
 | P4 | Only **producers** are notified when the period opens, not co-producers | The brief says producers; at this point only producers have something to do (create their offer, US3); co-producers are told later, when there are offers |
 | P5 | Once a period is **open**, its delivery dates cannot be changed (Sprint 1) | Answers Q-US2-4 for now. The SRS "date change" notification goes to the backlog |
-| P6 | A producer can belong to several AMAPs (Producer–AMAP many-to-many) | NFR-24. Changes US1's Producer: agree with Leonor before step 5 |
+| P6 | A producer can belong to several AMAPs (Producer–AMAP many-to-many) | NFR-24. Changes US1's Producer: agree with Leonor before step 5b |
+| P7 | A period cannot be opened without at least one delivery date | The opening email gives the delivery dates (AC4); a period with no dates gives the producers nothing to offer on (US3) |
 
 ## Acceptance criteria
 
@@ -57,7 +58,7 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 | AC1 | The AMAP Manager creates a SubscriptionPeriod for their AMAP with a start date and an end date; it starts as **draft**; the end date must be after the start date, otherwise the period is refused | Brief; SRS Table 70; P1 |
 | AC2 | The AMAP Manager adds DeliveryDates to a draft period; a date outside [start, end] is refused | Brief ("dentro do período") |
 | AC3 | The same delivery date cannot be added twice to the same period | Proposal (to confirm, Q-US2-5) |
-| AC4 | When the manager opens the period, every active Producer of that AMAP receives an automatic email with the period and its delivery dates; each notification is recorded | Brief, SRS Table 40, NFR-15; P1, P4 |
+| AC4 | When the manager opens the period, every active Producer of that AMAP receives an automatic email with the period and its delivery dates; the result of each email (sent or failed) is reported, and a failed email does not undo the opening | Brief, SRS Table 40, NFR-15; P1, P4, P7 |
 | AC5 | Only an AMAP Manager of that AMAP can create, change or open its periods; other roles and other AMAPs' managers are refused | NFR-04, NFR-22 |
 | AC6 | The periods of an AMAP, with their delivery dates and status, can be listed and seen; dates shown as dd/mm/yyyy on screen | NFR-14 |
 | AC7 | An open period cannot be opened again, and its delivery dates cannot be changed | P5 |
@@ -80,7 +81,8 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
   /api/amaps/{amapId}/subscription-periods`, `GET /api/subscription-periods/{id}`; later
   `POST/GET /api/subscription-periods/{id}/delivery-dates`, `DELETE .../delivery-dates/{deliveryDateId}`
   (each date has an id, so US3 and US4 lines can point to it) and
-  `POST /api/subscription-periods/{id}/opening` (opening = a resource created once).
+  `POST /api/subscription-periods/{id}/opening` (200 with the open period and the result of each email;
+  409 if already open; 422 if it has no delivery dates).
   Status codes as in US1: 201 + `Location` on creation, 400 malformed JSON, 422 invalid data,
   403 not this AMAP's manager, 404 not found, 409 conflict (duplicate date, already open).
 - **Domain types:** `CalendarDate` (a day, no time zone; ISO `YYYY-MM-DD` in the API) and `DateRange`
@@ -96,8 +98,22 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 2. ~~Domain types and Prisma models: AMAP (minimal), SubscriptionPeriod with status~~ (07/12)
 3. ~~API: create and list periods (AC1, AC6) with tests~~ (07/12; AC6 for periods only, delivery dates come in step 4)
 4. ~~API: delivery dates (AC2, AC3, AC7) with tests~~ (07/12; AC7 tested with the period put in OPEN directly, until step 5 adds the action)
-5. Opening and notification to producers by email (AC4, AC7) with tests; needs Producer (US1) and P6
-6. Screens: create period, add dates, open, see the list
+5. Opening and notification to producers by email (AC4, AC7)
+   - ~~**5a**: open action, email text, producers and email behind two ports (`ProducerDirectory`, `EmailSender`), tested with fakes~~ (07/12)
+   - **5b** (blocked): read the producers from US1's `Producer` (needs US1 in main and P6 agreed with Leonor:
+     Producer–AMAP many-to-many, producer email, "active") and send real email (needs the group to choose the
+     email technology, decision D5; proposal: Nodemailer + Mailpit as a local mail catcher in docker-compose,
+     both free/MIT). Until then the server uses `NoProducersYet` (nobody notified, warning in the log) and
+     `ConsoleEmailSender` (prints the email): `src/notifications/temporaryAdapters.ts`
+   - **Open decision:** the SRS records every notification (NOTIFICATION entity), but the TP2 domain model has no
+     Notification class ("behaviour belongs to the activity diagrams"). For now the opening answer reports each
+     result and nothing is stored. Storing it means adding Notification to the domain model (Bruno)
+6. ~~Screens: create period, add dates, open, see the list~~ (07/12): `app/frontend/src/subscriptionPeriods/`.
+   One screen: choose or add an AMAP (temporary until T6) · create a period (draft) · list of periods (dd/mm/yyyy,
+   number of dates, Draft/Open) · the chosen period's dates, add (the date picker only offers days inside the
+   period) and remove while draft · "Open period and notify producers" (asks for confirmation; disabled with no
+   dates) · after opening, how many producers were notified and which emails failed. UI in English like US1;
+   error messages from the API, with dates as dd/mm/yyyy
 7. Report material: screenshots, activity diagram 6.1, story map entry
 
 ## Tests (steps 2 to 4)
@@ -113,9 +129,10 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 | AC2 | Add a date: 201 + `Location`, shown in the period; first and last day accepted; before or after the period → 422; missing or impossible date → 422; unknown period → 404; remove while draft → 204, then 404 |
 | AC3 | Same date twice in a period → 409; another period may use the same date |
 | AC6 | Delivery dates listed in calendar order, also inside the period list |
-| AC7 | Period in OPEN status (set in the repository until step 5): add or remove a date → 409 |
+| AC4 | Opening: 200, status OPEN, one email per producer of that AMAP only (fake producer list); email subject and text with the AMAP name, the period and the delivery dates as dd/mm/yyyy; a failing address → FAILED, the others SENT, the period stays open; no delivery dates → 422 (P7); unknown period → 404 |
+| AC7 | A second opening → 409 and no more emails; add or remove a date after opening → 409 |
 
-Result (07/12, step 4): `npm test` → **17 tests passing** (16 US2 + health). `npm run build -w backend` compiles.
+Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). `npm run build -w backend` compiles.
 
 ## Verification
 
@@ -130,15 +147,29 @@ Result (07/12, step 4): `npm test` → **17 tests passing** (16 US2 + health). `
   dates added out of order come back in calendar order; outside the period → 422; duplicate → 409;
   five simultaneous requests for the same date → one 201 and four 409 (the unique constraint
   `(periodId, date)` holds); delete → 204; period set to OPEN in the database → 409.
+- **PostgreSQL, step 5a** (07/12): opening with no dates → 422; five simultaneous openings → one 200 and four
+  409, status OPEN (the conditional update lets only one request open it, so producers are emailed once).
+  The server log shows the `NoProducersYet` warning: nobody is notified until step 5b.
 - **Merge with US1:** both branches change `app.ts`, `server.ts` and `schema.prisma`, and both define
   `DomainError` (`domain/types.ts` in US1, `domain/errors.ts` here). Expect small conflicts; keep both
   routers and one `DomainError` with all the statuses.
+
+- **Screens, step 6** (07/12, in the browser against PostgreSQL): created an AMAP and a period; end before
+  start → error shown; added 3 dates (listed in order) ; the same date again → "the period already has a
+  delivery on 12/01/2027"; removed a date; opened the period → status Open, dates locked, "No producers to
+  notify yet" (until step 5b). Also checked at phone width (375 px). `npm run build -w frontend` compiles;
+  `npm run lint -w frontend` shows one warning (loading data inside an effect, the same as US1).
+  **Screenshots for the report** are left for after step 5b, so the opening message shows real producers.
+- **Merge with US1:** both branches also change `app/frontend/src/App.tsx`; when both are in main, the app
+  should show both screens (e.g. two links or tabs).
 
 ## Files changed
 
 - `app/backend/src/domain/calendarDate.ts` (`CalendarDate`, `DateRange`), `app/backend/src/domain/errors.ts`
 - `app/backend/src/domain/subscriptionPeriod.ts` (AMAP, SubscriptionPeriod, service)
 - `app/backend/src/repositories/inMemorySubscriptionPeriodRepository.ts`, `app/backend/src/repositories/prismaSubscriptionPeriodRepository.ts`
+- `app/backend/src/domain/notification.ts` (ports, email text), `app/backend/src/notifications/temporaryAdapters.ts`
 - `app/backend/src/routes/subscriptionPeriods.ts`, `app/backend/src/app.ts`, `app/backend/src/server.ts`
 - `app/backend/prisma/schema.prisma`, `app/backend/prisma/migrations/20261207120000_us2_subscription_period/`, `20261207130000_us2_delivery_dates/`, `migration_lock.toml`
 - `app/backend/tests/subscriptionPeriod.test.ts`
+- `app/frontend/src/App.tsx`, `app/frontend/src/subscriptionPeriods/` (`api.ts`, `SubscriptionPeriods.tsx`, `subscriptionPeriods.css`)

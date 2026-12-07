@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import type { EmailMessage, ProducerContact } from '../src/domain/notification.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
 import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemorySubscriptionPeriodRepository.js';
 
@@ -10,16 +11,29 @@ import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemo
 // AC5 (only the AMAP's manager) waits for authentication (T6).
 
 let app: ReturnType<typeof createApp>;
-let repo: InMemorySubscriptionPeriodRepository;
 let amapId: string;
+// Fakes for the producer list and the email sender (the real ones come in step 5b).
+let producersByAmap: Record<string, ProducerContact[]>;
+let sent: EmailMessage[];
+let failingAddress: string | undefined;
 
 const post = (path: string, body: unknown) => request(app).post(path).send(body as object);
 const newPeriod = (id: string, start: unknown, end: unknown) => post(`/api/amaps/${id}/subscription-periods`, { start, end });
 const addDate = (periodId: string, date: unknown) => post(`/api/subscription-periods/${periodId}/delivery-dates`, { date });
+const open = (periodId: string) => request(app).post(`/api/subscription-periods/${periodId}/opening`).send();
 
 beforeEach(async () => {
-  repo = new InMemorySubscriptionPeriodRepository();
-  app = createApp({ periods: new SubscriptionPeriodService(repo) });
+  producersByAmap = {};
+  sent = [];
+  failingAddress = undefined;
+  const producers = { activeProducersOf: async (id: string) => producersByAmap[id] ?? [] };
+  const email = {
+    send: async (m: EmailMessage) => {
+      if (m.to === failingAddress) throw new Error('mailbox unavailable');
+      sent.push(m);
+    },
+  };
+  app = createApp({ periods: new SubscriptionPeriodService(new InMemorySubscriptionPeriodRepository(), producers, email) });
   amapId = (await post('/api/amaps', { name: 'AMAP Porto' })).body.id;
 });
 
@@ -164,12 +178,73 @@ describe('AC6 delivery dates in the period: listed by date', () => {
   });
 });
 
-describe('AC7 open period: its delivery dates cannot be changed', () => {
-  // The "open" action is step 5; here the period is put in OPEN status directly in the repository.
+describe('AC4 notification: opening the period emails the active producers of that AMAP', () => {
+  let periodId: string;
+  beforeEach(async () => {
+    periodId = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
+    for (const date of ['2027-01-05', '2027-01-12']) await addDate(periodId, date);
+    producersByAmap[amapId] = [
+      { id: 'p1', name: 'BioGoods', email: 'biogoods@example.org' },
+      { id: 'p2', name: 'Quinta da Serrinha', email: 'serrinha@example.org' },
+    ];
+    producersByAmap['other-amap'] = [{ id: 'p3', name: 'Other farm', email: 'other@example.org' }];
+  });
+
+  it('opens the period (status OPEN) and sends one email per producer of this AMAP only', async () => {
+    const res = await open(periodId);
+    expect(res.status).toBe(200);
+    expect(res.body.period.status).toBe('OPEN');
+    expect(res.body.notifications).toEqual([
+      { producerId: 'p1', channel: 'EMAIL', status: 'SENT' },
+      { producerId: 'p2', channel: 'EMAIL', status: 'SENT' },
+    ]);
+    expect(sent.map((m) => m.to)).toEqual(['biogoods@example.org', 'serrinha@example.org']);
+    expect((await request(app).get(`/api/subscription-periods/${periodId}`)).body.status).toBe('OPEN');
+  });
+
+  it('the email names the AMAP and gives the period and the delivery dates as dd/mm/yyyy', async () => {
+    await open(periodId);
+    const email = sent[0];
+    expect(email.subject).toBe('AMAP Porto: novo período de subscrição de 01/01/2027 a 30/06/2027');
+    expect(email.text).toContain('Olá BioGoods,');
+    expect(email.text).toContain('- 05/01/2027\n- 12/01/2027');
+  });
+
+  it('a failed email is reported as FAILED; the others are sent and the period stays open', async () => {
+    failingAddress = 'biogoods@example.org';
+    const res = await open(periodId);
+    expect(res.status).toBe(200);
+    expect(res.body.notifications.map((n: { status: string }) => n.status)).toEqual(['FAILED', 'SENT']);
+    expect(res.body.period.status).toBe('OPEN');
+  });
+
+  it('refuses to open a period with no delivery dates (422, proposal P7) and an unknown period (404)', async () => {
+    const empty = (await newPeriod(amapId, '2027-07-01', '2027-12-31')).body.id;
+    const res = await open(empty);
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('NO_DELIVERY_DATES');
+    expect(sent).toEqual([]);
+    expect((await open('unknown')).status).toBe(404);
+  });
+});
+
+describe('AC7 open period: it cannot be opened again and its delivery dates cannot be changed', () => {
+  it('a second opening is refused (409) and sends no more emails', async () => {
+    const periodId = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
+    await addDate(periodId, '2027-01-05');
+    producersByAmap[amapId] = [{ id: 'p1', name: 'BioGoods', email: 'biogoods@example.org' }];
+    expect((await open(periodId)).status).toBe(200);
+
+    const again = await open(periodId);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('PERIOD_ALREADY_OPEN');
+    expect(sent).toHaveLength(1);
+  });
+
   it('refuses to add or remove a date once the period is open (409)', async () => {
     const periodId = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
     const date = (await addDate(periodId, '2027-01-05')).body;
-    await repo.setStatus(periodId, 'OPEN');
+    await open(periodId);
 
     const add = await addDate(periodId, '2027-01-12');
     expect(add.status).toBe(409);
