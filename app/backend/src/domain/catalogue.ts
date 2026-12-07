@@ -1,0 +1,310 @@
+import { randomUUID } from 'node:crypto';
+import {
+  type Basket,
+  type BasketLine,
+  DomainError,
+  type Money,
+  type Offer,
+  type Producer,
+  type Product,
+  type ProductFamily,
+  type ProductType,
+  type Quantity,
+  type SimpleOffer,
+  UNITS,
+  type Unit,
+} from './types.js';
+
+// Storage port: the service does not know whether data lives in PostgreSQL or in memory (tests).
+export interface CatalogueRepository {
+  addProducer(p: Producer): Promise<Producer>;
+  findProducer(id: string): Promise<Producer | undefined>;
+  listProducers(): Promise<Producer[]>;
+  addFamily(f: ProductFamily): Promise<ProductFamily>;
+  findFamily(id: string): Promise<ProductFamily | undefined>;
+  listFamilies(): Promise<ProductFamily[]>;
+  addType(t: ProductType): Promise<ProductType>;
+  findType(id: string): Promise<ProductType | undefined>;
+  listTypes(): Promise<ProductType[]>;
+  addProduct(p: Product): Promise<Product>;
+  updateProduct(p: Product): Promise<Product>;
+  findProduct(id: string): Promise<Product | undefined>;
+  listProducts(producerId: string): Promise<Product[]>;
+  addSimpleOffer(o: SimpleOffer): Promise<SimpleOffer>;
+  updateSimpleOffer(o: SimpleOffer): Promise<SimpleOffer>;
+  findSimpleOffer(id: string): Promise<SimpleOffer | undefined>;
+  listSimpleOffers(producerId: string): Promise<SimpleOffer[]>;
+  addBasket(b: Basket): Promise<Basket>;
+  updateBasket(b: Basket): Promise<Basket>;
+  findBasket(id: string): Promise<Basket | undefined>;
+  listBaskets(producerId: string): Promise<Basket[]>;
+}
+
+export interface ProductInput {
+  name?: unknown;
+  description?: unknown;
+  photoUrl?: unknown;
+  typeId?: unknown;
+  unit?: unknown;
+}
+export interface SimpleOfferInput {
+  productId?: unknown;
+  packaging?: unknown;
+  referencePrice?: unknown;
+}
+export interface BasketInput {
+  name?: unknown;
+  description?: unknown;
+  photoUrl?: unknown;
+  referencePrice?: unknown;
+  composition?: unknown;
+}
+
+const invalid = (code: string, message: string) => new DomainError(422, code, message);
+const notFound = (what: string) => new DomainError(404, 'NOT_FOUND', `${what} not found`);
+
+function text(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.trim() === '') throw invalid('INVALID_FIELD', `${field} is required`);
+  return value.trim();
+}
+
+function photoUrl(value: unknown): string {
+  const url = text(value, 'photoUrl');
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('protocol');
+  } catch {
+    throw invalid('INVALID_FIELD', 'photoUrl must be an http(s) URL');
+  }
+  return url;
+}
+
+// Limits of the database columns: prices are INTEGER, quantities DECIMAL(12,3). Values outside them are
+// rejected here (422) instead of being rounded or failing in PostgreSQL (500).
+const MAX_CENTS = 2_147_483_647;
+const MAX_AMOUNT = 1_000_000_000;
+
+function money(value: unknown, field: string): Money {
+  const cents = (value as { cents?: unknown } | undefined)?.cents;
+  const currency = (value as { currency?: unknown } | undefined)?.currency ?? 'EUR';
+  if (typeof cents !== 'number' || !Number.isInteger(cents) || cents <= 0 || cents > MAX_CENTS) {
+    throw invalid('INVALID_PRICE', `${field}.cents must be a positive integer (euro cents) up to ${MAX_CENTS}`);
+  }
+  if (currency !== 'EUR') throw invalid('INVALID_PRICE', `${field}.currency must be EUR`);
+  return { cents, currency: 'EUR' };
+}
+
+function quantity(value: unknown, field: string): Quantity {
+  const amount = (value as { amount?: unknown } | undefined)?.amount;
+  const unit = (value as { unit?: unknown } | undefined)?.unit;
+  if (
+    typeof amount !== 'number' ||
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    amount >= MAX_AMOUNT ||
+    Math.round(amount * 1000) / 1000 !== amount
+  ) {
+    throw invalid('INVALID_QUANTITY', `${field}.amount must be greater than 0, below ${MAX_AMOUNT}, with at most 3 decimals`);
+  }
+  return { amount, unit: unitOf(unit, `${field}.unit`) };
+}
+
+function unitOf(value: unknown, field: string): Unit {
+  if (typeof value !== 'string' || !(UNITS as readonly string[]).includes(value)) {
+    throw invalid('INVALID_UNIT', `${field} must be one of ${UNITS.join(', ')}`);
+  }
+  return value as Unit;
+}
+
+// What the producer sees as its catalogue: the products it produces and the offers it sells.
+export interface CatalogueView {
+  products: Product[];
+  simple: (Extract<Offer, { kind: 'simple' }> & { product?: Product })[];
+  composite: Extract<Offer, { kind: 'composite' }>[];
+}
+
+export class CatalogueService {
+  constructor(private readonly repo: CatalogueRepository) {}
+
+  // ---- reference data -------------------------------------------------------------------------
+  async createProducer(input: { name?: unknown }): Promise<Producer> {
+    return this.repo.addProducer({ id: randomUUID(), name: text(input.name, 'name') });
+  }
+  listProducers() {
+    return this.repo.listProducers();
+  }
+  async getProducer(id: string): Promise<Producer> {
+    return this.requireProducer(id);
+  }
+
+  async createFamily(input: { name?: unknown }): Promise<ProductFamily> {
+    return this.repo.addFamily({ id: randomUUID(), name: text(input.name, 'name') });
+  }
+  listFamilies() {
+    return this.repo.listFamilies();
+  }
+  async getFamily(id: string): Promise<ProductFamily> {
+    const family = await this.repo.findFamily(id);
+    if (!family) throw notFound('Product family');
+    return family;
+  }
+
+  async createType(input: { name?: unknown; familyId?: unknown }): Promise<ProductType> {
+    const name = text(input.name, 'name');
+    const familyId = text(input.familyId, 'familyId');
+    if (!(await this.repo.findFamily(familyId))) throw invalid('UNKNOWN_FAMILY', 'familyId does not exist');
+    return this.repo.addType({ id: randomUUID(), name, familyId });
+  }
+  listTypes() {
+    return this.repo.listTypes();
+  }
+  async getType(id: string): Promise<ProductType> {
+    const type = await this.repo.findType(id);
+    if (!type) throw notFound('Product type');
+    return type;
+  }
+
+  // ---- catalogue of one producer ---------------------------------------------------------------
+  private async requireProducer(producerId: string): Promise<Producer> {
+    const producer = await this.repo.findProducer(producerId);
+    if (!producer) throw notFound('Producer');
+    return producer;
+  }
+
+  private async parseProduct(producerId: string, input: ProductInput): Promise<Omit<Product, 'id'>> {
+    await this.requireProducer(producerId);
+    const name = text(input.name, 'name');
+    const description = text(input.description, 'description');
+    const photo = photoUrl(input.photoUrl);
+    const typeId = text(input.typeId, 'typeId');
+    const unit = unitOf(input.unit, 'unit');
+    if (!(await this.repo.findType(typeId))) throw invalid('UNKNOWN_TYPE', 'typeId does not exist');
+    return { producerId, name, description, photoUrl: photo, typeId, unit };
+  }
+
+  async createProduct(producerId: string, input: ProductInput): Promise<Product> {
+    return this.repo.addProduct({ id: randomUUID(), ...(await this.parseProduct(producerId, input)) });
+  }
+
+  // Editing keeps the id and the owner: a product never moves to another producer.
+  async updateProduct(producerId: string, id: string, input: ProductInput): Promise<Product> {
+    await this.requireProducer(producerId);
+    const current = await this.repo.findProduct(id);
+    if (!current || current.producerId !== producerId) throw notFound('Product');
+    return this.repo.updateProduct({ id, ...(await this.parseProduct(producerId, input)) });
+  }
+
+  async listProducts(producerId: string) {
+    await this.requireProducer(producerId);
+    return this.repo.listProducts(producerId);
+  }
+  async getProduct(producerId: string, id: string): Promise<Product> {
+    await this.requireProducer(producerId);
+    const product = await this.repo.findProduct(id);
+    if (!product || product.producerId !== producerId) throw notFound('Product');
+    return product;
+  }
+
+  private async parseSimpleOffer(producerId: string, input: SimpleOfferInput): Promise<Omit<SimpleOffer, 'id'>> {
+    await this.requireProducer(producerId);
+    const productId = text(input.productId, 'productId');
+    const packaging = quantity(input.packaging, 'packaging');
+    const referencePrice = money(input.referencePrice, 'referencePrice');
+    const product = await this.repo.findProduct(productId);
+    // domain model D5: a producer can only sell its own products
+    if (!product || product.producerId !== producerId) {
+      throw invalid('UNKNOWN_PRODUCT', 'productId is not a product of this producer');
+    }
+    return { producerId, productId, packaging, referencePrice };
+  }
+
+  async createSimpleOffer(producerId: string, input: SimpleOfferInput): Promise<SimpleOffer> {
+    return this.repo.addSimpleOffer({ id: randomUUID(), ...(await this.parseSimpleOffer(producerId, input)) });
+  }
+
+  async updateSimpleOffer(producerId: string, id: string, input: SimpleOfferInput): Promise<SimpleOffer> {
+    await this.requireProducer(producerId);
+    const current = await this.repo.findSimpleOffer(id);
+    if (!current || current.producerId !== producerId) throw notFound('Simple offer');
+    return this.repo.updateSimpleOffer({ id, ...(await this.parseSimpleOffer(producerId, input)) });
+  }
+
+  async listSimpleOffers(producerId: string) {
+    await this.requireProducer(producerId);
+    return this.repo.listSimpleOffers(producerId);
+  }
+  async getSimpleOffer(producerId: string, id: string): Promise<SimpleOffer> {
+    await this.requireProducer(producerId);
+    const offer = await this.repo.findSimpleOffer(id);
+    if (!offer || offer.producerId !== producerId) throw notFound('Simple offer');
+    return offer;
+  }
+
+  private async parseBasket(producerId: string, input: BasketInput): Promise<Omit<Basket, 'id'>> {
+    await this.requireProducer(producerId);
+    const name = text(input.name, 'name');
+    const description = text(input.description, 'description');
+    const photo = photoUrl(input.photoUrl);
+    const referencePrice = money(input.referencePrice, 'referencePrice');
+    if (!Array.isArray(input.composition) || input.composition.length === 0) {
+      throw invalid('EMPTY_COMPOSITION', 'a basket needs at least one line in its composition');
+    }
+    const seen = new Set<string>();
+    const composition: BasketLine[] = [];
+    for (const [i, raw] of input.composition.entries()) {
+      const productId = text((raw as { productId?: unknown })?.productId, `composition[${i}].productId`);
+      const lineQuantity = quantity((raw as { quantity?: unknown })?.quantity, `composition[${i}].quantity`);
+      if (seen.has(productId)) {
+        throw invalid('DUPLICATE_LINE', `composition[${i}] repeats a product already in the basket`);
+      }
+      seen.add(productId);
+      const product = await this.repo.findProduct(productId);
+      if (!product || product.producerId !== producerId) {
+        throw invalid('UNKNOWN_PRODUCT', `composition[${i}].productId is not a product of this producer`);
+      }
+      if (lineQuantity.unit !== product.unit) {
+        throw invalid('UNIT_MISMATCH', `composition[${i}].quantity.unit must be ${product.unit}, the unit of the product`);
+      }
+      composition.push({ productId, quantity: lineQuantity });
+    }
+    return { producerId, name, description, photoUrl: photo, referencePrice, composition };
+  }
+
+  async createBasket(producerId: string, input: BasketInput): Promise<Basket> {
+    return this.repo.addBasket({ id: randomUUID(), ...(await this.parseBasket(producerId, input)) });
+  }
+
+  async updateBasket(producerId: string, id: string, input: BasketInput): Promise<Basket> {
+    await this.requireProducer(producerId);
+    const current = await this.repo.findBasket(id);
+    if (!current || current.producerId !== producerId) throw notFound('Basket');
+    return this.repo.updateBasket({ id, ...(await this.parseBasket(producerId, input)) });
+  }
+
+  async listBaskets(producerId: string) {
+    await this.requireProducer(producerId);
+    return this.repo.listBaskets(producerId);
+  }
+  async getBasket(producerId: string, id: string): Promise<Basket> {
+    await this.requireProducer(producerId);
+    const basket = await this.repo.findBasket(id);
+    if (!basket || basket.producerId !== producerId) throw notFound('Basket');
+    return basket;
+  }
+
+  // The catalogue as the producer sees it: its products (also those only used in baskets) and its offers.
+  async catalogue(producerId: string): Promise<CatalogueView> {
+    await this.requireProducer(producerId);
+    const [products, simpleOffers, baskets] = await Promise.all([
+      this.repo.listProducts(producerId),
+      this.repo.listSimpleOffers(producerId),
+      this.repo.listBaskets(producerId),
+    ]);
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return {
+      products,
+      simple: simpleOffers.map((o) => ({ kind: 'simple' as const, ...o, product: byId.get(o.productId) })),
+      composite: baskets.map((b) => ({ kind: 'composite' as const, ...b })),
+    };
+  }
+}

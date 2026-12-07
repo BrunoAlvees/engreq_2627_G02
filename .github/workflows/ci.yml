@@ -1,0 +1,26 @@
+# Runs on every push and pull request: install, test and build the app.
+# hpserver only deploys a commit of main after this workflow passed on it.
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+        working-directory: app/backend
+      - run: npm test
+      - run: npm run build

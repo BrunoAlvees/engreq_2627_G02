@@ -39,7 +39,7 @@ activity of AMAPs/CSAs. Pilot: AMAP Porto. TP2 = build an MVP in two Scrum sprin
   the domain model wins; do not add fields or features only because a mockup shows them.
 - Interface text in **Portuguese and English** (TP1 NFR-13): Portuguese by default (the client is
   Portuguese), English because a group member (Jakub) does not speak Portuguese. Every screen keeps its
-  texts in both languages and follows the PT/EN switch in the sidebar. Code, comments and TP2 docs stay
+  texts in both languages and follows the PT/EN switch. Code, comments and TP2 docs stay
   in English.
 
 ## AI-use log (required by the TP2 report)

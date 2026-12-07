@@ -1,7 +1,7 @@
 # US2: Subscription period, delivery dates and producer notification
 
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
-**Status:** in progress: steps 2 to 5a and 6 done (API and screens), to review by Liane; step 5b blocked (see below)
+**Status:** in progress: steps 2 to 5a and 6 done (API and screens), main merged in (07/12); step 5b blocked (see below)
 **Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (João, to do).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
@@ -195,6 +195,18 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
   `.ui-brand-logo` in `src/ui/ui.css`, Bruno's files) replaced by the logo of the TP1 mockups
   (`public/logo.png`, 88×88 px, cropped from mockup D14). To tell Bruno; a larger or SVG original is better.
   The browser tab icon (`index.html`) is the same logo; Vite's default `public/favicon.svg` removed.
+
+- **Merge of main** (07/12, not committed yet, for Liane to review): main brought US1 (catalogue, reviewed by
+  Bruno), the deploy and Bruno's `src/ui`. Conflicts resolved: `schema.prisma` keeps the US1 and US2 models;
+  `app.ts` and `server.ts` wire both services; one `DomainError` (in US1's `domain/types.ts`, statuses widened
+  to 403 | 404 | 409 | 422; `domain/errors.ts` re-exports it and keeps US2's helpers); `App.tsx` shows the
+  catalogue at `/` and the periods at `/periods` until T6; `main.tsx`, `src/ui` and `AGENTS.md` keep this
+  branch's version (language provider, mockup logo, PT/EN rule); `sprint-status.yaml` and the AI-use log
+  keep both sides. Checked: the four migrations apply in order on an empty database with no difference from
+  the schema (US1's two applied to the local database); 69 tests pass (48 US1, 21 US2); frontend build OK,
+  lint only the old warnings; in the browser both screens load, and on PostgreSQL a delivery date is added
+  (201), refused when repeated (409) and removed (204). US1's screen is still English-only and outside
+  Bruno's `src/ui`: Leonor's to adapt.
 
 ## Files changed
 
