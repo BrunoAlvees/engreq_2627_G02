@@ -1,24 +1,15 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { useLanguage, useT } from '../i18n/language.ts'
-import AppShell from '../layout/AppShell.tsx'
-import {
-  type AMAP,
-  api,
-  ApiError,
-  type PeriodOpening,
-  periodName,
-  showDate,
-  type SubscriptionPeriod,
-  weekday,
-} from './api.ts'
+import { type Lang, LANGS, useLanguage, useT } from '../i18n/language.ts'
+import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, Tabs, TextField, formatDate } from '../ui'
+import { type AMAP, api, ApiError, type PeriodOpening, periodName, type SubscriptionPeriod, weekday } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './subscriptionPeriods.css'
 
 // US2: the AMAP Manager defines a subscription period, its delivery dates, and opens it (producers are notified).
-// Layout and look follow the TP1 mockup D14 ("Ciclos, regras e documentos"); texts in PT and EN (NFR-13).
-// The AMAP is chosen in the sidebar only until authentication exists (task T6).
+// Built with the base components in src/ui; look of the TP1 mockups D14 (cycles) and D07 (calendar).
+// Texts in Portuguese and English (TP1 NFR-13). The AMAP is chosen on the page until authentication exists (T6).
 export default function SubscriptionPeriods() {
-  const { lang } = useLanguage()
+  const { lang, setLang } = useLanguage()
   const t = useT(messages)
   const [amaps, setAmaps] = useState<AMAP[]>([])
   // ?amap=<id> opens an AMAP directly (until authentication exists, task T6).
@@ -97,230 +88,207 @@ export default function SubscriptionPeriods() {
       setOpening(await api.open(selectedId))
     })
 
-  const statusText = (p: SubscriptionPeriod) => (p.status === 'DRAFT' ? t('draft') : t('open'))
-  const status = (p: SubscriptionPeriod) => (
-    <span className={`pill ${p.status === 'DRAFT' ? 'amber' : 'green'}`}>{statusText(p)}</span>
-  )
-  const deliveries = (n: number) => (n === 1 ? t('deliveriesOne') : t('deliveriesMany', { n }))
+  const status = (p: SubscriptionPeriod) =>
+    p.status === 'DRAFT' ? <Badge tone="neutral">{t('draft')}</Badge> : <Badge tone="success">{t('open')}</Badge>
 
-  const amapPicker = (
-    <div className="amap-picker">
-      <label htmlFor="amap">{t('amap')}</label>
-      <select id="amap" value={amapId} onChange={(e) => chooseAmap(e.target.value)}>
-        <option value="">{t('chooseAmap')}</option>
-        {amaps.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-      <form onSubmit={onAmap}>
-        <input name="name" placeholder={t('newAmap')} aria-label={t('newAmapLabel')} required />
-        <button aria-label={t('addAmap')}>+</button>
-      </form>
-      <p>{t('temporary')}</p>
+  const languageSwitch = (
+    <div className="periods-lang" aria-label={t('language')}>
+      <Tabs<Lang>
+        value={lang}
+        onChange={setLang}
+        options={LANGS.map((l) => ({ value: l, label: l.toUpperCase() }))}
+      />
     </div>
   )
 
   return (
-    <AppShell menu={[{ label: t('menu'), active: true }]} footer={amapPicker}>
-      <div className="periods">
-        <header className="page-head">
-          <div>
-            <p className="kicker">
-              {t('kicker')}
-              {amapName ? ` · ${amapName}` : ''}
-            </p>
-            <h1>{t('title')}</h1>
-          </div>
-          {amapId && !creating && (
-            <button className="btn primary" onClick={() => setCreating(true)}>
-              {t('newPeriod')}
-            </button>
-          )}
-        </header>
+    <AppShell
+      role="manager"
+      active="periods"
+      onNavigate={() => {}}
+      user={{ name: t('manager'), detail: amapName || '—' }}
+    >
+      <PageHeader
+        eyebrow={`${t('kicker')}${amapName ? ` · ${amapName}` : ''}`}
+        title={t('title')}
+        actions={
+          <>
+            {languageSwitch}
+            {amapId && !creating && <Button onClick={() => setCreating(true)}>{t('newPeriod')}</Button>}
+          </>
+        }
+      />
 
-        {error !== undefined && (
-          <div className="toast" role="alert">
+      {error !== undefined && (
+        <div className="periods-toast">
+          <Notice tone="error">
             <span>{errorText(error)}</span>
-            <button aria-label={t('closeMessage')} onClick={() => setError(undefined)}>
+            <Button variant="link" aria-label={t('closeMessage')} onClick={() => setError(undefined)}>
               ×
-            </button>
-          </div>
-        )}
+            </Button>
+          </Notice>
+        </div>
+      )}
 
-        {!amapId && (
-          <section className="card empty">
-            <h2>{t('chooseAmapTitle')}</h2>
-            <p>{t('chooseAmapText')}</p>
-          </section>
-        )}
+      <Card title={t('amapTitle')}>
+        <div className="ui-form-row">
+          <SelectField label={t('amap')} value={amapId} onChange={(e) => chooseAmap(e.target.value)}>
+            <option value="">{t('chooseAmap')}</option>
+            {amaps.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </SelectField>
+          <form className="periods-inline" onSubmit={onAmap}>
+            <TextField label={t('newAmapLabel')} name="name" placeholder={t('newAmap')} required />
+            <Button variant="secondary">{t('addAmap')}</Button>
+          </form>
+        </div>
+        <p className="periods-hint">{t('temporary')}</p>
+      </Card>
 
-        {amapId && creating && (
-          <section className="card">
-            <h2>{t('newPeriodTitle')}</h2>
-            <p className="hint">{t('newPeriodHint')}</p>
-            <form className="form-row" onSubmit={onPeriod}>
-              <label>
-                <span>{t('start')}</span>
-                <input type="date" name="start" aria-label={t('start')} required />
-              </label>
-              <label>
-                <span>{t('end')}</span>
-                <input type="date" name="end" aria-label={t('end')} required />
-              </label>
-              <button className="btn primary">{t('create')}</button>
-              <button type="button" className="btn ghost" onClick={() => setCreating(false)}>
+      {!amapId && (
+        <Card title={t('chooseAmapTitle')}>
+          <p className="periods-hint">{t('chooseAmapText')}</p>
+        </Card>
+      )}
+
+      {amapId && creating && (
+        <Card highlight title={t('newPeriodTitle')}>
+          <form className="ui-form" onSubmit={onPeriod}>
+            <p className="periods-hint">{t('newPeriodHint')}</p>
+            <div className="ui-form-row">
+              <TextField label={t('start')} type="date" name="start" required />
+              <TextField label={t('end')} type="date" name="end" required />
+            </div>
+            <div className="ui-actions">
+              <Button type="submit">{t('create')}</Button>
+              <Button type="button" variant="secondary" onClick={() => setCreating(false)}>
                 {t('cancel')}
-              </button>
-            </form>
-          </section>
-        )}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
 
-        {amapId && (
-          <section className="card">
-            <h2>{t('periods')}</h2>
-            {periods.length === 0 ? (
-              <p className="hint">{t('noPeriods')}</p>
-            ) : (
-              <ul className="period-list">
-                {periods.map((p) => (
-                  <li key={p.id} className={p.id === selectedId ? 'selected' : undefined}>
-                    <button
-                      className="period-row"
-                      aria-label={t('rowLabel', {
-                        name: periodName(p.start, p.end, lang),
-                        status: statusText(p),
-                        n: p.deliveryDates.length,
-                      })}
+      {amapId && (
+        <Card title={t('periods')}>
+          {periods.length === 0 ? (
+            <p className="periods-hint">{t('noPeriods')}</p>
+          ) : (
+            <Table columns={[t('colPeriod'), t('start'), t('end'), t('deliveries'), t('colStatus'), '']}>
+              {periods.map((p) => (
+                <tr key={p.id} className={p.id === selectedId ? 'periods-selected' : undefined}>
+                  <td>
+                    <strong>{periodName(p.start, p.end, lang)}</strong>
+                  </td>
+                  <td>{formatDate(p.start)}</td>
+                  <td>{formatDate(p.end)}</td>
+                  <td>{p.deliveryDates.length}</td>
+                  <td>{status(p)}</td>
+                  <td>
+                    <Button
+                      variant="link"
                       aria-expanded={p.id === selectedId}
+                      aria-label={t('showDatesOf', { name: periodName(p.start, p.end, lang) })}
                       onClick={() => {
                         setSelectedId(p.id === selectedId ? '' : p.id)
                         setOpening(undefined)
                       }}
                     >
-                      <span>
-                        <strong>{periodName(p.start, p.end, lang)}</strong>
-                        <span className="muted">
-                          {' '}
-                          · {deliveries(p.deliveryDates.length)} · {t('endsOn', { date: showDate(p.end) })}
-                        </span>
-                      </span>
-                      {status(p)}
+                      {p.id === selectedId ? t('hideDates') : t('showDates')}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      )}
+
+      {selected && (
+        <Card highlight title={`${t('deliveryDates')} · ${periodName(selected.start, selected.end, lang)}`} aside={status(selected)}>
+          <p className="periods-hint">
+            {selected.status === 'DRAFT'
+              ? t('between', { start: formatDate(selected.start), end: formatDate(selected.end) })
+              : t('locked')}
+          </p>
+
+          {selected.deliveryDates.length === 0 ? (
+            <p className="periods-hint">{t('noDates')}</p>
+          ) : (
+            <ul className="periods-dates">
+              {selected.deliveryDates.map((d) => (
+                <li key={d.id}>
+                  <span className="periods-day">{weekday(d.date, lang)}</span>
+                  <span className="periods-date">{formatDate(d.date)}</span>
+                  {selected.status === 'DRAFT' && (
+                    <button
+                      className="periods-remove"
+                      aria-label={t('remove', { date: formatDate(d.date) })}
+                      title={t('remove', { date: formatDate(d.date) })}
+                      onClick={() => run(() => api.removeDate(selected.id, d.id))}
+                    >
+                      ×
                     </button>
-                    {p.id === selectedId && (
-                      <dl className="facts">
-                        <div>
-                          <dt>{t('start')}</dt>
-                          <dd>{showDate(p.start)}</dd>
-                        </div>
-                        <div>
-                          <dt>{t('end')}</dt>
-                          <dd>{showDate(p.end)}</dd>
-                        </div>
-                        <div>
-                          <dt>{t('firstDelivery')}</dt>
-                          <dd>{p.deliveryDates[0] ? showDate(p.deliveryDates[0].date) : '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>{t('deliveries')}</dt>
-                          <dd>{p.deliveryDates.length}</dd>
-                        </div>
-                      </dl>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
 
-        {selected && (
-          <section className="card">
-            <div className="card-head">
-              <h2>{t('deliveryDates')}</h2>
-              {status(selected)}
-            </div>
-            <p className="hint">
-              {selected.status === 'DRAFT'
-                ? t('between', { start: showDate(selected.start), end: showDate(selected.end) })
-                : t('locked')}
-            </p>
-
-            {selected.deliveryDates.length === 0 ? (
-              <p className="hint">{t('noDates')}</p>
-            ) : (
-              <ul className="dates">
-                {selected.deliveryDates.map((d) => (
-                  <li key={d.id}>
-                    <span className="day">{weekday(d.date, lang)}</span>
-                    <span className="date">{showDate(d.date)}</span>
-                    {selected.status === 'DRAFT' && (
-                      <button
-                        className="remove"
-                        aria-label={t('remove', { date: showDate(d.date) })}
-                        title={t('remove', { date: showDate(d.date) })}
-                        onClick={() => run(() => api.removeDate(selected.id, d.id))}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {selected.status === 'DRAFT' && (
-              <>
-                <form className="form-row" onSubmit={onDate}>
-                  <label>
-                    <span>{t('deliveryDate')}</span>
-                    <input
-                      type="date"
-                      name="date"
-                      aria-label={t('deliveryDate')}
-                      min={selected.start}
-                      max={selected.end}
-                      required
-                    />
-                  </label>
-                  <button className="btn outline">{t('addDate')}</button>
-                </form>
-                <div className="open-bar">
-                  <div>
-                    <strong>{t('ready')}</strong> <span className="muted">{t('readyText', { amap: amapName })}</span>
-                  </div>
-                  <button className="btn primary" onClick={onOpen} disabled={selected.deliveryDates.length === 0}>
+          {selected.status === 'DRAFT' && (
+            <div className="ui-form">
+              <form className="periods-inline" onSubmit={onDate}>
+                <TextField
+                  label={t('deliveryDate')}
+                  type="date"
+                  name="date"
+                  min={selected.start}
+                  max={selected.end}
+                  required
+                />
+                <Button variant="secondary">{t('addDate')}</Button>
+              </form>
+              <Notice>
+                <div className="periods-open">
+                  <span>
+                    <strong>{t('ready')}</strong> {t('readyText', { amap: amapName })}
+                    {selected.deliveryDates.length === 0 && <> {t('addOneFirst')}</>}
+                  </span>
+                  <Button onClick={onOpen} disabled={selected.deliveryDates.length === 0}>
                     {t('openButton')}
-                  </button>
+                  </Button>
                 </div>
-                {selected.deliveryDates.length === 0 && <p className="hint">{t('addOneFirst')}</p>}
-              </>
-            )}
+              </Notice>
+            </div>
+          )}
 
-            {opening && opening.period.id === selected.id && (
-              <div className="banner success" role="status">
-                <strong>{t('opened')}</strong>{' '}
-                {opening.notifications.length === 0
-                  ? t('noProducers')
-                  : t('notified', {
-                      sent: opening.notifications.filter((n) => n.status === 'SENT').length,
-                      total: opening.notifications.length,
-                    })}
-                {opening.notifications.some((n) => n.status === 'FAILED') && (
-                  <ul>
-                    {opening.notifications
-                      .filter((n) => n.status === 'FAILED')
-                      .map((n) => (
-                        <li key={n.producerId}>{t('failed', { id: n.producerId })}</li>
-                      ))}
-                  </ul>
-                )}
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+          {opening && opening.period.id === selected.id && (
+            <div className="periods-result">
+              <Notice>
+                <span>
+                  <strong>{t('opened')}</strong>{' '}
+                  {opening.notifications.length === 0
+                    ? t('noProducers')
+                    : t('notified', {
+                        sent: opening.notifications.filter((n) => n.status === 'SENT').length,
+                        total: opening.notifications.length,
+                      })}
+                  {opening.notifications
+                    .filter((n) => n.status === 'FAILED')
+                    .map((n) => (
+                      <span key={n.producerId} className="periods-failed">
+                        {t('failed', { id: n.producerId })}
+                      </span>
+                    ))}
+                </span>
+              </Notice>
+            </div>
+          )}
+        </Card>
+      )}
     </AppShell>
   )
 }

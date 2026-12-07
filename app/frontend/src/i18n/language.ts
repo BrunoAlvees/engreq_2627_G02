@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-// Interface in European Portuguese and English (TP1 NFR-13), with a switch in the menu (layout/AppShell.tsx).
+// Interface in European Portuguese and English (TP1 NFR-13), with a PT / EN switch on each screen.
 // No library: each screen keeps its own texts in both languages (see subscriptionPeriods/messages.ts).
 export type Lang = 'pt' | 'en'
 export const LANGS: Lang[] = ['pt', 'en']

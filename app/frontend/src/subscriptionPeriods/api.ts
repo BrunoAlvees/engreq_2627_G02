@@ -62,9 +62,6 @@ export const api = {
   open: (periodId: string) => call<PeriodOpening>('POST', `/subscription-periods/${periodId}/opening`),
 }
 
-// "2027-01-05" → "05/01/2027" (TP1 NFR-14: dates shown as dd/mm/yyyy).
-export const showDate = (iso: string) => iso.split('-').reverse().join('/')
-
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`)
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 const month = (iso: string, lang: Lang) =>

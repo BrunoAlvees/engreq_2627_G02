@@ -1,69 +1,58 @@
-/* FAIR-AMAP theme, from the TP1 high-fidelity mockups (docs/tp1/srs/mockups, e.g. D14).
-   Light only, like the mockups. The variable names are the ones the screens already use
-   (--text, --text-h, --bg, --border, --accent, --accent-bg, --shadow, --code-bg), so every screen
-   (US1 catalogue included) takes the same colours. */
-:root {
-  --green-900: #1f3314; /* sidebar, titles */
-  --green-700: #2e4a1e; /* primary buttons */
-  --green-500: #4f7a2f; /* small caps labels */
-  --green-100: #e4ebd9; /* "active / open" pills */
-  --cream: #fbf7f0; /* page */
-  --sand: #f4eedf; /* panels inside cards */
-  --sand-line: #e9e0cc;
-  --amber-100: #f6e7b0; /* "draft / attention" pills */
-  --amber-900: #5c4306;
-  --red-100: #f9ddd3;
-  --red-900: #9b2c17;
+/* FAIR-AMAP visual identity, taken from the TP1 mockups (docs/tp1/srs/mockups, e.g. D05).
+   Use these tokens and the components in src/ui/ instead of new colours or fonts. */
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/dm-sans';
 
-  --text: #5f5a50;
-  --text-h: var(--green-900);
-  --bg: var(--cream);
-  --border: var(--sand-line);
-  --code-bg: var(--sand);
+:root {
+  /* palette */
+  --green-900: #1f3314;   /* sidebar, titles */
+  --green-800: #2a4220;   /* user card in the sidebar */
+  --green-700: #2e4a1e;   /* primary button, links */
+  --green-500: #55702c;   /* eyebrow labels */
+  --green-100: #e4ebd9;   /* "active" badge */
+  --cream-50: #fbf7f0;    /* page background */
+  --cream-100: #f4eedf;   /* table header, notices */
+  --cream-200: #f1ece1;   /* neutral badge */
+  --line: #e6dfd0;        /* borders */
+  --white: #ffffff;
+  --ink: #1f2a16;         /* body text */
+  --muted: #6e6a5e;       /* secondary text */
+  --red-100: #f6ded3;     /* warning badge */
+  --red-700: #9a3b1e;     /* warning text, errors */
+  --orange: #e07a1f;
+  --mustard: #d8a23a;
+  --leaf: #55702c;
+  --brick: #b4502f;
+
+  --font-body: 'DM Sans Variable', system-ui, 'Segoe UI', sans-serif;
+  --font-title: 'Fraunces Variable', Georgia, serif;
+  --radius: 14px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(31, 51, 20, 0.06);
+
+  /* aliases kept for screens written before this theme */
+  --text: var(--muted);
+  --text-h: var(--ink);
+  --bg: var(--cream-50);
+  --border: var(--line);
+  --code-bg: var(--cream-100);
   --accent: var(--green-700);
   --accent-bg: var(--green-100);
-  --accent-border: var(--green-700);
-  --shadow: 0 1px 2px rgba(31, 51, 20, 0.04), 0 8px 24px rgba(31, 51, 20, 0.06);
-
-  --sans: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
-  --heading: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --accent-border: var(--green-500);
+  --shadow: var(--shadow-card);
+  --sans: var(--font-body);
+  --heading: var(--font-title);
   --mono: ui-monospace, Consolas, monospace;
 
-  font: 16px/1.5 var(--sans);
+  font: 16px/1.5 var(--font-body);
+  color: var(--ink);
+  background: var(--cream-50);
   color-scheme: light;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
-body {
-  margin: 0;
-}
-
-#root {
-  min-height: 100svh;
-}
-
-h1,
-h2,
-h3 {
-  font-family: var(--heading);
-  color: var(--text-h);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-p {
-  margin: 0;
-}
-
-code {
-  font-family: var(--mono);
-  font-size: 0.9em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--code-bg);
-  color: var(--text-h);
-}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--cream-50); }
+h1, h2, h3 { font-family: var(--font-title); color: var(--green-900); margin: 0; letter-spacing: -0.01em; }
+a { color: var(--green-700); }
+button, input, select, textarea { font: inherit; }

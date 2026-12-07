@@ -112,16 +112,16 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
    One screen: choose or add an AMAP (temporary until T6) · create a period (draft) · list of periods (dd/mm/yyyy,
    number of dates, Draft/Open) · the chosen period's dates, add (the date picker only offers days inside the
    period) and remove while draft · "Open period and notify producers" (asks for confirmation; disabled with no
-   dates) · after opening, how many producers were notified and which emails failed. UI in English like US1;
+   dates) · after opening, how many producers were notified and which emails failed. UI in Portuguese and English;
    error messages from the API, with dates as dd/mm/yyyy
-   - **Look (07/12, Liane's request):** restyled after the TP1 mockups (`docs/tp1/srs/mockups`, D14 and D07):
+   - **Look (07/12, Liane's request; replaced the same day by Bruno's base components, see Verification):** restyled after the TP1 mockups (`docs/tp1/srs/mockups`, D14 and D07):
      dark green sidebar with the project logo and the menu, cream page, white rounded cards, sand panels,
      small-caps labels, serif titles, pill buttons and status pills (Draft amber, Open green), delivery dates
      as day tiles ("TUE 06/07/2027"), periods named "January – June 2027". The AMAP choice moved to the sidebar.
      Errors appear as a message fixed at the bottom of the screen. The theme lives in `src/index.css` with the
      variable names the screens already use, so US1's screen takes the same colours after the merge; the page
      frame is `src/layout/AppShell.tsx`. Logo cropped from the mockups (`public/logo.png`, the project's logo).
-   - **Languages (07/12, Liane's request; TP1 NFR-13):** PT / EN switch in the sidebar, Portuguese by default
+   - **Languages (07/12, Liane's request; TP1 NFR-13):** PT / EN switch (now in the page header), Portuguese by default
      (pilot AMAP Porto, mockups in Portuguese); the choice is kept in the browser and sets the page language.
      No library: `src/i18n/` (context and `useT`) and each screen's texts in both languages
      (`subscriptionPeriods/messages.ts`). Month and weekday names follow the language ("Janeiro – Junho 2027",
@@ -182,6 +182,19 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
 - **Restyle** (07/12, browser, 1280 px and 375 px): period list and details, day tiles, duplicate date →
   error message at the bottom, opening → "Period opened" message; build, tests (22) and lint (same one
   warning) unchanged.
+- **Bruno's base components** (07/12, browser, 1366 px and 375 px): the screen now uses `src/ui` from main
+  (AppShell with the manager menu, PageHeader, Card, Table, Badge, TextField, SelectField, Notice, Tabs,
+  `formatDate`), as the new `AGENTS.md` rule asks; my own shell, theme and logo were removed. Brought from main
+  without a merge: `src/ui/`, `src/index.css`, `app/frontend/package.json`, `app/package-lock.json` (identical
+  to main). Checked: periods table, "Ver datas", add a date, duplicate date → error message, EN and back, `/ui`
+  still works. Build and tests (22) unchanged; lint: the same one warning, plus three in `src/ui/index.tsx`
+  (Bruno's file). Left for Bruno: the sidebar menu is in Portuguese only (`NAV` in `src/ui/index.tsx`), and at
+  phone width the menu row widens the page (`.ui-sidebar` needs `min-width: 0`; fixed for now in
+  `subscriptionPeriods.css`).
+- **Logo** (07/12, at Liane's request): the basket icon in the sidebar (`AppShell` in `src/ui/index.tsx`,
+  `.ui-brand-logo` in `src/ui/ui.css`, Bruno's files) replaced by the logo of the TP1 mockups
+  (`public/logo.png`, 88×88 px, cropped from mockup D14). To tell Bruno; a larger or SVG original is better.
+  The browser tab icon (`index.html`) is the same logo; Vite's default `public/favicon.svg` removed.
 
 ## Files changed
 
@@ -194,4 +207,6 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
 - `app/backend/tests/subscriptionPeriod.test.ts`
 - `app/frontend/src/App.tsx`, `app/frontend/src/subscriptionPeriods/` (`api.ts`, `SubscriptionPeriods.tsx`, `subscriptionPeriods.css`)
 - `app/frontend/src/i18n/` (`language.ts`, `LanguageProvider.tsx`), `app/frontend/src/main.tsx`, `app/frontend/src/subscriptionPeriods/messages.ts`
-- `app/frontend/src/index.css` (theme from the mockups), `app/frontend/src/layout/` (`AppShell.tsx`, `appShell.css`), `app/frontend/public/logo.png`, `app/frontend/index.html` (title)
+- `app/frontend/index.html` (title, tab icon); `public/favicon.svg` removed; `app/frontend/src/ui/`, `src/index.css`, `package.json`, `app/package-lock.json`
+  taken from main (Bruno's base components; only the logo changed in `ui/index.tsx` and `ui/ui.css`);
+  `public/logo.png` (mockup logo); `src/layout/` removed
