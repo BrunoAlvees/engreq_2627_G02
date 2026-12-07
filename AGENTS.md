@@ -29,6 +29,19 @@ activity of AMAPs/CSAs. Pilot: AMAP Porto. TP2 = build an MVP in two Scrum sprin
   asks for "tecnologias/linguagens/plataformas de livre acesso". Justify each choice.
 - Story file updated (status, files changed) in `_bmad-output/implementation-artifacts/`.
 
+## User interface
+
+- Build screens with the base components in `app/frontend/src/ui/` (see its README and the `/ui` page).
+  No new colours, fonts or button styles.
+- **Look** from the TP1 mockups in `docs/tp1/srs/mockups/` (the README there and in `src/ui` say which
+  mockup goes with each US). **Content** (fields, classes, actions) from the TP2 domain model and the
+  story's acceptance criteria. The mockups predate the professor's corrections: when they disagree,
+  the domain model wins; do not add fields or features only because a mockup shows them.
+- Interface text in **Portuguese and English** (TP1 NFR-13): Portuguese by default (the client is
+  Portuguese), English because a group member (Jakub) does not speak Portuguese. Every screen keeps its
+  texts in both languages and follows the PT/EN switch in the sidebar. Code, comments and TP2 docs stay
+  in English.
+
 ## AI-use log (required by the TP2 report)
 
 The report must list where AI was used and the prompts. After each BMAD workflow or relevant
