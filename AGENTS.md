@@ -37,7 +37,10 @@ activity of AMAPs/CSAs. Pilot: AMAP Porto. TP2 = build an MVP in two Scrum sprin
   mockup goes with each US). **Content** (fields, classes, actions) from the TP2 domain model and the
   story's acceptance criteria. The mockups predate the professor's corrections: when they disagree,
   the domain model wins; do not add fields or features only because a mockup shows them.
-- Interface text in **Portuguese** (the client is Portuguese); code, comments and TP2 docs stay in English.
+- Interface text in **Portuguese and English** (TP1 NFR-13): Portuguese by default (the client is
+  Portuguese), English because a group member (Jakub) does not speak Portuguese. Every screen keeps its
+  texts in both languages and follows the PT/EN switch. Code, comments and TP2 docs stay
+  in English.
 
 ## AI-use log (required by the TP2 report)
 

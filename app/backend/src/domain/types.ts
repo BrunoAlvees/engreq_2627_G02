@@ -81,7 +81,7 @@ export type Offer = ({ kind: 'simple' } & SimpleOffer) | ({ kind: 'composite' } 
 
 export class DomainError extends Error {
   constructor(
-    public readonly status: 404 | 422,
+    public readonly status: 403 | 404 | 409 | 422, // 403 and 409 used by US2 (subscription periods)
     public readonly code: string,
     message: string,
   ) {

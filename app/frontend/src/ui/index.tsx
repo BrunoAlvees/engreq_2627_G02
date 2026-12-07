@@ -2,28 +2,30 @@
 // Build every screen with these; content and fields come from the domain model, not the mockups.
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { BarChart3, CalendarDays, ClipboardList, Euro, ShoppingBasket, Truck } from 'lucide-react'
+import { type Lang, useLanguage } from '../i18n/language.ts'
 import './ui.css'
 
 export type Role = 'producer' | 'manager' | 'coproducer'
 
-export interface NavItem { id: string; label: string; icon?: ReactNode }
+// Labels in Portuguese and English (TP1 NFR-13); the sidebar follows the language chosen on the screen.
+export interface NavItem { id: string; label: Record<Lang, string>; icon?: ReactNode }
 
 // Menus per role, following the mockups (D05 producer, D07/D14 management, M05 co-producer).
 // Add an item only when a user story needs the screen.
-export const NAV: Record<Role, { area: string; items: NavItem[] }> = {
-  producer: { area: 'Área do produtor', items: [
-    { id: 'catalogue', label: 'Cabaz e catálogo', icon: <ShoppingBasket size={20} /> },
-    { id: 'offer', label: 'Oferta do período', icon: <CalendarDays size={20} /> },
-    { id: 'deliveries', label: 'Entregas', icon: <Truck size={20} /> },
+export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }> = {
+  producer: { area: { pt: 'Área do produtor', en: 'Producer area' }, items: [
+    { id: 'catalogue', label: { pt: 'Cabaz e catálogo', en: 'Basket and catalogue' }, icon: <ShoppingBasket size={20} /> },
+    { id: 'offer', label: { pt: 'Oferta do período', en: 'Period offer' }, icon: <CalendarDays size={20} /> },
+    { id: 'deliveries', label: { pt: 'Entregas', en: 'Deliveries' }, icon: <Truck size={20} /> },
   ] },
-  manager: { area: 'Gestão da AMAP', items: [
-    { id: 'periods', label: 'Períodos de subscrição', icon: <CalendarDays size={20} /> },
-    { id: 'accounts', label: 'Contas e pagamentos', icon: <Euro size={20} /> },
-    { id: 'kpis', label: 'Indicadores', icon: <BarChart3 size={20} /> },
+  manager: { area: { pt: 'Gestão da AMAP', en: 'AMAP management' }, items: [
+    { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, icon: <CalendarDays size={20} /> },
+    { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, icon: <Euro size={20} /> },
+    { id: 'kpis', label: { pt: 'Indicadores', en: 'Indicators' }, icon: <BarChart3 size={20} /> },
   ] },
-  coproducer: { area: 'Área do coprodutor', items: [
-    { id: 'subscribe', label: 'Subscrever', icon: <ShoppingBasket size={20} /> },
-    { id: 'my-subscriptions', label: 'As minhas subscrições', icon: <ClipboardList size={20} /> },
+  coproducer: { area: { pt: 'Área do coprodutor', en: 'Co-producer area' }, items: [
+    { id: 'subscribe', label: { pt: 'Subscrever', en: 'Subscribe' }, icon: <ShoppingBasket size={20} /> },
+    { id: 'my-subscriptions', label: { pt: 'As minhas subscrições', en: 'My subscriptions' }, icon: <ClipboardList size={20} /> },
   ] },
 }
 
@@ -31,16 +33,17 @@ export function AppShell(props: {
   role: Role; active: string; onNavigate: (id: string) => void
   user: { name: string; detail: string }; children: ReactNode
 }) {
+  const { lang } = useLanguage()
   const initials = props.user.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   return (
     <div className="ui-shell">
       <aside className="ui-sidebar">
-        <div className="ui-brand"><span className="ui-brand-logo" aria-hidden><ShoppingBasket size={24} color="#2e4a1e" /></span>FAIR-AMAP</div>
-        <nav className="ui-nav">
+        <div className="ui-brand"><img className="ui-brand-logo" src="/logo.png" alt="" width={44} height={44} />FAIR-AMAP</div>
+        <nav className="ui-nav" aria-label={lang === 'pt' ? 'Menu principal' : 'Main menu'}>
           {NAV[props.role].items.map((item) => (
             <button key={item.id} className={item.id === props.active ? 'is-active' : undefined}
               onClick={() => props.onNavigate(item.id)}>
-              <span aria-hidden>{item.icon}</span>{item.label}
+              <span aria-hidden>{item.icon}</span>{item.label[lang]}
             </button>
           ))}
         </nav>

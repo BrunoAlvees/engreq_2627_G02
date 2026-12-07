@@ -2,11 +2,13 @@
 .ui-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
 .ui-sidebar { background: var(--green-900); color: var(--cream-50); display: flex; flex-direction: column; padding: 24px 18px; gap: 24px; }
 .ui-brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-title); font-weight: 700; font-size: 22px; color: var(--cream-50); }
-.ui-brand-logo { width: 44px; height: 44px; border-radius: 12px; background: var(--cream-50); display: grid; place-items: center; font-size: 24px; }
+/* Logo of the TP1 mockups (public/logo.png). */
+.ui-brand-logo { width: 44px; height: 44px; border-radius: 12px; background: var(--cream-50); }
 .ui-nav { display: flex; flex-direction: column; gap: 4px; }
 .ui-nav a, .ui-nav button { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: var(--cream-50); text-decoration: none; background: none; border: 0; text-align: left; cursor: pointer; opacity: 0.9; }
 .ui-nav a:hover, .ui-nav button:hover { background: var(--green-800); opacity: 1; }
-.ui-nav .is-active { background: var(--cream-50); color: var(--green-900); font-weight: 600; opacity: 1; }
+/* :hover too, so the active item keeps its cream background when the mouse is over it. */
+.ui-nav .is-active, .ui-nav .is-active:hover { background: var(--cream-50); color: var(--green-900); font-weight: 600; opacity: 1; }
 .ui-user { margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--green-800); }
 .ui-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--cream-50); color: var(--green-900); display: grid; place-items: center; font-weight: 700; }
 .ui-user small { display: block; opacity: 0.8; }

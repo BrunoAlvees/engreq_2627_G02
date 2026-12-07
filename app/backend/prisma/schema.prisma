@@ -60,14 +60,14 @@ model Product {
 
 // SimpleOffer = one product in one packaging, with a reference price in euro cents.
 model SimpleOffer {
-  id                  String       @id
+  id                  String   @id
   producerId          String
   productId           String
-  packagingAmount     Decimal      @db.Decimal(12, 3)
+  packagingAmount     Decimal  @db.Decimal(12, 3)
   packagingUnit       Unit
   referencePriceCents Int
-  producer            Producer     @relation(fields: [producerId], references: [id])
-  product             Product      @relation(fields: [productId], references: [id])
+  producer            Producer @relation(fields: [producerId], references: [id])
+  product             Product  @relation(fields: [productId], references: [id])
 }
 
 // Basket = composite offer; its composition is a list of lines (Product x quantity, e.g. 2 kg of potato).
@@ -91,4 +91,40 @@ model BasketLine {
   product   Product @relation(fields: [productId], references: [id])
 
   @@id([basketId, productId])
+}
+
+// ---- US2: subscription period ----------------------------------------------------------------
+
+// An AMAP using the platform (multi-AMAP, NFR-22). Minimal until T6 (authentication and roles).
+model AMAP {
+  id                  String               @id
+  name                String
+  subscriptionPeriods SubscriptionPeriod[]
+}
+
+// Sprint 1 statuses (US2 story file, proposal P2): DRAFT while the manager sets the dates, OPEN once opened.
+enum SubscriptionPeriodStatus {
+  DRAFT
+  OPEN
+}
+
+// Start and end are calendar days (DATE, no time); the length is not stored (proposal P3).
+model SubscriptionPeriod {
+  id            String                   @id
+  amapId        String
+  startDate     DateTime                 @db.Date
+  endDate       DateTime                 @db.Date
+  status        SubscriptionPeriodStatus @default(DRAFT)
+  amap          AMAP                     @relation(fields: [amapId], references: [id])
+  deliveryDates DeliveryDate[]
+}
+
+// A delivery date inside its period; a period cannot have the same date twice (US2, AC3).
+model DeliveryDate {
+  id       String             @id
+  periodId String
+  date     DateTime           @db.Date
+  period   SubscriptionPeriod @relation(fields: [periodId], references: [id])
+
+  @@unique([periodId, date])
 }

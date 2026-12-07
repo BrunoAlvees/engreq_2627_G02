@@ -1,0 +1,77 @@
+// REST client for the subscription periods (US2). Types mirror the JSON of the backend.
+import { type Lang, locale } from '../i18n/language.ts'
+import { ApiError } from '../shared/apiError.ts'
+
+export { ApiError }
+
+export interface AMAP {
+  id: string
+  name: string
+}
+export interface DeliveryDate {
+  id: string
+  periodId: string
+  date: string // YYYY-MM-DD
+}
+export type PeriodStatus = 'DRAFT' | 'OPEN'
+export interface SubscriptionPeriod {
+  id: string
+  amapId: string
+  start: string // YYYY-MM-DD
+  end: string
+  status: PeriodStatus
+  deliveryDates: DeliveryDate[]
+}
+export interface NotificationResult {
+  producerId: string
+  channel: 'EMAIL'
+  status: 'SENT' | 'FAILED'
+}
+export interface PeriodOpening {
+  period: SubscriptionPeriod
+  notifications: NotificationResult[]
+}
+
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? `Request failed (${res.status})`)
+  return data as T
+}
+
+export const api = {
+  amaps: () => call<AMAP[]>('GET', '/amaps'),
+  createAmap: (name: string) => call<AMAP>('POST', '/amaps', { name }),
+  periods: (amapId: string) => call<SubscriptionPeriod[]>('GET', `/amaps/${amapId}/subscription-periods`),
+  createPeriod: (amapId: string, start: string, end: string) =>
+    call<SubscriptionPeriod>('POST', `/amaps/${amapId}/subscription-periods`, { start, end }),
+  addDate: (periodId: string, date: string) =>
+    call<DeliveryDate>('POST', `/subscription-periods/${periodId}/delivery-dates`, { date }),
+  removeDate: (periodId: string, dateId: string) =>
+    call<void>('DELETE', `/subscription-periods/${periodId}/delivery-dates/${dateId}`),
+  open: (periodId: string) => call<PeriodOpening>('POST', `/subscription-periods/${periodId}/opening`),
+}
+
+const utc = (iso: string) => new Date(`${iso}T00:00:00Z`)
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const month = (iso: string, lang: Lang) =>
+  capital(utc(iso).toLocaleDateString(locale(lang), { month: 'long', timeZone: 'UTC' }))
+const year = (iso: string) => iso.slice(0, 4)
+
+// "2027-01-01", "2027-06-30" → "Janeiro – Junho 2027" / "January – June 2027" (as in mockup D14);
+// across years: "Julho 2026 – Junho 2027"; inside one month: "Dezembro 2026".
+export const periodName = (start: string, end: string, lang: Lang) => {
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${month(start, lang)} ${year(start)}`
+  return year(start) === year(end)
+    ? `${month(start, lang)} – ${month(end, lang)} ${year(end)}`
+    : `${month(start, lang)} ${year(start)} – ${month(end, lang)} ${year(end)}`
+}
+
+// "2027-01-05" → "TER" / "TUE" (as in mockup D07): the first three letters of the day's name.
+export const weekday = (iso: string, lang: Lang) =>
+  utc(iso).toLocaleDateString(locale(lang), { weekday: 'long', timeZone: 'UTC' }).slice(0, 3).toUpperCase()

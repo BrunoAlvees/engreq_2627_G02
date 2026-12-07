@@ -1,19 +1,27 @@
-.cat { max-width: 960px; margin: 0 auto; padding: 24px 20px 80px; text-align: left; }
-.cat h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 6px; }
-.cat h2 { font-size: 1.1rem; margin: 28px 0 10px; }
-.cat section { border-top: 1px solid var(--border); padding-top: 4px; }
-.cat .muted { color: var(--text); opacity: 0.75; }
-.cat .error { background: #fde8e8; color: #9b1c1c; padding: 10px 14px; border-radius: 8px; }
-.cat .row { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; align-items: center; }
-.cat .grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: start; }
-.cat fieldset { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; }
-.cat input, .cat select, .cat button { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; }
-.cat button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
-.cat .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-.cat .card { border: 1px solid var(--border); border-radius: 12px; padding: 12px; box-shadow: var(--shadow); }
-.cat .card img { width: 100%; height: 130px; object-fit: cover; border-radius: 8px; background: var(--code-bg); }
-.cat .card h3 { margin: 8px 0 4px; font-size: 1rem; color: var(--text-h); }
-.cat .card p { margin: 4px 0; font-size: 0.9rem; }
-.cat .tag { display: inline-block; font-size: 0.7rem; padding: 2px 8px; border-radius: 99px; background: var(--accent-bg); color: var(--accent); }
-.cat .tag.composite { background: #fde9d2; color: #a35a10; }
-.cat ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.85rem; }
+/* US1 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.cat-hint { color: var(--muted); margin: 0; }
+.cat-inline { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.cat-inline .ui-field { flex: 1; min-width: 160px; }
+
+.cat-composition { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px 16px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.cat-composition legend { font-size: 14px; font-weight: 600; padding: 0 6px; }
+.cat-line { display: grid; grid-template-columns: 1fr 120px 70px; gap: 12px; align-items: center; }
+.cat-unit { color: var(--muted); }
+
+.cat-offer { display: flex; gap: 12px; align-items: center; }
+.cat-offer img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; background: var(--cream-100); flex-shrink: 0; }
+.cat-offer small { display: block; color: var(--muted); }
+.cat-lines { margin: 0; padding-left: 18px; font-size: 14px; }
+
+/* Error message fixed at the bottom of the screen, so it is seen wherever the action was. */
+.cat-toast { position: fixed; right: 24px; bottom: 24px; z-index: 10; max-width: min(440px, calc(100vw - 48px)); box-shadow: 0 6px 24px rgba(31, 51, 20, 0.15); border-radius: var(--radius); }
+.cat-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
+.cat-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }
+
+/* Phone width: the sidebar's menu row and the two-column grid (380 px minimum) are wider than the screen
+   (src/ui/ui.css; to fix there). */
+@media (max-width: 860px) {
+  .ui-sidebar { min-width: 0; }
+  .ui-grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .cat-line { grid-template-columns: 1fr 100px 60px; }
+}

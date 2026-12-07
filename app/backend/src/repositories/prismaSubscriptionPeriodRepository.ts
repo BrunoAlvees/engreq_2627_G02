@@ -1,0 +1,99 @@
+import { Prisma, type PrismaClient } from '@prisma/client';
+import { CalendarDate, DateRange } from '../domain/calendarDate.js';
+import {
+  type AMAP,
+  type DeliveryDate,
+  duplicateDeliveryDate,
+  type SubscriptionPeriod,
+  type SubscriptionPeriodRepository,
+  type SubscriptionPeriodStatus,
+} from '../domain/subscriptionPeriod.js';
+
+// PostgreSQL storage (Prisma). Same contract as the in-memory repository used in the tests.
+type DeliveryDateRow = { id: string; periodId: string; date: Date };
+type PeriodRow = {
+  id: string;
+  amapId: string;
+  startDate: Date;
+  endDate: Date;
+  status: SubscriptionPeriodStatus;
+  deliveryDates: DeliveryDateRow[];
+};
+
+const toDeliveryDate = (r: DeliveryDateRow): DeliveryDate => ({
+  id: r.id,
+  periodId: r.periodId,
+  date: CalendarDate.fromUtcDate(r.date),
+});
+
+const toPeriod = (r: PeriodRow): SubscriptionPeriod => ({
+  id: r.id,
+  amapId: r.amapId,
+  dates: DateRange.of(CalendarDate.fromUtcDate(r.startDate), CalendarDate.fromUtcDate(r.endDate)),
+  status: r.status,
+  deliveryDates: r.deliveryDates.map(toDeliveryDate),
+});
+
+const withDates = { deliveryDates: { orderBy: { date: 'asc' } } } as const;
+
+export class PrismaSubscriptionPeriodRepository implements SubscriptionPeriodRepository {
+  constructor(private readonly db: PrismaClient) {}
+
+  async addAmap(a: AMAP) {
+    return this.db.aMAP.create({ data: a });
+  }
+  async findAmap(id: string) {
+    return (await this.db.aMAP.findUnique({ where: { id } })) ?? undefined;
+  }
+  listAmaps() {
+    return this.db.aMAP.findMany({ orderBy: { name: 'asc' } });
+  }
+
+  async addPeriod(p: SubscriptionPeriod) {
+    const row = await this.db.subscriptionPeriod.create({
+      data: {
+        id: p.id,
+        amapId: p.amapId,
+        startDate: p.dates.start.toUtcDate(),
+        endDate: p.dates.end.toUtcDate(),
+        status: p.status,
+      },
+      include: withDates,
+    });
+    return toPeriod(row);
+  }
+  async findPeriod(id: string) {
+    const row = await this.db.subscriptionPeriod.findUnique({ where: { id }, include: withDates });
+    return row ? toPeriod(row) : undefined;
+  }
+  async listPeriods(amapId: string) {
+    const rows = await this.db.subscriptionPeriod.findMany({
+      where: { amapId },
+      orderBy: { startDate: 'asc' },
+      include: withDates,
+    });
+    return rows.map(toPeriod);
+  }
+
+  async addDeliveryDate(d: DeliveryDate) {
+    try {
+      const row = await this.db.deliveryDate.create({
+        data: { id: d.id, periodId: d.periodId, date: d.date.toUtcDate() },
+      });
+      return toDeliveryDate(row);
+    } catch (err) {
+      // Unique constraint (periodId, date): two requests added the same date at the same time (AC3).
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw duplicateDeliveryDate(d.date);
+      throw err;
+    }
+  }
+  async removeDeliveryDate(id: string) {
+    await this.db.deliveryDate.delete({ where: { id } });
+  }
+
+  // Conditional update: only one of two simultaneous "open" requests changes the row, so producers are emailed once.
+  async openPeriod(id: string) {
+    const { count } = await this.db.subscriptionPeriod.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'OPEN' } });
+    return count === 1;
+  }
+}
