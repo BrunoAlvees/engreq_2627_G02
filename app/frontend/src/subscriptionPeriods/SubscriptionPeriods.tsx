@@ -1,17 +1,34 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { type AMAP, api, type PeriodOpening, showDate, type SubscriptionPeriod } from './api.ts'
+import { useLanguage, useT } from '../i18n/language.ts'
+import AppShell from '../layout/AppShell.tsx'
+import {
+  type AMAP,
+  api,
+  ApiError,
+  type PeriodOpening,
+  periodName,
+  showDate,
+  type SubscriptionPeriod,
+  weekday,
+} from './api.ts'
+import { type Key, messages } from './messages.ts'
 import './subscriptionPeriods.css'
 
 // US2: the AMAP Manager defines a subscription period, its delivery dates, and opens it (producers are notified).
-// The AMAP is chosen here only until authentication exists (task T6).
+// Layout and look follow the TP1 mockup D14 ("Ciclos, regras e documentos"); texts in PT and EN (NFR-13).
+// The AMAP is chosen in the sidebar only until authentication exists (task T6).
 export default function SubscriptionPeriods() {
+  const { lang } = useLanguage()
+  const t = useT(messages)
   const [amaps, setAmaps] = useState<AMAP[]>([])
   // ?amap=<id> opens an AMAP directly (until authentication exists, task T6).
   const [amapId, setAmapId] = useState(() => new URLSearchParams(location.search).get('amap') ?? '')
   const [periods, setPeriods] = useState<SubscriptionPeriod[]>([])
   const [selectedId, setSelectedId] = useState('')
+  const [creating, setCreating] = useState(false)
   const [opening, setOpening] = useState<PeriodOpening>()
-  const [message, setMessage] = useState('')
+  // The error is kept as it came and translated when shown, so it follows a change of language.
+  const [error, setError] = useState<unknown>()
 
   const load = useCallback(async () => {
     setAmaps(await api.amaps())
@@ -19,29 +36,40 @@ export default function SubscriptionPeriods() {
   }, [amapId])
 
   useEffect(() => {
-    load().catch((e) => setMessage((e as Error).message))
+    load().catch(setError)
   }, [load])
 
   const run = async (action: () => Promise<void>) => {
     try {
-      setMessage('')
+      setError(undefined)
       await action()
       await load()
     } catch (e) {
-      setMessage((e as Error).message)
+      setError(e)
     }
+  }
+
+  const errorText = (e: unknown) => {
+    const key = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
+    return key in messages[lang] ? t(key as Key) : t('err_UNKNOWN')
   }
 
   const field = (form: HTMLFormElement, name: string) => (form.elements.namedItem(name) as HTMLInputElement).value
   const selected = periods.find((p) => p.id === selectedId)
-  const amapName = amaps.find((a) => a.id === amapId)?.name
+  const amapName = amaps.find((a) => a.id === amapId)?.name ?? ''
 
+  const chooseAmap = (id: string) => {
+    setAmapId(id)
+    setSelectedId('')
+    setOpening(undefined)
+    setCreating(false)
+  }
   const onAmap = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget
     void run(async () => {
       const amap = await api.createAmap(field(form, 'name'))
-      setAmapId(amap.id)
+      chooseAmap(amap.id)
       form.reset()
     })
   }
@@ -52,7 +80,7 @@ export default function SubscriptionPeriods() {
       const period = await api.createPeriod(amapId, field(form, 'start'), field(form, 'end'))
       setSelectedId(period.id)
       setOpening(undefined)
-      form.reset()
+      setCreating(false)
     })
   }
   const onDate = (e: FormEvent<HTMLFormElement>) => {
@@ -65,170 +93,234 @@ export default function SubscriptionPeriods() {
   }
   const onOpen = () =>
     run(async () => {
-      if (!confirm('Open this period? The producers of the AMAP are notified and the dates can no longer change.')) return
+      if (!confirm(t('confirmOpen'))) return
       setOpening(await api.open(selectedId))
     })
 
+  const statusText = (p: SubscriptionPeriod) => (p.status === 'DRAFT' ? t('draft') : t('open'))
+  const status = (p: SubscriptionPeriod) => (
+    <span className={`pill ${p.status === 'DRAFT' ? 'amber' : 'green'}`}>{statusText(p)}</span>
+  )
+  const deliveries = (n: number) => (n === 1 ? t('deliveriesOne') : t('deliveriesMany', { n }))
+
+  const amapPicker = (
+    <div className="amap-picker">
+      <label htmlFor="amap">{t('amap')}</label>
+      <select id="amap" value={amapId} onChange={(e) => chooseAmap(e.target.value)}>
+        <option value="">{t('chooseAmap')}</option>
+        {amaps.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+      <form onSubmit={onAmap}>
+        <input name="name" placeholder={t('newAmap')} aria-label={t('newAmapLabel')} required />
+        <button aria-label={t('addAmap')}>+</button>
+      </form>
+      <p>{t('temporary')}</p>
+    </div>
+  )
+
   return (
-    <main className="periods">
-      <h1>Subscription periods</h1>
-      <p className="muted">AMAP Manager: define the period and its delivery dates, then open it to notify the producers.</p>
-      {message && <p className="error" role="alert">{message}</p>}
+    <AppShell menu={[{ label: t('menu'), active: true }]} footer={amapPicker}>
+      <div className="periods">
+        <header className="page-head">
+          <div>
+            <p className="kicker">
+              {t('kicker')}
+              {amapName ? ` · ${amapName}` : ''}
+            </p>
+            <h1>{t('title')}</h1>
+          </div>
+          {amapId && !creating && (
+            <button className="btn primary" onClick={() => setCreating(true)}>
+              {t('newPeriod')}
+            </button>
+          )}
+        </header>
 
-      <section>
-        <h2>AMAP</h2>
-        <div className="row">
-          <select
-            aria-label="AMAP"
-            value={amapId}
-            onChange={(e) => {
-              setAmapId(e.target.value)
-              setSelectedId('')
-              setOpening(undefined)
-            }}
-          >
-            <option value="">Choose an AMAP…</option>
-            {amaps.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          <form className="row" onSubmit={onAmap}>
-            <input name="name" placeholder="New AMAP name" aria-label="New AMAP name" required />
-            <button>Add AMAP</button>
-          </form>
-        </div>
-        <p className="muted small">Temporary: AMAPs will come from the platform once authentication exists (T6).</p>
-      </section>
+        {error !== undefined && (
+          <div className="toast" role="alert">
+            <span>{errorText(error)}</span>
+            <button aria-label={t('closeMessage')} onClick={() => setError(undefined)}>
+              ×
+            </button>
+          </div>
+        )}
 
-      {amapId && (
-        <>
-          <section>
-            <h2>New period</h2>
-            <form className="row" onSubmit={onPeriod}>
+        {!amapId && (
+          <section className="card empty">
+            <h2>{t('chooseAmapTitle')}</h2>
+            <p>{t('chooseAmapText')}</p>
+          </section>
+        )}
+
+        {amapId && creating && (
+          <section className="card">
+            <h2>{t('newPeriodTitle')}</h2>
+            <p className="hint">{t('newPeriodHint')}</p>
+            <form className="form-row" onSubmit={onPeriod}>
               <label>
-                Start <input type="date" name="start" required />
+                <span>{t('start')}</span>
+                <input type="date" name="start" aria-label={t('start')} required />
               </label>
               <label>
-                End <input type="date" name="end" required />
+                <span>{t('end')}</span>
+                <input type="date" name="end" aria-label={t('end')} required />
               </label>
-              <button>Create period (draft)</button>
+              <button className="btn primary">{t('create')}</button>
+              <button type="button" className="btn ghost" onClick={() => setCreating(false)}>
+                {t('cancel')}
+              </button>
             </form>
           </section>
+        )}
 
-          <section>
-            <h2>Periods of {amapName}</h2>
+        {amapId && (
+          <section className="card">
+            <h2>{t('periods')}</h2>
             {periods.length === 0 ? (
-              <p className="muted">No periods yet.</p>
+              <p className="hint">{t('noPeriods')}</p>
             ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Period</th>
-                    <th>Delivery dates</th>
-                    <th>Status</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {periods.map((p) => (
-                    <tr key={p.id} className={p.id === selectedId ? 'selected' : undefined}>
-                      <td>
-                        {showDate(p.start)} – {showDate(p.end)}
-                      </td>
-                      <td>{p.deliveryDates.length}</td>
-                      <td>
-                        <span className={`tag ${p.status.toLowerCase()}`}>{p.status === 'DRAFT' ? 'Draft' : 'Open'}</span>
-                      </td>
-                      <td>
-                        <button
-                          className="secondary"
-                          onClick={() => {
-                            setSelectedId(p.id)
-                            setOpening(undefined)
-                          }}
-                        >
-                          {p.status === 'DRAFT' ? 'Edit dates' : 'View'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ul className="period-list">
+                {periods.map((p) => (
+                  <li key={p.id} className={p.id === selectedId ? 'selected' : undefined}>
+                    <button
+                      className="period-row"
+                      aria-label={t('rowLabel', {
+                        name: periodName(p.start, p.end, lang),
+                        status: statusText(p),
+                        n: p.deliveryDates.length,
+                      })}
+                      aria-expanded={p.id === selectedId}
+                      onClick={() => {
+                        setSelectedId(p.id === selectedId ? '' : p.id)
+                        setOpening(undefined)
+                      }}
+                    >
+                      <span>
+                        <strong>{periodName(p.start, p.end, lang)}</strong>
+                        <span className="muted">
+                          {' '}
+                          · {deliveries(p.deliveryDates.length)} · {t('endsOn', { date: showDate(p.end) })}
+                        </span>
+                      </span>
+                      {status(p)}
+                    </button>
+                    {p.id === selectedId && (
+                      <dl className="facts">
+                        <div>
+                          <dt>{t('start')}</dt>
+                          <dd>{showDate(p.start)}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('end')}</dt>
+                          <dd>{showDate(p.end)}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('firstDelivery')}</dt>
+                          <dd>{p.deliveryDates[0] ? showDate(p.deliveryDates[0].date) : '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('deliveries')}</dt>
+                          <dd>{p.deliveryDates.length}</dd>
+                        </div>
+                      </dl>
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
-        </>
-      )}
+        )}
 
-      {selected && (
-        <section className="detail">
-          <h2>
-            Period {showDate(selected.start)} – {showDate(selected.end)}{' '}
-            <span className={`tag ${selected.status.toLowerCase()}`}>{selected.status === 'DRAFT' ? 'Draft' : 'Open'}</span>
-          </h2>
-
-          <h3>Delivery dates</h3>
-          {selected.deliveryDates.length === 0 ? (
-            <p className="muted">No delivery dates yet.</p>
-          ) : (
-            <ul className="dates">
-              {selected.deliveryDates.map((d) => (
-                <li key={d.id}>
-                  {showDate(d.date)}
-                  {selected.status === 'DRAFT' && (
-                    <button
-                      className="link"
-                      aria-label={`Remove ${showDate(d.date)}`}
-                      onClick={() => run(() => api.removeDate(selected.id, d.id))}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {selected.status === 'DRAFT' ? (
-            <>
-              <form className="row" onSubmit={onDate}>
-                <label>
-                  Delivery date{' '}
-                  <input type="date" name="date" min={selected.start} max={selected.end} required />
-                </label>
-                <button>Add date</button>
-              </form>
-              <div className="row">
-                <button onClick={onOpen} disabled={selected.deliveryDates.length === 0}>
-                  Open period and notify producers
-                </button>
-                {selected.deliveryDates.length === 0 && <span className="muted small">Add at least one delivery date first.</span>}
-              </div>
-            </>
-          ) : (
-            <p className="muted">The period is open: its delivery dates can no longer change.</p>
-          )}
-
-          {opening && opening.period.id === selected.id && (
-            <div className="notice" role="status">
-              <strong>Period opened.</strong>{' '}
-              {opening.notifications.length === 0
-                ? 'No producers to notify yet (the producer list comes with US1).'
-                : `${opening.notifications.filter((n) => n.status === 'SENT').length} of ${opening.notifications.length} producers notified by email.`}
-              {opening.notifications.some((n) => n.status === 'FAILED') && (
-                <ul>
-                  {opening.notifications
-                    .filter((n) => n.status === 'FAILED')
-                    .map((n) => (
-                      <li key={n.producerId}>Email to producer {n.producerId} failed.</li>
-                    ))}
-                </ul>
-              )}
+        {selected && (
+          <section className="card">
+            <div className="card-head">
+              <h2>{t('deliveryDates')}</h2>
+              {status(selected)}
             </div>
-          )}
-        </section>
-      )}
-    </main>
+            <p className="hint">
+              {selected.status === 'DRAFT'
+                ? t('between', { start: showDate(selected.start), end: showDate(selected.end) })
+                : t('locked')}
+            </p>
+
+            {selected.deliveryDates.length === 0 ? (
+              <p className="hint">{t('noDates')}</p>
+            ) : (
+              <ul className="dates">
+                {selected.deliveryDates.map((d) => (
+                  <li key={d.id}>
+                    <span className="day">{weekday(d.date, lang)}</span>
+                    <span className="date">{showDate(d.date)}</span>
+                    {selected.status === 'DRAFT' && (
+                      <button
+                        className="remove"
+                        aria-label={t('remove', { date: showDate(d.date) })}
+                        title={t('remove', { date: showDate(d.date) })}
+                        onClick={() => run(() => api.removeDate(selected.id, d.id))}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {selected.status === 'DRAFT' && (
+              <>
+                <form className="form-row" onSubmit={onDate}>
+                  <label>
+                    <span>{t('deliveryDate')}</span>
+                    <input
+                      type="date"
+                      name="date"
+                      aria-label={t('deliveryDate')}
+                      min={selected.start}
+                      max={selected.end}
+                      required
+                    />
+                  </label>
+                  <button className="btn outline">{t('addDate')}</button>
+                </form>
+                <div className="open-bar">
+                  <div>
+                    <strong>{t('ready')}</strong> <span className="muted">{t('readyText', { amap: amapName })}</span>
+                  </div>
+                  <button className="btn primary" onClick={onOpen} disabled={selected.deliveryDates.length === 0}>
+                    {t('openButton')}
+                  </button>
+                </div>
+                {selected.deliveryDates.length === 0 && <p className="hint">{t('addOneFirst')}</p>}
+              </>
+            )}
+
+            {opening && opening.period.id === selected.id && (
+              <div className="banner success" role="status">
+                <strong>{t('opened')}</strong>{' '}
+                {opening.notifications.length === 0
+                  ? t('noProducers')
+                  : t('notified', {
+                      sent: opening.notifications.filter((n) => n.status === 'SENT').length,
+                      total: opening.notifications.length,
+                    })}
+                {opening.notifications.some((n) => n.status === 'FAILED') && (
+                  <ul>
+                    {opening.notifications
+                      .filter((n) => n.status === 'FAILED')
+                      .map((n) => (
+                        <li key={n.producerId}>{t('failed', { id: n.producerId })}</li>
+                      ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </AppShell>
   )
 }

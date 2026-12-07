@@ -114,6 +114,19 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
    period) and remove while draft · "Open period and notify producers" (asks for confirmation; disabled with no
    dates) · after opening, how many producers were notified and which emails failed. UI in English like US1;
    error messages from the API, with dates as dd/mm/yyyy
+   - **Look (07/12, Liane's request):** restyled after the TP1 mockups (`docs/tp1/srs/mockups`, D14 and D07):
+     dark green sidebar with the project logo and the menu, cream page, white rounded cards, sand panels,
+     small-caps labels, serif titles, pill buttons and status pills (Draft amber, Open green), delivery dates
+     as day tiles ("TUE 06/07/2027"), periods named "January – June 2027". The AMAP choice moved to the sidebar.
+     Errors appear as a message fixed at the bottom of the screen. The theme lives in `src/index.css` with the
+     variable names the screens already use, so US1's screen takes the same colours after the merge; the page
+     frame is `src/layout/AppShell.tsx`. Logo cropped from the mockups (`public/logo.png`, the project's logo).
+   - **Languages (07/12, Liane's request; TP1 NFR-13):** PT / EN switch in the sidebar, Portuguese by default
+     (pilot AMAP Porto, mockups in Portuguese); the choice is kept in the browser and sets the page language.
+     No library: `src/i18n/` (context and `useT`) and each screen's texts in both languages
+     (`subscriptionPeriods/messages.ts`). Month and weekday names follow the language ("Janeiro – Junho 2027",
+     "TER"); dates stay dd/mm/yyyy in both (NFR-14). API errors are shown by their code in the chosen language.
+     The producers' email stays in Portuguese. US1's screen is still English-only: to translate after the merge.
 7. Report material: screenshots, activity diagram 6.1, story map entry
 
 ## Tests (steps 2 to 4)
@@ -163,6 +176,13 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
 - **Merge with US1:** both branches also change `app/frontend/src/App.tsx`; when both are in main, the app
   should show both screens (e.g. two links or tabs).
 
+- **Languages** (07/12, browser): Portuguese by default, EN switch translates the whole screen and back; an
+  error (end before start) shown as "A data de fim tem de ser depois da data de início."; weekdays TER/TUE;
+  a period inside one month is named "Dezembro 2026". Build and tests unchanged; lint: the same one warning.
+- **Restyle** (07/12, browser, 1280 px and 375 px): period list and details, day tiles, duplicate date →
+  error message at the bottom, opening → "Period opened" message; build, tests (22) and lint (same one
+  warning) unchanged.
+
 ## Files changed
 
 - `app/backend/src/domain/calendarDate.ts` (`CalendarDate`, `DateRange`), `app/backend/src/domain/errors.ts`
@@ -173,3 +193,5 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
 - `app/backend/prisma/schema.prisma`, `app/backend/prisma/migrations/20261207120000_us2_subscription_period/`, `20261207130000_us2_delivery_dates/`, `migration_lock.toml`
 - `app/backend/tests/subscriptionPeriod.test.ts`
 - `app/frontend/src/App.tsx`, `app/frontend/src/subscriptionPeriods/` (`api.ts`, `SubscriptionPeriods.tsx`, `subscriptionPeriods.css`)
+- `app/frontend/src/i18n/` (`language.ts`, `LanguageProvider.tsx`), `app/frontend/src/main.tsx`, `app/frontend/src/subscriptionPeriods/messages.ts`
+- `app/frontend/src/index.css` (theme from the mockups), `app/frontend/src/layout/` (`AppShell.tsx`, `appShell.css`), `app/frontend/public/logo.png`, `app/frontend/index.html` (title)

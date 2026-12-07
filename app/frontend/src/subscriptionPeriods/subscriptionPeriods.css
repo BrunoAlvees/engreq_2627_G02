@@ -1,24 +1,80 @@
-/* US2 screens. Same look as the US1 catalogue (catalogue.css), under their own class. */
-.periods { max-width: 960px; margin: 0 auto; padding: 24px 20px 80px; text-align: left; }
-.periods h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 6px; }
-.periods h2 { font-size: 1.1rem; margin: 28px 0 10px; }
-.periods h3 { font-size: 1rem; margin: 16px 0 6px; color: var(--text-h); }
-.periods section { border-top: 1px solid var(--border); padding-top: 4px; }
-.periods .muted { color: var(--text); opacity: 0.75; }
-.periods .small { font-size: 0.85rem; }
-.periods .error { background: #fde8e8; color: #9b1c1c; padding: 10px 14px; border-radius: 8px; }
-.periods .notice { background: #e6f4ea; color: #1e5631; padding: 10px 14px; border-radius: 8px; margin-top: 12px; }
-.periods .row { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; align-items: center; }
-.periods input, .periods select, .periods button { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; }
-.periods button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
-.periods button:disabled { opacity: 0.5; cursor: not-allowed; }
-.periods button.secondary { background: transparent; color: var(--accent); }
-.periods button.link { background: none; border: none; color: var(--accent); padding: 0 0 0 12px; text-decoration: underline; }
-.periods table { width: 100%; border-collapse: collapse; }
-.periods th, .periods td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
-.periods tr.selected { background: var(--accent-bg); }
-.periods .tag { display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; }
-.periods .tag.draft { background: #fde9d2; color: #a35a10; }
-.periods .tag.open { background: #e6f4ea; color: #1e5631; }
-.periods ul.dates { list-style: none; padding: 0; margin: 6px 0; columns: 3; }
-.periods ul.dates li { padding: 2px 0; }
+/* US2 screen, in the style of the TP1 mockup D14 (colours in index.css). */
+.periods { max-width: 1100px; }
+
+.page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+.kicker { text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.8rem; font-weight: 600; color: var(--green-500); margin-bottom: 6px; }
+.page-head h1 { font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.05; margin: 0; }
+
+.card { background: #fff; border: 1px solid var(--border); border-radius: 24px; padding: 26px 28px; margin-bottom: 24px; box-shadow: var(--shadow); }
+.card h2 { font-size: 1.6rem; margin: 0 0 6px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card.empty { text-align: center; padding: 48px 28px; }
+.hint { color: var(--text); margin: 4px 0 14px; }
+.muted { color: var(--text); font-weight: 400; }
+
+/* Buttons: dark green pill (primary), outline pill (secondary), as in the mockups. */
+.btn { font: inherit; font-weight: 600; border-radius: 999px; padding: 12px 22px; cursor: pointer; border: 1.5px solid transparent; }
+.btn.primary { background: var(--green-700); color: #fff; }
+.btn.primary:hover { background: var(--green-900); }
+.btn.outline { background: #fff; color: var(--green-900); border-color: var(--sand-line); }
+.btn.outline:hover { border-color: var(--green-700); }
+.btn.ghost { background: none; color: var(--text); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Status pills. */
+.pill { display: inline-block; font-size: 0.85rem; font-weight: 600; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+.pill.amber { background: var(--amber-100); color: var(--amber-900); }
+.pill.green { background: var(--green-100); color: var(--green-700); }
+
+/* Forms. */
+.form-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin: 10px 0 6px; }
+.form-row label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--text); }
+.periods input { font: inherit; padding: 10px 14px; border: 1.5px solid var(--sand-line); border-radius: 12px; background: #fff; color: var(--green-900); }
+.periods input:focus { outline: 2px solid var(--green-500); outline-offset: 1px; }
+
+/* Period list, as the "Ciclos" card in D14. */
+.period-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.period-list li { border-top: 1px solid var(--border); }
+.period-list li:first-child { border-top: none; }
+.period-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 4px; background: none; border: none; font: inherit; color: var(--green-900); text-align: left; cursor: pointer; }
+.period-row strong { font-size: 1.1rem; }
+.period-row:hover strong { text-decoration: underline; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; background: var(--sand); border-radius: 16px; padding: 16px 20px; margin: 0 0 16px; }
+.facts dt { font-size: 0.85rem; color: var(--text); }
+.facts dd { margin: 2px 0 0; font-size: 1.2rem; font-weight: 700; color: var(--green-900); }
+
+/* Delivery dates as day tiles, as in D07 ("TER 17"). */
+.dates { list-style: none; padding: 0; margin: 6px 0 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.dates li { position: relative; background: var(--sand); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; }
+.dates .day { text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.1em; font-weight: 600; color: var(--green-500); }
+.dates .date { font-family: var(--heading); font-size: 1.25rem; font-weight: 700; color: var(--green-900); }
+.dates .remove { position: absolute; top: 6px; right: 8px; border: none; background: none; color: var(--text); font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 4px; border-radius: 8px; }
+.dates .remove:hover { background: #fff; color: var(--red-900); }
+
+.open-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--cream); border: 1px dashed var(--sand-line); border-radius: 18px; padding: 16px 20px; margin-top: 18px; }
+
+/* Messages. */
+.banner { border-radius: 16px; padding: 14px 18px; margin: 0 0 20px; }
+.banner.error { background: var(--red-100); color: var(--red-900); }
+.banner.success { background: var(--green-100); color: var(--green-900); margin-top: 16px; }
+.banner ul { margin: 6px 0 0; }
+
+/* Error message: fixed at the bottom of the screen, so it is seen wherever the action was. */
+.toast { position: fixed; right: 24px; bottom: 24px; z-index: 10; max-width: min(440px, calc(100vw - 48px)); display: flex; gap: 12px; align-items: flex-start; background: var(--red-100); color: var(--red-900); border: 1px solid #efc3b4; border-radius: 16px; padding: 14px 16px 14px 18px; box-shadow: var(--shadow); }
+.toast button { border: none; background: none; color: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 0 2px; }
+
+/* AMAP choice in the sidebar footer (temporary, until T6). */
+.amap-picker { display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; }
+.amap-picker label { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.72rem; color: #b9c7ad; }
+.amap-picker select,
+.amap-picker input { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: #fff; min-width: 0; }
+.amap-picker select option { color: var(--green-900); }
+.amap-picker form { display: flex; gap: 6px; }
+.amap-picker form input { flex: 1; }
+.amap-picker form button { border: none; border-radius: 10px; width: 36px; background: var(--cream); color: var(--green-900); font-size: 1.1rem; cursor: pointer; }
+.amap-picker p { color: #b9c7ad; font-size: 0.75rem; }
+
+@media (max-width: 600px) {
+  .card { padding: 20px 18px; border-radius: 20px; }
+  .open-bar .btn { width: 100%; }
+}

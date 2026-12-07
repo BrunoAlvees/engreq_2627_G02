@@ -1,4 +1,6 @@
 // REST client for the subscription periods (US2). Types mirror the JSON of the backend.
+import { type Lang, locale } from '../i18n/language.ts'
+
 export interface AMAP {
   id: string
   name: string
@@ -27,6 +29,15 @@ export interface PeriodOpening {
   notifications: NotificationResult[]
 }
 
+// An error answered by the API: the code (e.g. DUPLICATE_DELIVERY_DATE) lets the screen show it in the user's language.
+export class ApiError extends Error {
+  readonly code: string
+  constructor(code: string, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
@@ -34,7 +45,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data?.error?.message ?? `Request failed (${res.status})`)
+  if (!res.ok) throw new ApiError(data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? `Request failed (${res.status})`)
   return data as T
 }
 
@@ -53,3 +64,22 @@ export const api = {
 
 // "2027-01-05" → "05/01/2027" (TP1 NFR-14: dates shown as dd/mm/yyyy).
 export const showDate = (iso: string) => iso.split('-').reverse().join('/')
+
+const utc = (iso: string) => new Date(`${iso}T00:00:00Z`)
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const month = (iso: string, lang: Lang) =>
+  capital(utc(iso).toLocaleDateString(locale(lang), { month: 'long', timeZone: 'UTC' }))
+const year = (iso: string) => iso.slice(0, 4)
+
+// "2027-01-01", "2027-06-30" → "Janeiro – Junho 2027" / "January – June 2027" (as in mockup D14);
+// across years: "Julho 2026 – Junho 2027"; inside one month: "Dezembro 2026".
+export const periodName = (start: string, end: string, lang: Lang) => {
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${month(start, lang)} ${year(start)}`
+  return year(start) === year(end)
+    ? `${month(start, lang)} – ${month(end, lang)} ${year(end)}`
+    : `${month(start, lang)} ${year(start)} – ${month(end, lang)} ${year(end)}`
+}
+
+// "2027-01-05" → "TER" / "TUE" (as in mockup D07): the first three letters of the day's name.
+export const weekday = (iso: string, lang: Lang) =>
+  utc(iso).toLocaleDateString(locale(lang), { weekday: 'long', timeZone: 'UTC' }).slice(0, 3).toUpperCase()
