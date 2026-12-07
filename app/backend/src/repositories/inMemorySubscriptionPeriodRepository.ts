@@ -1,9 +1,16 @@
-import type { AMAP, SubscriptionPeriod, SubscriptionPeriodRepository } from '../domain/subscriptionPeriod.js';
+import {
+  type AMAP,
+  type DeliveryDate,
+  duplicateDeliveryDate,
+  type SubscriptionPeriod,
+  type SubscriptionPeriodRepository,
+} from '../domain/subscriptionPeriod.js';
 
 // In-memory storage used by the automated tests (no database needed).
 export class InMemorySubscriptionPeriodRepository implements SubscriptionPeriodRepository {
   private amaps: AMAP[] = [];
-  private periods: SubscriptionPeriod[] = [];
+  private periods: Omit<SubscriptionPeriod, 'deliveryDates'>[] = [];
+  private deliveryDates: DeliveryDate[] = [];
 
   async addAmap(a: AMAP) {
     this.amaps.push(a);
@@ -15,16 +22,45 @@ export class InMemorySubscriptionPeriodRepository implements SubscriptionPeriodR
   async listAmaps() {
     return [...this.amaps].sort((a, b) => a.name.localeCompare(b.name));
   }
+
   async addPeriod(p: SubscriptionPeriod) {
-    this.periods.push(p);
-    return p;
+    const { deliveryDates: _ignored, ...period } = p;
+    this.periods.push(period);
+    return this.withDates(period);
   }
   async findPeriod(id: string) {
-    return this.periods.find((p) => p.id === id);
+    const period = this.periods.find((p) => p.id === id);
+    return period ? this.withDates(period) : undefined;
   }
   async listPeriods(amapId: string) {
     return this.periods
       .filter((p) => p.amapId === amapId)
-      .sort((a, b) => a.dates.start.compareTo(b.dates.start));
+      .sort((a, b) => a.dates.start.compareTo(b.dates.start))
+      .map((p) => this.withDates(p));
+  }
+
+  // Same rule as the unique constraint (periodId, date) in PostgreSQL.
+  async addDeliveryDate(d: DeliveryDate) {
+    if (this.deliveryDates.some((x) => x.periodId === d.periodId && x.date.compareTo(d.date) === 0)) {
+      throw duplicateDeliveryDate(d.date);
+    }
+    this.deliveryDates.push(d);
+    return d;
+  }
+  async removeDeliveryDate(id: string) {
+    this.deliveryDates = this.deliveryDates.filter((d) => d.id !== id);
+  }
+
+  // Test helper: lets a test put a period in a given status before the "open" action exists (step 5).
+  async setStatus(id: string, status: SubscriptionPeriod['status']) {
+    const period = this.periods.find((p) => p.id === id);
+    if (period) period.status = status;
+  }
+
+  private withDates(p: Omit<SubscriptionPeriod, 'deliveryDates'>): SubscriptionPeriod {
+    const deliveryDates = this.deliveryDates
+      .filter((d) => d.periodId === p.id)
+      .sort((a, b) => a.date.compareTo(b.date));
+    return { ...p, deliveryDates };
   }
 }

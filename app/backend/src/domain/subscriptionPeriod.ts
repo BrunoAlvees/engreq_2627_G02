@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { CalendarDate, DateRange } from './calendarDate.js';
-import { invalid, notFound } from './errors.js';
+import { DomainError, invalid, notFound } from './errors.js';
 
 // US2: "As an AMAP Manager I want to define a subscription period (...) with start and end dates".
 // Names follow the domain model (docs/tp2/diagrams/domainModel/DomainModelTP2EN.md).
@@ -16,12 +16,21 @@ export interface AMAP {
 export const PERIOD_STATUSES = ['DRAFT', 'OPEN'] as const;
 export type SubscriptionPeriodStatus = (typeof PERIOD_STATUSES)[number];
 
+// A date on which deliveries take place, inside its period (brief: "dentro do período"). It has an id so that
+// later stories (US3 offer lines, US4 subscription lines) can point to it.
+export interface DeliveryDate {
+  id: string;
+  periodId: string;
+  date: CalendarDate;
+}
+
 // The length (e.g. six months) is not stored: it is the result of the start and end dates (P3).
 export interface SubscriptionPeriod {
   id: string;
   amapId: string;
   dates: DateRange;
   status: SubscriptionPeriodStatus;
+  deliveryDates: DeliveryDate[]; // ordered by date
 }
 
 // Storage port: the service does not know whether data lives in PostgreSQL or in memory (tests).
@@ -32,6 +41,9 @@ export interface SubscriptionPeriodRepository {
   addPeriod(p: SubscriptionPeriod): Promise<SubscriptionPeriod>;
   findPeriod(id: string): Promise<SubscriptionPeriod | undefined>;
   listPeriods(amapId: string): Promise<SubscriptionPeriod[]>; // ordered by start date
+  // Fails with DUPLICATE_DELIVERY_DATE (409) if the period already has that date (AC3).
+  addDeliveryDate(d: DeliveryDate): Promise<DeliveryDate>;
+  removeDeliveryDate(id: string): Promise<void>;
 }
 
 export interface AmapInput {
@@ -41,6 +53,12 @@ export interface SubscriptionPeriodInput {
   start?: unknown;
   end?: unknown;
 }
+export interface DeliveryDateInput {
+  date?: unknown;
+}
+
+export const duplicateDeliveryDate = (date: CalendarDate) =>
+  new DomainError(409, 'DUPLICATE_DELIVERY_DATE', `the period already has a delivery on ${date}`);
 
 export class SubscriptionPeriodService {
   constructor(private readonly repo: SubscriptionPeriodRepository) {}
@@ -61,7 +79,7 @@ export class SubscriptionPeriodService {
   async createPeriod(amapId: string, input: SubscriptionPeriodInput): Promise<SubscriptionPeriod> {
     await this.amap(amapId);
     const dates = DateRange.of(CalendarDate.parse(input.start, 'start'), CalendarDate.parse(input.end, 'end'));
-    return this.repo.addPeriod({ id: randomUUID(), amapId, dates, status: 'DRAFT' });
+    return this.repo.addPeriod({ id: randomUUID(), amapId, dates, status: 'DRAFT', deliveryDates: [] });
   }
 
   // AC6: the periods of one AMAP, by start date.
@@ -76,6 +94,36 @@ export class SubscriptionPeriodService {
     return period;
   }
 
+  // AC2: a delivery date must be inside the period. AC3: no date twice. AC7: only while the period is a draft.
+  async addDeliveryDate(periodId: string, input: DeliveryDateInput): Promise<DeliveryDate> {
+    const period = await this.draftPeriod(periodId);
+    const date = CalendarDate.parse(input.date, 'date');
+    if (!period.dates.contains(date)) {
+      throw invalid('DATE_OUTSIDE_PERIOD', `${date} is outside the period ${period.dates.start} to ${period.dates.end}`);
+    }
+    if (period.deliveryDates.some((d) => d.date.compareTo(date) === 0)) throw duplicateDeliveryDate(date);
+    return this.repo.addDeliveryDate({ id: randomUUID(), periodId, date });
+  }
+
+  async listDeliveryDates(periodId: string): Promise<DeliveryDate[]> {
+    return (await this.getPeriod(periodId)).deliveryDates;
+  }
+
+  // Story map MVP: a date can be removed while the period is a draft (AC7: not once it is open).
+  async removeDeliveryDate(periodId: string, deliveryDateId: string): Promise<void> {
+    const period = await this.draftPeriod(periodId);
+    if (!period.deliveryDates.some((d) => d.id === deliveryDateId)) throw notFound('Delivery date');
+    await this.repo.removeDeliveryDate(deliveryDateId);
+  }
+
+  private async draftPeriod(id: string): Promise<SubscriptionPeriod> {
+    const period = await this.getPeriod(id);
+    if (period.status !== 'DRAFT') {
+      throw new DomainError(409, 'PERIOD_NOT_DRAFT', 'the delivery dates of an open period cannot be changed');
+    }
+    return period;
+  }
+
   private async amap(id: string): Promise<AMAP> {
     const amap = await this.repo.findAmap(id);
     if (!amap) throw notFound('AMAP');
@@ -83,7 +131,18 @@ export class SubscriptionPeriodService {
   }
 }
 
-// JSON shape of a period in the API: dates as "YYYY-MM-DD".
+// JSON shapes in the API: dates as "YYYY-MM-DD".
+export function deliveryDateToJson(d: DeliveryDate) {
+  return { id: d.id, periodId: d.periodId, date: d.date.toString() };
+}
+
 export function periodToJson(p: SubscriptionPeriod) {
-  return { id: p.id, amapId: p.amapId, start: p.dates.start.toString(), end: p.dates.end.toString(), status: p.status };
+  return {
+    id: p.id,
+    amapId: p.amapId,
+    start: p.dates.start.toString(),
+    end: p.dates.end.toString(),
+    status: p.status,
+    deliveryDates: p.deliveryDates.map(deliveryDateToJson),
+  };
 }

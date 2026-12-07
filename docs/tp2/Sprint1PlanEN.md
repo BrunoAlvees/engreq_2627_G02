@@ -81,7 +81,7 @@ Shared Word file; PDF in `docs/tp2/sprint1_report/`.
 | R8 | 8 Non-functional requirements and how they were addressed | D7, R4, implementation | Jakub (asks each US owner) | 12/12 | To do |
 | R9 | 9 Use of AI (from [ai-usage-log.md](ai-usage-log.md)) | — | Liane | 12/12 | To do |
 | R10 | 10 Conclusion: retrospective, final status of each US, Sprint 2 plan | Sprint Review | Scrum Master | 13/12 | To do |
-| R11 | 11 Appendices: Daily Scrum logs, endpoint list | — | Scrum Master | 13/12 | To do |
+| R11 | 11 Appendices: Daily Scrum logs (Scrum Master), endpoint list (Liane, proposed 07/12, to confirm with Bruno) | — | Scrum Master, Liane | 13/12 | To do |
 | R12 | Delete every "[Guidance – delete before submission]" note and export the final PDF | R1–R11 | Liane | 13/12 | To do |
 
 ### 3.4 Throughout the sprint
@@ -91,7 +91,7 @@ Shared Word file; PDF in `docs/tp2/sprint1_report/`.
 | C1 | Record each Daily Scrum (date, attendees, blockers) for the appendices | Scrum Master | To do |
 | C2 | Record every use of AI in [ai-usage-log.md](ai-usage-log.md) | Everyone | In progress |
 | C3 | Show models and requirements to the lecturer in class and record the feedback (recommendation 7) | Everyone | To do |
-| C4 | Prepare the Sprint Review presentation for the PO and the client | Scrum Master, with everyone | To do |
+| C4 | Prepare the Sprint Review presentation for the PO and the client | Liane builds the slides with input from everyone; the Scrum Master leads the review (proposed 07/12, to confirm with Bruno) | To do |
 
 ## 4. Dates
 
@@ -114,6 +114,6 @@ Liane's proposal, accepted at Sprint Planning on 02/12 (D2). It builds on what e
 | João | US6, US7 | Authentication and roles (T6), early in the sprint | Wrote use cases RF05–RF08, the reports and the data model in TP1; US6 and US7 start late, so he does T6 first |
 | Leonor | US1, US3 | — | Wrote the SRS interfaces (section 6); catalogue and offer follow each other and are the most UI-heavy screens |
 | Jakub | US4 | Product backlog and story map (T2, section 3), NFRs (section 8) | Wrote the backlog and the glossary in TP1, and collected everyone's hours for SRS 10.3; section 8 needs input from every US owner |
-| Liane | US2 | Report coordination (R12), component diagram and technologies (T4, section 4), AI (R9) | Built the report structure, the introduction and this plan; US2 is done early and blocks no one; the component diagram is ready by 08/12 so section 8 can refer to it |
+| Liane | US2 | Report coordination (R12), component diagram and technologies (T4, section 4), AI (R9), endpoint list appendix (R11), Sprint Review slides (C4) | Built the report structure, the introduction and this plan; US2 is done early and blocks no one; the component diagram is ready by 08/12 so section 8 can refer to it. R11 (endpoint list) and C4 (slides) moved from the Scrum Master on 07/12, proposal to confirm with Bruno: he has the heaviest load (US5, T3, T5, Scrum Master), and both fit with coordinating the report |
 
-The Scrum Master (D1: Bruno, decided in class on 02/12) keeps the Daily Scrum log, section 2 and the conclusion. Due dates are proposed so that each US is ready before the ones that depend on it.
+The Scrum Master (D1: Bruno, decided in class on 02/12) keeps the Daily Scrum log, section 2, the conclusion and leads the Sprint Review. Due dates are proposed so that each US is ready before the ones that depend on it.

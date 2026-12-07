@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { periodToJson, type SubscriptionPeriodService } from '../domain/subscriptionPeriod.js';
+import { deliveryDateToJson, periodToJson, type SubscriptionPeriodService } from '../domain/subscriptionPeriod.js';
 
 // REST resources of US2. AMAPs are created here only to own periods: authentication and roles are T6 (João).
 export function subscriptionPeriodRouter(service: SubscriptionPeriodService): Router {
@@ -22,6 +22,22 @@ export function subscriptionPeriodRouter(service: SubscriptionPeriodService): Ro
   router.get('/subscription-periods/:id', async (req, res) =>
     res.json(periodToJson(await service.getPeriod(req.params.id))),
   );
+
+  // Delivery dates of a period (AC2, AC3, AC7).
+  router.post('/subscription-periods/:id/delivery-dates', async (req, res) => {
+    const date = await service.addDeliveryDate(req.params.id, req.body ?? {});
+    res
+      .status(201)
+      .location(`/api/subscription-periods/${req.params.id}/delivery-dates/${date.id}`)
+      .json(deliveryDateToJson(date));
+  });
+  router.get('/subscription-periods/:id/delivery-dates', async (req, res) =>
+    res.json((await service.listDeliveryDates(req.params.id)).map(deliveryDateToJson)),
+  );
+  router.delete('/subscription-periods/:id/delivery-dates/:dateId', async (req, res) => {
+    await service.removeDeliveryDate(req.params.id, req.params.dateId);
+    res.status(204).end();
+  });
 
   return router;
 }

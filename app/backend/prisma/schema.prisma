@@ -25,10 +25,21 @@ enum SubscriptionPeriodStatus {
 
 // Start and end are calendar days (DATE, no time); the length is not stored (proposal P3).
 model SubscriptionPeriod {
-  id        String                   @id
-  amapId    String
-  startDate DateTime                 @db.Date
-  endDate   DateTime                 @db.Date
-  status    SubscriptionPeriodStatus @default(DRAFT)
-  amap      AMAP                     @relation(fields: [amapId], references: [id])
+  id            String                   @id
+  amapId        String
+  startDate     DateTime                 @db.Date
+  endDate       DateTime                 @db.Date
+  status        SubscriptionPeriodStatus @default(DRAFT)
+  amap          AMAP                     @relation(fields: [amapId], references: [id])
+  deliveryDates DeliveryDate[]
+}
+
+// A delivery date inside its period; a period cannot have the same date twice (US2, AC3).
+model DeliveryDate {
+  id       String             @id
+  periodId String
+  date     DateTime           @db.Date
+  period   SubscriptionPeriod @relation(fields: [periodId], references: [id])
+
+  @@unique([periodId, date])
 }

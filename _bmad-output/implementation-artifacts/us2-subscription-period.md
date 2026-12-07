@@ -1,7 +1,7 @@
 # US2: Subscription period, delivery dates and producer notification
 
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
-**Status:** in progress: steps 2 and 3 done (period, create and list), to review by Liane; step 4 next
+**Status:** in progress: steps 2 to 4 done (period and delivery dates), to review by Liane; step 5 (open and notify) next
 **Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (João, to do).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
@@ -78,7 +78,8 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 
 - **REST resources:** `POST/GET /api/amaps` (only until T6 creates AMAPs properly), `POST/GET
   /api/amaps/{amapId}/subscription-periods`, `GET /api/subscription-periods/{id}`; later
-  `POST /api/subscription-periods/{id}/delivery-dates`, `DELETE .../delivery-dates/{date}` and
+  `POST/GET /api/subscription-periods/{id}/delivery-dates`, `DELETE .../delivery-dates/{deliveryDateId}`
+  (each date has an id, so US3 and US4 lines can point to it) and
   `POST /api/subscription-periods/{id}/opening` (opening = a resource created once).
   Status codes as in US1: 201 + `Location` on creation, 400 malformed JSON, 422 invalid data,
   403 not this AMAP's manager, 404 not found, 409 conflict (duplicate date, already open).
@@ -94,12 +95,12 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 1. ~~Story and acceptance criteria~~ (this file; proposals P1–P6 to confirm with the group)
 2. ~~Domain types and Prisma models: AMAP (minimal), SubscriptionPeriod with status~~ (07/12)
 3. ~~API: create and list periods (AC1, AC6) with tests~~ (07/12; AC6 for periods only, delivery dates come in step 4)
-4. API: delivery dates (AC2, AC3, AC7) with tests
+4. ~~API: delivery dates (AC2, AC3, AC7) with tests~~ (07/12; AC7 tested with the period put in OPEN directly, until step 5 adds the action)
 5. Opening and notification to producers by email (AC4, AC7) with tests; needs Producer (US1) and P6
 6. Screens: create period, add dates, open, see the list
 7. Report material: screenshots, activity diagram 6.1, story map entry
 
-## Tests (steps 2 and 3)
+## Tests (steps 2 to 4)
 
 `app/backend/tests/subscriptionPeriod.test.ts`, `describe` blocks named after the criteria:
 
@@ -109,15 +110,26 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 | AC6 | Lists only that AMAP's periods, by start date (NFR-22); one period by id; unknown period or AMAP → 404 |
 | — | AMAP (support until T6): created with a name, blank name → 422 |
 
-Result (07/12): `npm test` → **9 tests passing** (8 US2 + health). `npm run build -w backend` compiles.
+| AC2 | Add a date: 201 + `Location`, shown in the period; first and last day accepted; before or after the period → 422; missing or impossible date → 422; unknown period → 404; remove while draft → 204, then 404 |
+| AC3 | Same date twice in a period → 409; another period may use the same date |
+| AC6 | Delivery dates listed in calendar order, also inside the period list |
+| AC7 | Period in OPEN status (set in the repository until step 5): add or remove a date → 409 |
 
-## What was not verified
+Result (07/12, step 4): `npm test` → **17 tests passing** (16 US2 + health). `npm run build -w backend` compiles.
 
-- **PostgreSQL** (`PrismaSubscriptionPeriodRepository`, migration `20261207120000_us2_subscription_period`):
-  the schema validates and the code compiles, but it was **not run against a real database** (Docker Desktop
-  was not running). The migration SQL was generated with `prisma migrate diff`, without a database.
-  To check: open Docker Desktop, `npm run db:up`, `npx prisma migrate deploy` (in `app/backend`),
-  `npm run dev:backend`, then create a period with the API.
+## Verification
+
+- **PostgreSQL** (checked 07/12, Docker Desktop running): `prisma migrate deploy` applied
+  `20261207120000_us2_subscription_period`; `prisma migrate diff` shows no difference between the
+  database and the schema. With `npm run dev:backend` (Prisma repository), the API was tried by hand:
+  create (201 + `Location`), list by start date, get by id, end before start (422), impossible date (422),
+  unknown AMAP (404). The dates are stored as `DATE` exactly as sent (no time-zone shift).
+  The automated tests still use the in-memory repository.
+- **PostgreSQL, step 4** (07/12): migration `20261207130000_us2_delivery_dates` applied; both US2 migrations
+  also applied in order on an empty scratch database, with no difference from the schema. Tried by hand:
+  dates added out of order come back in calendar order; outside the period → 422; duplicate → 409;
+  five simultaneous requests for the same date → one 201 and four 409 (the unique constraint
+  `(periodId, date)` holds); delete → 204; period set to OPEN in the database → 409.
 - **Merge with US1:** both branches change `app.ts`, `server.ts` and `schema.prisma`, and both define
   `DomainError` (`domain/types.ts` in US1, `domain/errors.ts` here). Expect small conflicts; keep both
   routers and one `DomainError` with all the statuses.
@@ -128,5 +140,5 @@ Result (07/12): `npm test` → **9 tests passing** (8 US2 + health). `npm run bu
 - `app/backend/src/domain/subscriptionPeriod.ts` (AMAP, SubscriptionPeriod, service)
 - `app/backend/src/repositories/inMemorySubscriptionPeriodRepository.ts`, `app/backend/src/repositories/prismaSubscriptionPeriodRepository.ts`
 - `app/backend/src/routes/subscriptionPeriods.ts`, `app/backend/src/app.ts`, `app/backend/src/server.ts`
-- `app/backend/prisma/schema.prisma`, `app/backend/prisma/migrations/20261207120000_us2_subscription_period/`, `migration_lock.toml`
+- `app/backend/prisma/schema.prisma`, `app/backend/prisma/migrations/20261207120000_us2_subscription_period/`, `20261207130000_us2_delivery_dates/`, `migration_lock.toml`
 - `app/backend/tests/subscriptionPeriod.test.ts`
