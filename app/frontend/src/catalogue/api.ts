@@ -1,4 +1,7 @@
 // REST client for the product catalogue (US1). Types mirror the backend domain types.
+import { ApiError } from '../shared/apiError.ts'
+
+export { ApiError }
 export const UNITS = ['KG', 'G', 'L', 'ML', 'UNIT', 'DOZEN', 'BUNCH'] as const
 export type Unit = (typeof UNITS)[number]
 
@@ -60,7 +63,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data?.error?.message ?? `Request failed (${res.status})`)
+  if (!res.ok) throw new ApiError(data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? `Request failed (${res.status})`)
   return data as T
 }
 

@@ -1,5 +1,8 @@
 // REST client for the subscription periods (US2). Types mirror the JSON of the backend.
 import { type Lang, locale } from '../i18n/language.ts'
+import { ApiError } from '../shared/apiError.ts'
+
+export { ApiError }
 
 export interface AMAP {
   id: string
@@ -29,14 +32,6 @@ export interface PeriodOpening {
   notifications: NotificationResult[]
 }
 
-// An error answered by the API: the code (e.g. DUPLICATE_DELIVERY_DATE) lets the screen show it in the user's language.
-export class ApiError extends Error {
-  readonly code: string
-  constructor(code: string, message: string) {
-    super(message)
-    this.code = code
-  }
-}
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {

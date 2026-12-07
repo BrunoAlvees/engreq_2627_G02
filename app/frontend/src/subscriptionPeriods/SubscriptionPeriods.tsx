@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { type Lang, LANGS, useLanguage, useT } from '../i18n/language.ts'
-import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, Tabs, TextField, formatDate } from '../ui'
+import { useLanguage, useT } from '../i18n/language.ts'
+import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
+import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, TextField, formatDate } from '../ui'
 import { type AMAP, api, ApiError, type PeriodOpening, periodName, type SubscriptionPeriod, weekday } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './subscriptionPeriods.css'
@@ -9,7 +10,7 @@ import './subscriptionPeriods.css'
 // Built with the base components in src/ui; look of the TP1 mockups D14 (cycles) and D07 (calendar).
 // Texts in Portuguese and English (TP1 NFR-13). The AMAP is chosen on the page until authentication exists (T6).
 export default function SubscriptionPeriods() {
-  const { lang, setLang } = useLanguage()
+  const { lang } = useLanguage()
   const t = useT(messages)
   const [amaps, setAmaps] = useState<AMAP[]>([])
   // ?amap=<id> opens an AMAP directly (until authentication exists, task T6).
@@ -91,16 +92,6 @@ export default function SubscriptionPeriods() {
   const status = (p: SubscriptionPeriod) =>
     p.status === 'DRAFT' ? <Badge tone="neutral">{t('draft')}</Badge> : <Badge tone="success">{t('open')}</Badge>
 
-  const languageSwitch = (
-    <div className="periods-lang" aria-label={t('language')}>
-      <Tabs<Lang>
-        value={lang}
-        onChange={setLang}
-        options={LANGS.map((l) => ({ value: l, label: l.toUpperCase() }))}
-      />
-    </div>
-  )
-
   return (
     <AppShell
       role="manager"
@@ -113,7 +104,7 @@ export default function SubscriptionPeriods() {
         title={t('title')}
         actions={
           <>
-            {languageSwitch}
+            <LanguageSwitch />
             {amapId && !creating && <Button onClick={() => setCreating(true)}>{t('newPeriod')}</Button>}
           </>
         }

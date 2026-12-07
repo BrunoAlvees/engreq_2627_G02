@@ -1,8 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react'
+import { locale, useLanguage, useT } from '../i18n/language.ts'
+import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
+import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, Tabs, TextField, formatMoney } from '../ui'
 import {
   api,
+  ApiError,
   type Catalogue as CatalogueData,
-  euros,
   type Producer,
   type ProductFamily,
   type ProductType,
@@ -10,11 +13,17 @@ import {
   UNITS,
   type Unit,
 } from './api.ts'
+import { type Key, messages } from './messages.ts'
 import './catalogue.css'
 
+type Filter = 'all' | 'simple' | 'basket'
+
 // US1: the producer defines the catalogue (simple products and composite baskets).
+// Built with the base components in src/ui; look of the TP1 mockup D05. Texts in PT and EN (TP1 NFR-13).
 // The producer is chosen here only until authentication exists (task T6).
 export default function Catalogue() {
+  const { lang } = useLanguage()
+  const t = useT(messages)
   const [producers, setProducers] = useState<Producer[]>([])
   // ?producer=<id> opens a producer's catalogue directly (until authentication exists, task T6).
   const [producerId, setProducerId] = useState(() => new URLSearchParams(location.search).get('producer') ?? '')
@@ -22,13 +31,15 @@ export default function Catalogue() {
   const [types, setTypes] = useState<ProductType[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [data, setData] = useState<CatalogueData>({ products: [], simple: [], composite: [] })
-  const [message, setMessage] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  // The error is kept as it came and translated when shown, so it follows a change of language.
+  const [error, setError] = useState<unknown>()
 
   const load = async (pid: string) => {
-    const [p, f, t] = await Promise.all([api.producers(), api.families(), api.types()])
+    const [p, f, tp] = await Promise.all([api.producers(), api.families(), api.types()])
     setProducers(p)
     setFamilies(f)
-    setTypes(t)
+    setTypes(tp)
     if (pid) {
       const [prods, cat] = await Promise.all([api.products(pid), api.catalogue(pid)])
       setProducts(prods)
@@ -38,21 +49,29 @@ export default function Catalogue() {
 
   const run = async (action: () => Promise<string | void>) => {
     try {
-      setMessage('')
+      setError(undefined)
       const pid = (await action()) || producerId
       await load(pid)
     } catch (e) {
-      setMessage((e as Error).message)
+      setError(e)
     }
   }
 
   useEffect(() => {
-    load(producerId).catch((e) => setMessage((e as Error).message))
+    load(producerId).catch(setError)
   }, [producerId])
+
+  const errorText = (e: unknown) => {
+    const key = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
+    return key in messages[lang] ? t(key as Key) : t('err_UNKNOWN')
+  }
 
   const field = (form: HTMLFormElement, name: string) => (form.elements.namedItem(name) as HTMLInputElement).value
   const cents = (v: string) => Math.round(Number(v.replace(',', '.')) * 100)
   const productName = (id: string) => products.find((p) => p.id === id)?.name ?? id
+  const unit = (u: Unit) => t(`unit_${u}` as Key)
+  const amount = (n: number) => n.toLocaleString(locale(lang), { maximumFractionDigits: 3 })
+  const producerName = producers.find((p) => p.id === producerId)?.name ?? ''
 
   const onProducer = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -125,141 +144,245 @@ export default function Catalogue() {
     })
   }
 
+  const unitOptions = UNITS.map((u) => (
+    <option key={u} value={u}>
+      {unit(u)}
+    </option>
+  ))
+  const showSimple = filter !== 'basket'
+  const showBaskets = filter !== 'simple'
+  const offers = (showSimple ? data.simple.length : 0) + (showBaskets ? data.composite.length : 0)
+
   return (
-    <main className="cat">
-      <h1>Product catalogue</h1>
-      <p className="muted">User story 1 · the producer defines simple and composite products.</p>
-      {message && <p role="alert" className="error">{message}</p>}
+    <AppShell role="producer" active="catalogue" onNavigate={() => {}} user={{ name: producerName || t('producer'), detail: '' }}>
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')} actions={<LanguageSwitch />} />
 
-      <section>
-        <h2>Producer (farm)</h2>
-        <select value={producerId} onChange={(e) => setProducerId(e.target.value)} aria-label="Producer">
-          <option value="">Choose a producer…</option>
-          {producers.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
-        <form onSubmit={onProducer} className="row">
-          <input name="name" placeholder="New producer name" required />
-          <button>Add producer</button>
-        </form>
-      </section>
+      {error !== undefined && (
+        <div className="cat-toast">
+          <Notice tone="error">
+            <span>{errorText(error)}</span>
+            <Button variant="link" aria-label={t('closeMessage')} onClick={() => setError(undefined)}>
+              ×
+            </Button>
+          </Notice>
+        </div>
+      )}
 
-      <section>
-        <h2>Classification</h2>
-        <form onSubmit={onFamily} className="row">
-          <input name="name" placeholder="New product family (e.g. Vegetables)" required />
-          <button>Add family</button>
-        </form>
-        <form onSubmit={onType} className="row">
-          <input name="name" placeholder="New product type (e.g. Tubers)" required />
-          <select name="familyId" required aria-label="Family">
-            <option value="">Family…</option>
-            {families.map((f) => (<option key={f.id} value={f.id}>{f.name}</option>))}
-          </select>
-          <button>Add type</button>
-        </form>
-      </section>
+      <div className="ui-grid-2">
+        <Card title={t('producerCard')}>
+          <div className="ui-form">
+            <SelectField label={t('producer')} value={producerId} onChange={(e) => setProducerId(e.target.value)}>
+              <option value="">{t('chooseProducer')}</option>
+              {producers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </SelectField>
+            <form className="cat-inline" onSubmit={onProducer}>
+              <TextField label={t('newProducer')} name="name" required />
+              <Button variant="secondary">{t('add')}</Button>
+            </form>
+            <p className="cat-hint">{t('temporary')}</p>
+          </div>
+        </Card>
+
+        <Card title={t('classification')}>
+          <div className="ui-form">
+            <p className="cat-hint">{t('classificationHint')}</p>
+            <form className="cat-inline" onSubmit={onFamily}>
+              <TextField label={t('newFamily')} name="name" placeholder={t('newFamilyPlaceholder')} required />
+              <Button variant="secondary">{t('addFamily')}</Button>
+            </form>
+            <form className="cat-inline" onSubmit={onType}>
+              <TextField label={t('newType')} name="name" placeholder={t('newTypePlaceholder')} required />
+              <SelectField label={t('family')} name="familyId" required>
+                <option value="">{t('chooseFamily')}</option>
+                {families.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </SelectField>
+              <Button variant="secondary">{t('addType')}</Button>
+            </form>
+          </div>
+        </Card>
+      </div>
+
+      {!producerId && (
+        <Card title={t('chooseProducerTitle')}>
+          <p className="cat-hint">{t('chooseProducerText')}</p>
+        </Card>
+      )}
 
       {producerId && (
         <>
-          <section>
-            <h2>1. Product (what I produce)</h2>
-            <form onSubmit={onProduct} className="grid">
-              <input name="name" placeholder="Name" required />
-              <input name="description" placeholder="Short description" required />
-              <input name="photoUrl" placeholder="Photo URL (https://…)" required />
-              <select name="typeId" required aria-label="Product type">
-                <option value="">Type…</option>
-                {types.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
-              </select>
-              <select name="unit" aria-label="Base unit" title="Unit in which the product is counted in baskets">
-                {UNITS.map((u) => (<option key={u}>{u}</option>))}
-              </select>
-              <button>Add product</button>
-            </form>
-          </section>
+          <div className="ui-grid-2">
+            <Card title={t('productTitle')}>
+              <form className="ui-form" onSubmit={onProduct}>
+                <div className="ui-form-row">
+                  <TextField label={t('name')} name="name" required />
+                  <SelectField label={t('type')} name="typeId" required>
+                    <option value="">{t('chooseType')}</option>
+                    {types.map((tp) => (
+                      <option key={tp.id} value={tp.id}>
+                        {tp.name}
+                      </option>
+                    ))}
+                  </SelectField>
+                </div>
+                <TextField label={t('description')} name="description" required />
+                <TextField label={t('photoUrl')} name="photoUrl" type="url" required />
+                <SelectField label={t('baseUnit')} name="unit" title={t('baseUnitHint')}>
+                  {unitOptions}
+                </SelectField>
+                <Button type="submit">{t('addProduct')}</Button>
+              </form>
+            </Card>
 
-          <section>
-            <h2>2. Simple offer (product + packaging + reference price)</h2>
-            <form onSubmit={onOffer} className="grid">
-              <select name="productId" required aria-label="Product">
-                <option value="">Product…</option>
-                {products.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
-              </select>
-              <input name="amount" type="number" step="any" min="0" placeholder="Amount" required />
-              <select name="unit" aria-label="Delivery unit">
-                {UNITS.map((u) => (<option key={u}>{u}</option>))}
-              </select>
-              <input name="price" placeholder="Reference price (€)" required />
-              <button>Add simple offer</button>
-            </form>
-          </section>
+            <Card title={t('offerTitle')}>
+              <form className="ui-form" onSubmit={onOffer}>
+                <SelectField label={t('product')} name="productId" required>
+                  <option value="">{t('chooseProduct')}</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </SelectField>
+                <div className="ui-form-row">
+                  <TextField label={t('amount')} name="amount" type="number" step="any" min="0" required />
+                  <SelectField label={t('packagingUnit')} name="unit">
+                    {unitOptions}
+                  </SelectField>
+                </div>
+                <TextField label={t('price')} name="price" inputMode="decimal" required />
+                <Button type="submit">{t('addOffer')}</Button>
+              </form>
+            </Card>
+          </div>
 
-          <section>
-            <h2>3. Composite offer (basket)</h2>
-            <form onSubmit={onBasket} className="grid">
-              <input name="name" placeholder="Basket name" required />
-              <input name="description" placeholder="Short description" required />
-              <input name="photoUrl" placeholder="Photo URL (https://…)" required />
-              <input name="price" placeholder="Reference price (€)" required />
-              <fieldset>
-                <legend>Composition (leave 0 to skip)</legend>
-                {products.length === 0 && <p className="muted">Add products first.</p>}
+          <Card highlight title={t('basketTitle')}>
+            <form className="ui-form" onSubmit={onBasket}>
+              <div className="ui-form-row">
+                <TextField label={t('basketName')} name="name" required />
+                <TextField label={t('price')} name="price" inputMode="decimal" required />
+              </div>
+              <TextField label={t('description')} name="description" required />
+              <TextField label={t('photoUrl')} name="photoUrl" type="url" required />
+              <fieldset className="cat-composition">
+                <legend>{t('composition')}</legend>
+                {products.length === 0 && <p className="cat-hint">{t('addProductsFirst')}</p>}
                 {products.map((p) => (
-                  <div className="row" key={p.id}>
+                  <label className="cat-line" key={p.id}>
                     <span>{p.name}</span>
-                    <input name={`qty-${p.id}`} type="number" step="0.001" min="0" defaultValue="0" aria-label="Quantity" />
-                    <span>{p.unit}</span>
-                  </div>
+                    <input
+                      className="ui-input"
+                      name={`qty-${p.id}`}
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      defaultValue="0"
+                      aria-label={t('quantityOf', { name: p.name })}
+                    />
+                    <span className="cat-unit">{unit(p.unit)}</span>
+                  </label>
                 ))}
               </fieldset>
-              <button>Add basket</button>
+              <Button type="submit">{t('addBasket')}</Button>
             </form>
-          </section>
+          </Card>
 
-          <section>
-            <h2>My catalogue</h2>
-            <h3>Products I produce</h3>
-            {data.products.length === 0 ? (
-              <p className="muted">No products yet.</p>
+          <Card
+            title={t('catalogue')}
+            aside={
+              <Tabs<Filter>
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: 'all', label: t('all') },
+                  { value: 'simple', label: t('simple') },
+                  { value: 'basket', label: t('baskets') },
+                ]}
+              />
+            }
+          >
+            {offers === 0 ? (
+              <p className="cat-hint">{t('emptyCatalogue')}</p>
             ) : (
-              <ul>
-                {data.products.map((p) => (
-                  <li key={p.id}>{p.name} · {p.description} · counted in {p.unit}</li>
-                ))}
-              </ul>
+              <Table columns={[t('colOffer'), t('colKind'), t('colPrice'), t('colContents')]}>
+                {showSimple &&
+                  data.simple.map((o) => (
+                    <tr key={o.id}>
+                      <td>
+                        <div className="cat-offer">
+                          {o.product && <img src={o.product.photoUrl} alt="" />}
+                          <span>
+                            <strong>{o.product?.name}</strong>
+                            <small>{o.product?.description}</small>
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <Badge tone="neutral">{t('simple')}</Badge>
+                      </td>
+                      <td>{formatMoney(o.referencePrice.cents)}</td>
+                      <td>
+                        {amount(o.packaging.amount)} {unit(o.packaging.unit)}
+                      </td>
+                    </tr>
+                  ))}
+                {showBaskets &&
+                  data.composite.map((b) => (
+                    <tr key={b.id}>
+                      <td>
+                        <div className="cat-offer">
+                          <img src={b.photoUrl} alt="" />
+                          <span>
+                            <strong>{b.name}</strong>
+                            <small>{b.description}</small>
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <Badge tone="success">{t('basket')}</Badge>
+                      </td>
+                      <td>{formatMoney(b.referencePrice.cents)}</td>
+                      <td>
+                        <ul className="cat-lines">
+                          {b.composition.map((l) => (
+                            <li key={l.productId}>
+                              {amount(l.quantity.amount)} {unit(l.quantity.unit)} · {productName(l.productId)}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  ))}
+              </Table>
             )}
-            <h3>Offers</h3>
-            <div className="cards">
-              {data.simple.map((o) => (
-                <article key={o.id} className="card">
-                  {o.product && <img src={o.product.photoUrl} alt="" />}
-                  <span className="tag">Simple</span>
-                  <h3>{o.product?.name}</h3>
-                  <p>{o.product?.description}</p>
-                  <p><b>{euros(o.referencePrice.cents)}</b> · {o.packaging.amount} {o.packaging.unit}</p>
-                </article>
-              ))}
-              {data.composite.map((b) => (
-                <article key={b.id} className="card">
-                  <img src={b.photoUrl} alt="" />
-                  <span className="tag composite">Composite</span>
-                  <h3>{b.name}</h3>
-                  <p>{b.description}</p>
-                  <p><b>{euros(b.referencePrice.cents)}</b></p>
-                  <ul>
-                    {b.composition.map((l) => (
-                      <li key={l.productId}>{l.quantity.amount} {l.quantity.unit} · {productName(l.productId)}</li>
-                    ))}
-                  </ul>
-                </article>
-              ))}
-              {data.simple.length + data.composite.length === 0 && <p className="muted">The catalogue is empty.</p>}
-            </div>
-          </section>
+          </Card>
+
+          <Card title={t('products')}>
+            {data.products.length === 0 ? (
+              <p className="cat-hint">{t('noProducts')}</p>
+            ) : (
+              <Table columns={[t('product'), t('description'), t('colUnit')]}>
+                {data.products.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <strong>{p.name}</strong>
+                    </td>
+                    <td>{p.description}</td>
+                    <td>{unit(p.unit)}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
         </>
       )}
-    </main>
+    </AppShell>
   )
 }

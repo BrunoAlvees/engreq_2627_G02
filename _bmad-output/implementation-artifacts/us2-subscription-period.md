@@ -207,6 +207,16 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
   lint only the old warnings; in the browser both screens load, and on PostgreSQL a delivery date is added
   (201), refused when repeated (409) and removed (204). US1's screen is still English-only and outside
   Bruno's `src/ui`: Leonor's to adapt.
+- **Sidebar menu in PT/EN** (07/12, Liane's request): `NAV` in `src/ui/index.tsx` (Bruno's file) now has each
+  label and area in Portuguese and English, and `AppShell` shows them in the language chosen on the screen.
+  Checked in the browser (EN and back; `/ui` still works); build, 69 tests, lint unchanged. To tell Bruno.
+- **US1 screen with the base components** (07/12, Liane's request; Leonor's screen): `catalogue/Catalogue.tsx`
+  rebuilt with `src/ui` (producer menu, cards, tables, badges, filter tabs) and texts in PT/EN
+  (`catalogue/messages.ts`, units and API errors translated); same forms and API calls as before; `catalogue/api.ts`
+  throws the error code. Shared between the two screens: `shared/apiError.ts`, `i18n/LanguageSwitch.tsx`.
+  Checked in the browser: producer, family, type, product, simple offer and basket created; a basket with no
+  products → translated error; EN and back; 375 px (the two-column grid is one column on phones). Build,
+  69 tests, lint unchanged. Test data left in the local database ("Quinta do Teste"). To tell Leonor.
 
 ## Files changed
 
