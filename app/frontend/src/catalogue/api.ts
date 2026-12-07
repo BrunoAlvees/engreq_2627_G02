@@ -29,6 +29,7 @@ export interface Product {
   description: string
   photoUrl: string
   typeId: string
+  unit: Unit // base unit: basket lines of this product use it
 }
 export interface SimpleOffer {
   id: string
@@ -47,6 +48,7 @@ export interface Basket {
   composition: { productId: string; quantity: Quantity }[]
 }
 export interface Catalogue {
+  products: Product[]
   simple: SimpleOffer[]
   composite: Basket[]
 }

@@ -20,7 +20,8 @@ export function createApp(options: { catalogue?: CatalogueService } = {}) {
       res.status(err.status).json({ error: { code: err.code, message: err.message } });
       return;
     }
-    if (err instanceof SyntaxError) {
+    // only a body that express.json() could not parse; any other SyntaxError is a server bug (500)
+    if (err instanceof SyntaxError && (err as { type?: string }).type === 'entity.parse.failed') {
       res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON' } });
       return;
     }

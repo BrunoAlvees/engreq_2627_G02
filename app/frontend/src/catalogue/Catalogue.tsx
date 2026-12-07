@@ -21,7 +21,7 @@ export default function Catalogue() {
   const [families, setFamilies] = useState<ProductFamily[]>([])
   const [types, setTypes] = useState<ProductType[]>([])
   const [products, setProducts] = useState<Product[]>([])
-  const [data, setData] = useState<CatalogueData>({ simple: [], composite: [] })
+  const [data, setData] = useState<CatalogueData>({ products: [], simple: [], composite: [] })
   const [message, setMessage] = useState('')
 
   const load = async (pid: string) => {
@@ -89,6 +89,7 @@ export default function Catalogue() {
         description: field(form, 'description'),
         photoUrl: field(form, 'photoUrl'),
         typeId: field(form, 'typeId'),
+        unit: field(form, 'unit') as Unit,
       })
       form.reset()
     })
@@ -108,14 +109,10 @@ export default function Catalogue() {
   const onBasket = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget
+    // each line uses the product's base unit (code review 07/12)
     const composition = products
-      .map((p) => ({
-        productId: p.id,
-        amount: Number(field(form, `qty-${p.id}`) || 0),
-        unit: field(form, `unit-${p.id}`) as Unit,
-      }))
-      .filter((l) => l.amount > 0)
-      .map((l) => ({ productId: l.productId, quantity: { amount: l.amount, unit: l.unit } }))
+      .map((p) => ({ productId: p.id, quantity: { amount: Number(field(form, `qty-${p.id}`) || 0), unit: p.unit } }))
+      .filter((l) => l.quantity.amount > 0)
     void run(async () => {
       await api.createBasket(producerId, {
         name: field(form, 'name'),
@@ -176,6 +173,9 @@ export default function Catalogue() {
                 <option value="">Type…</option>
                 {types.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
               </select>
+              <select name="unit" aria-label="Base unit" title="Unit in which the product is counted in baskets">
+                {UNITS.map((u) => (<option key={u}>{u}</option>))}
+              </select>
               <button>Add product</button>
             </form>
           </section>
@@ -209,10 +209,8 @@ export default function Catalogue() {
                 {products.map((p) => (
                   <div className="row" key={p.id}>
                     <span>{p.name}</span>
-                    <input name={`qty-${p.id}`} type="number" step="any" min="0" defaultValue="0" aria-label="Quantity" />
-                    <select name={`unit-${p.id}`} defaultValue="KG" aria-label="Unit">
-                      {UNITS.map((u) => (<option key={u}>{u}</option>))}
-                    </select>
+                    <input name={`qty-${p.id}`} type="number" step="0.001" min="0" defaultValue="0" aria-label="Quantity" />
+                    <span>{p.unit}</span>
                   </div>
                 ))}
               </fieldset>
@@ -222,6 +220,17 @@ export default function Catalogue() {
 
           <section>
             <h2>My catalogue</h2>
+            <h3>Products I produce</h3>
+            {data.products.length === 0 ? (
+              <p className="muted">No products yet.</p>
+            ) : (
+              <ul>
+                {data.products.map((p) => (
+                  <li key={p.id}>{p.name} · {p.description} · counted in {p.unit}</li>
+                ))}
+              </ul>
+            )}
+            <h3>Offers</h3>
             <div className="cards">
               {data.simple.map((o) => (
                 <article key={o.id} className="card">

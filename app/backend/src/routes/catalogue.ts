@@ -11,16 +11,19 @@ export function catalogueRouter(service: CatalogueService): Router {
 
   router.post('/producers', async (req, res) => created(res, '/api/producers', await service.createProducer(req.body ?? {})));
   router.get('/producers', async (_req, res) => res.json(await service.listProducers()));
+  router.get('/producers/:producerId', async (req, res) => res.json(await service.getProducer(req.params.producerId)));
 
   router.post('/product-families', async (req, res) =>
     created(res, '/api/product-families', await service.createFamily(req.body ?? {})),
   );
   router.get('/product-families', async (_req, res) => res.json(await service.listFamilies()));
+  router.get('/product-families/:id', async (req, res) => res.json(await service.getFamily(req.params.id)));
 
   router.post('/product-types', async (req, res) =>
     created(res, '/api/product-types', await service.createType(req.body ?? {})),
   );
   router.get('/product-types', async (_req, res) => res.json(await service.listTypes()));
+  router.get('/product-types/:id', async (req, res) => res.json(await service.getType(req.params.id)));
 
   router.post('/producers/:producerId/products', async (req, res) => {
     const { producerId } = req.params;
@@ -28,6 +31,9 @@ export function catalogueRouter(service: CatalogueService): Router {
   });
   router.get('/producers/:producerId/products', async (req, res) =>
     res.json(await service.listProducts(req.params.producerId)),
+  );
+  router.get('/producers/:producerId/products/:id', async (req, res) =>
+    res.json(await service.getProduct(req.params.producerId, req.params.id)),
   );
   router.put('/producers/:producerId/products/:id', async (req, res) =>
     res.json(await service.updateProduct(req.params.producerId, req.params.id, req.body ?? {})),
@@ -40,6 +46,9 @@ export function catalogueRouter(service: CatalogueService): Router {
   router.get('/producers/:producerId/simple-offers', async (req, res) =>
     res.json(await service.listSimpleOffers(req.params.producerId)),
   );
+  router.get('/producers/:producerId/simple-offers/:id', async (req, res) =>
+    res.json(await service.getSimpleOffer(req.params.producerId, req.params.id)),
+  );
   router.put('/producers/:producerId/simple-offers/:id', async (req, res) =>
     res.json(await service.updateSimpleOffer(req.params.producerId, req.params.id, req.body ?? {})),
   );
@@ -51,11 +60,14 @@ export function catalogueRouter(service: CatalogueService): Router {
   router.get('/producers/:producerId/baskets', async (req, res) =>
     res.json(await service.listBaskets(req.params.producerId)),
   );
+  router.get('/producers/:producerId/baskets/:id', async (req, res) =>
+    res.json(await service.getBasket(req.params.producerId, req.params.id)),
+  );
   router.put('/producers/:producerId/baskets/:id', async (req, res) =>
     res.json(await service.updateBasket(req.params.producerId, req.params.id, req.body ?? {})),
   );
 
-  // Simple and composite offers of one producer, together.
+  // Products, simple offers and baskets of one producer, together.
   router.get('/producers/:producerId/catalogue', async (req, res) =>
     res.json(await service.catalogue(req.params.producerId)),
   );

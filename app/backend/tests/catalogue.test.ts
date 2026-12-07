@@ -19,8 +19,8 @@ async function newProducer(name = 'BioGoods') {
   return (await post('/api/producers', { name })).body.id as string;
 }
 
-async function newProduct(pid: string, name = 'Potato') {
-  const res = await post(`/api/producers/${pid}/products`, { name, description: 'Waxy potato', photoUrl: PHOTO, typeId });
+async function newProduct(pid: string, name = 'Potato', unit = 'KG') {
+  const res = await post(`/api/producers/${pid}/products`, { name, description: 'Waxy potato', photoUrl: PHOTO, typeId, unit });
   expect(res.status).toBe(201);
   return res.body.id as string;
 }
@@ -59,13 +59,22 @@ describe('AC1 simple offer: a producer defines a simple product with packaging a
     expect(catalogue.status).toBe(200);
     expect(catalogue.body.simple).toHaveLength(1);
     expect(catalogue.body.simple[0].product).toMatchObject({ name: 'Potato', description: 'Waxy potato', photoUrl: PHOTO });
+    expect(catalogue.body.simple[0].kind).toBe('simple');
+  });
+
+  it('lists in the catalogue a product that has no simple offer (e.g. one used only in baskets)', async () => {
+    await newProduct(producerId, 'Potato');
+    const catalogue = await request(app).get(`/api/producers/${producerId}/catalogue`);
+    expect(catalogue.body.simple).toHaveLength(0);
+    expect(catalogue.body.products).toHaveLength(1);
+    expect(catalogue.body.products[0]).toMatchObject({ name: 'Potato', unit: 'KG' });
   });
 });
 
 describe('AC2 composite offer: a producer defines a basket made of products with quantities', () => {
   it('creates a basket with name, description, photo, price and composition', async () => {
     const potato = await newProduct(producerId, 'Potato');
-    const onion = await newProduct(producerId, 'Onion');
+    const onion = await newProduct(producerId, 'Onion', 'UNIT');
     const res = await post(`/api/producers/${producerId}/baskets`, {
       name: 'Farm basket',
       description: 'Seasonal vegetables',
@@ -95,16 +104,41 @@ describe('AC3 mandatory fields: name, description and photo are required', () =>
     ['description', { name: 'n', photoUrl: PHOTO }],
     ['photoUrl', { name: 'n', description: 'd' }],
   ])('rejects a product without %s', async (_field, body) => {
-    const res = await post(`/api/producers/${producerId}/products`, { ...body, typeId });
+    const res = await post(`/api/producers/${producerId}/products`, { ...body, typeId, unit: 'KG' });
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('INVALID_FIELD');
   });
 
   it('rejects a blank name and a photo that is not an http(s) URL', async () => {
-    const blank = await post(`/api/producers/${producerId}/products`, { name: '   ', description: 'd', photoUrl: PHOTO, typeId });
+    const blank = await post(`/api/producers/${producerId}/products`, { name: '   ', description: 'd', photoUrl: PHOTO, typeId, unit: 'KG' });
     expect(blank.status).toBe(422);
-    const bad = await post(`/api/producers/${producerId}/products`, { name: 'n', description: 'd', photoUrl: 'ftp://x/y.jpg', typeId });
+    const bad = await post(`/api/producers/${producerId}/products`, { name: 'n', description: 'd', photoUrl: 'ftp://x/y.jpg', typeId, unit: 'KG' });
     expect(bad.status).toBe(422);
+  });
+
+  it.each([
+    ['description', { name: 'n', description: '  ', photoUrl: PHOTO }],
+    ['photoUrl', { name: 'n', description: 'd', photoUrl: '  ' }],
+  ])('rejects a product with a blank %s', async (_field, body) => {
+    const res = await post(`/api/producers/${producerId}/products`, { ...body, typeId, unit: 'KG' });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('INVALID_FIELD');
+  });
+
+  it.each([
+    ['name', { description: 'd', photoUrl: PHOTO }],
+    ['description', { name: 'n', photoUrl: PHOTO }],
+    ['photoUrl', { name: 'n', description: 'd' }],
+    ['an http(s) photo', { name: 'n', description: 'd', photoUrl: 'ftp://x/y.jpg' }],
+  ])('rejects a basket without %s', async (_field, body) => {
+    const product = await newProduct(producerId);
+    const res = await post(`/api/producers/${producerId}/baskets`, {
+      ...body,
+      referencePrice: { cents: 1000 },
+      composition: [{ productId: product, quantity: { amount: 1, unit: 'KG' } }],
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('INVALID_FIELD');
   });
 });
 
@@ -134,6 +168,36 @@ describe('AC4 price and units: positive euro cents, positive quantity, known uni
       referencePrice: { cents: 100 },
     });
     expect(unknown.body.error.code).toBe('INVALID_UNIT');
+  });
+
+  it.each([[0], [-5], [1.5], ['10'], [2_147_483_648]])('rejects the basket reference price %s', async (cents) => {
+    const product = await newProduct(producerId);
+    const res = await post(`/api/producers/${producerId}/baskets`, {
+      name: 'Farm basket',
+      description: 'd',
+      photoUrl: PHOTO,
+      referencePrice: { cents },
+      composition: [{ productId: product, quantity: { amount: 1, unit: 'KG' } }],
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('INVALID_PRICE');
+  });
+
+  it('rejects a price or a quantity the database cannot store (instead of rounding it or failing with 500)', async () => {
+    const productId = await newProduct(producerId);
+    const offer = (packaging: unknown, cents: number) =>
+      post(`/api/producers/${producerId}/simple-offers`, { productId, packaging, referencePrice: { cents } });
+    expect((await offer({ amount: 1, unit: 'KG' }, 2_147_483_648)).body.error.code).toBe('INVALID_PRICE');
+    expect((await offer({ amount: 0.0004, unit: 'KG' }, 100)).body.error.code).toBe('INVALID_QUANTITY');
+    expect((await offer({ amount: 1.2345, unit: 'KG' }, 100)).body.error.code).toBe('INVALID_QUANTITY');
+    expect((await offer({ amount: 1_000_000_000, unit: 'KG' }, 100)).body.error.code).toBe('INVALID_QUANTITY');
+    expect((await offer({ amount: 0.125, unit: 'KG' }, 2_147_483_647)).status).toBe(201);
+  });
+
+  it('requires a known base unit for a product', async () => {
+    const res = await post(`/api/producers/${producerId}/products`, { name: 'n', description: 'd', photoUrl: PHOTO, typeId, unit: 'BARREL' });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('INVALID_UNIT');
   });
 });
 
@@ -166,6 +230,20 @@ describe('AC5 basket composition: at least one line, no repeats, only the produc
     expect(res.body.error.code).toBe('UNKNOWN_PRODUCT');
   });
 
+  it('rejects a composition that is missing or not a list, and a line without quantity', async () => {
+    const product = await newProduct(producerId);
+    expect((await post(`/api/producers/${producerId}/baskets`, basket(undefined))).body.error.code).toBe('EMPTY_COMPOSITION');
+    expect((await post(`/api/producers/${producerId}/baskets`, basket({ productId: product }))).body.error.code).toBe('EMPTY_COMPOSITION');
+    expect((await post(`/api/producers/${producerId}/baskets`, basket([{ productId: product }]))).body.error.code).toBe('INVALID_QUANTITY');
+  });
+
+  it('rejects a line in a unit other than the product\'s base unit', async () => {
+    const product = await newProduct(producerId, 'Potato', 'KG');
+    const res = await post(`/api/producers/${producerId}/baskets`, basket([{ productId: product, quantity: { amount: 3, unit: 'UNIT' } }]));
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('UNIT_MISMATCH');
+  });
+
   it('rejects a line quantity of zero', async () => {
     const product = await newProduct(producerId);
     const res = await post(`/api/producers/${producerId}/baskets`, basket([{ productId: product, quantity: { amount: 0, unit: 'KG' } }]));
@@ -177,7 +255,7 @@ describe('AC5 basket composition: at least one line, no repeats, only the produc
 describe('AC6 each producer has its own catalogue (a basket belongs to one producer)', () => {
   it('does not let a producer sell, or put in a basket, another producer\'s product', async () => {
     const other = await newProducer('Quinta da Serrinha');
-    const otherProduct = await newProduct(other, 'Olive oil');
+    const otherProduct = await newProduct(other, 'Olive oil', 'L');
     await newSimpleOffer(other, otherProduct, { amount: 1, unit: 'L' }, 900);
 
     const sell = await post(`/api/producers/${producerId}/simple-offers`, {
@@ -199,13 +277,25 @@ describe('AC6 each producer has its own catalogue (a basket belongs to one produ
     expect(basket.body.error.code).toBe('UNKNOWN_PRODUCT');
   });
 
-  it('lists only the producer\'s own offers', async () => {
+  it('lists only the producer\'s own products and offers', async () => {
     const other = await newProducer('Quinta da Serrinha');
-    await newSimpleOffer(other, await newProduct(other, 'Olive oil'), { amount: 1, unit: 'L' }, 900);
+    const oil = await newProduct(other, 'Olive oil', 'L');
+    await newSimpleOffer(other, oil, { amount: 1, unit: 'L' }, 900);
+    await post(`/api/producers/${other}/baskets`, {
+      name: 'Oil basket',
+      description: 'd',
+      photoUrl: PHOTO,
+      referencePrice: { cents: 1000 },
+      composition: [{ productId: oil, quantity: { amount: 1, unit: 'L' } }],
+    });
     await newSimpleOffer(producerId, await newProduct(producerId));
     const mine = await request(app).get(`/api/producers/${producerId}/catalogue`);
     expect(mine.body.simple).toHaveLength(1);
     expect(mine.body.simple[0].producerId).toBe(producerId);
+    expect(mine.body.composite).toHaveLength(0);
+    expect(mine.body.products).toHaveLength(1);
+    const products = await request(app).get(`/api/producers/${producerId}/products`);
+    expect(products.body.map((p: { name: string }) => p.name)).toEqual(['Potato']);
   });
 });
 
@@ -216,6 +306,7 @@ describe('AC7 classification: a product has a type, a type belongs to a family',
       description: 'd',
       photoUrl: PHOTO,
       typeId: 'nope',
+      unit: 'KG',
     });
     expect(product.status).toBe(422);
     expect(product.body.error.code).toBe('UNKNOWN_TYPE');
@@ -236,8 +327,48 @@ describe('AC8 REST behaviour: status codes', () => {
   it('returns 404 for an unknown producer on every catalogue resource', async () => {
     for (const path of ['products', 'simple-offers', 'baskets', 'catalogue']) {
       expect((await request(app).get(`/api/producers/unknown/${path}`)).status).toBe(404);
+      expect((await post(`/api/producers/unknown/${path === 'catalogue' ? 'products' : path}`, { name: 'n' })).status).toBe(404);
     }
-    expect((await post('/api/producers/unknown/products', { name: 'n' })).status).toBe(404);
+    for (const path of ['products', 'simple-offers', 'baskets']) {
+      expect((await request(app).put(`/api/producers/unknown/${path}/x`).send({ name: 'n' })).status).toBe(404);
+    }
+    expect((await request(app).get('/api/producers/unknown')).status).toBe(404);
+  });
+
+  it('returns 201 with a Location that can be read back (200) for every created resource', async () => {
+    const product = await newProduct(producerId);
+    const created = [
+      await post('/api/producers', { name: 'Quinta Nova' }),
+      await post('/api/product-families', { name: 'Fruit' }),
+      await post('/api/product-types', { name: 'Citrus', familyId: (await request(app).get('/api/product-families')).body[0].id }),
+      await post(`/api/producers/${producerId}/products`, { name: 'Onion', description: 'd', photoUrl: PHOTO, typeId, unit: 'UNIT' }),
+      await post(`/api/producers/${producerId}/simple-offers`, { productId: product, packaging: { amount: 1, unit: 'KG' }, referencePrice: { cents: 180 } }),
+      await post(`/api/producers/${producerId}/baskets`, {
+        name: 'Farm basket',
+        description: 'd',
+        photoUrl: PHOTO,
+        referencePrice: { cents: 1600 },
+        composition: [{ productId: product, quantity: { amount: 2, unit: 'KG' } }],
+      }),
+    ];
+    for (const res of created) {
+      expect(res.status).toBe(201);
+      expect(res.headers.location).toMatch(new RegExp(`/${res.body.id}$`));
+      const read = await request(app).get(res.headers.location);
+      expect(read.status).toBe(200);
+      expect(read.body).toEqual(res.body);
+    }
+  });
+
+  it('returns 404 when reading an unknown item or another producer\'s item', async () => {
+    const other = await newProducer('Quinta da Serrinha');
+    const otherProduct = await newProduct(other, 'Olive oil', 'L');
+    expect((await request(app).get(`/api/producers/${producerId}/products/${otherProduct}`)).status).toBe(404);
+    for (const path of ['products', 'simple-offers', 'baskets']) {
+      expect((await request(app).get(`/api/producers/${producerId}/${path}/nope`)).status).toBe(404);
+    }
+    expect((await request(app).get('/api/product-families/nope')).status).toBe(404);
+    expect((await request(app).get('/api/product-types/nope')).status).toBe(404);
   });
 
   it('returns 400 for a malformed JSON body', async () => {
@@ -255,7 +386,7 @@ describe('AC9 editing: a producer edits its products, simple offers and baskets'
     const productId = await newProduct(producerId);
     const res = await request(app)
       .put(`/api/producers/${producerId}/products/${productId}`)
-      .send({ name: 'Red potato', description: 'Red-skinned potato', photoUrl: PHOTO, typeId });
+      .send({ name: 'Red potato', description: 'Red-skinned potato', photoUrl: PHOTO, typeId, unit: 'KG' });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ id: productId, name: 'Red potato', producerId });
     const list = await request(app).get(`/api/producers/${producerId}/products`);
@@ -275,7 +406,7 @@ describe('AC9 editing: a producer edits its products, simple offers and baskets'
 
   it('replaces the composition of a basket', async () => {
     const potato = await newProduct(producerId, 'Potato');
-    const onion = await newProduct(producerId, 'Onion');
+    const onion = await newProduct(producerId, 'Onion', 'UNIT');
     const created = await post(`/api/producers/${producerId}/baskets`, {
       name: 'Farm basket',
       description: 'Seasonal vegetables',
@@ -302,16 +433,57 @@ describe('AC9 editing: a producer edits its products, simple offers and baskets'
     const productId = await newProduct(producerId);
     const res = await request(app)
       .put(`/api/producers/${producerId}/products/${productId}`)
-      .send({ name: '', description: 'd', photoUrl: PHOTO, typeId });
+      .send({ name: '', description: 'd', photoUrl: PHOTO, typeId, unit: 'KG' });
     expect(res.status).toBe(422);
   });
 
   it('does not let a producer edit another producer\'s item', async () => {
     const other = await newProducer('Quinta da Serrinha');
-    const otherProduct = await newProduct(other, 'Olive oil');
+    const otherProduct = await newProduct(other, 'Olive oil', 'L');
     const res = await request(app)
       .put(`/api/producers/${producerId}/products/${otherProduct}`)
-      .send({ name: 'Mine now', description: 'd', photoUrl: PHOTO, typeId });
+      .send({ name: 'Mine now', description: 'd', photoUrl: PHOTO, typeId, unit: 'L' });
     expect(res.status).toBe(404);
+  });
+
+  it('does not let a producer edit another producer\'s simple offer or basket, and leaves them unchanged', async () => {
+    const other = await newProducer('Quinta da Serrinha');
+    const oil = await newProduct(other, 'Olive oil', 'L');
+    const otherOffer = await newSimpleOffer(other, oil, { amount: 1, unit: 'L' }, 900);
+    const otherBasket = (
+      await post(`/api/producers/${other}/baskets`, {
+        name: 'Oil basket',
+        description: 'd',
+        photoUrl: PHOTO,
+        referencePrice: { cents: 1000 },
+        composition: [{ productId: oil, quantity: { amount: 1, unit: 'L' } }],
+      })
+    ).body.id as string;
+    const mine = await newProduct(producerId);
+
+    const offer = await request(app)
+      .put(`/api/producers/${producerId}/simple-offers/${otherOffer}`)
+      .send({ productId: mine, packaging: { amount: 1, unit: 'KG' }, referencePrice: { cents: 1 } });
+    expect(offer.status).toBe(404);
+    const basket = await request(app)
+      .put(`/api/producers/${producerId}/baskets/${otherBasket}`)
+      .send({
+        name: 'Mine now',
+        description: 'd',
+        photoUrl: PHOTO,
+        referencePrice: { cents: 1 },
+        composition: [{ productId: mine, quantity: { amount: 1, unit: 'KG' } }],
+      });
+    expect(basket.status).toBe(404);
+
+    const theirs = await request(app).get(`/api/producers/${other}/catalogue`);
+    expect(theirs.body.simple[0]).toMatchObject({ id: otherOffer, productId: oil, referencePrice: { cents: 900 } });
+    expect(theirs.body.composite[0]).toMatchObject({ id: otherBasket, name: 'Oil basket', referencePrice: { cents: 1000 } });
+  });
+
+  it('returns 404 when editing an item that does not exist', async () => {
+    for (const path of ['products', 'simple-offers', 'baskets']) {
+      expect((await request(app).put(`/api/producers/${producerId}/${path}/nope`).send({})).status).toBe(404);
+    }
   });
 });

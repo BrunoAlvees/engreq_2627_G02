@@ -4,6 +4,7 @@ import {
   type BasketLine,
   DomainError,
   type Money,
+  type Offer,
   type Producer,
   type Product,
   type ProductFamily,
@@ -44,6 +45,7 @@ export interface ProductInput {
   description?: unknown;
   photoUrl?: unknown;
   typeId?: unknown;
+  unit?: unknown;
 }
 export interface SimpleOfferInput {
   productId?: unknown;
@@ -77,11 +79,16 @@ function photoUrl(value: unknown): string {
   return url;
 }
 
+// Limits of the database columns: prices are INTEGER, quantities DECIMAL(12,3). Values outside them are
+// rejected here (422) instead of being rounded or failing in PostgreSQL (500).
+const MAX_CENTS = 2_147_483_647;
+const MAX_AMOUNT = 1_000_000_000;
+
 function money(value: unknown, field: string): Money {
   const cents = (value as { cents?: unknown } | undefined)?.cents;
   const currency = (value as { currency?: unknown } | undefined)?.currency ?? 'EUR';
-  if (typeof cents !== 'number' || !Number.isInteger(cents) || cents <= 0) {
-    throw invalid('INVALID_PRICE', `${field}.cents must be a positive integer (euro cents)`);
+  if (typeof cents !== 'number' || !Number.isInteger(cents) || cents <= 0 || cents > MAX_CENTS) {
+    throw invalid('INVALID_PRICE', `${field}.cents must be a positive integer (euro cents) up to ${MAX_CENTS}`);
   }
   if (currency !== 'EUR') throw invalid('INVALID_PRICE', `${field}.currency must be EUR`);
   return { cents, currency: 'EUR' };
@@ -90,13 +97,30 @@ function money(value: unknown, field: string): Money {
 function quantity(value: unknown, field: string): Quantity {
   const amount = (value as { amount?: unknown } | undefined)?.amount;
   const unit = (value as { unit?: unknown } | undefined)?.unit;
-  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
-    throw invalid('INVALID_QUANTITY', `${field}.amount must be a number greater than 0`);
+  if (
+    typeof amount !== 'number' ||
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    amount >= MAX_AMOUNT ||
+    Math.round(amount * 1000) / 1000 !== amount
+  ) {
+    throw invalid('INVALID_QUANTITY', `${field}.amount must be greater than 0, below ${MAX_AMOUNT}, with at most 3 decimals`);
   }
-  if (typeof unit !== 'string' || !(UNITS as readonly string[]).includes(unit)) {
-    throw invalid('INVALID_UNIT', `${field}.unit must be one of ${UNITS.join(', ')}`);
+  return { amount, unit: unitOf(unit, `${field}.unit`) };
+}
+
+function unitOf(value: unknown, field: string): Unit {
+  if (typeof value !== 'string' || !(UNITS as readonly string[]).includes(value)) {
+    throw invalid('INVALID_UNIT', `${field} must be one of ${UNITS.join(', ')}`);
   }
-  return { amount, unit: unit as Unit };
+  return value as Unit;
+}
+
+// What the producer sees as its catalogue: the products it produces and the offers it sells.
+export interface CatalogueView {
+  products: Product[];
+  simple: (Extract<Offer, { kind: 'simple' }> & { product?: Product })[];
+  composite: Extract<Offer, { kind: 'composite' }>[];
 }
 
 export class CatalogueService {
@@ -109,12 +133,20 @@ export class CatalogueService {
   listProducers() {
     return this.repo.listProducers();
   }
+  async getProducer(id: string): Promise<Producer> {
+    return this.requireProducer(id);
+  }
 
   async createFamily(input: { name?: unknown }): Promise<ProductFamily> {
     return this.repo.addFamily({ id: randomUUID(), name: text(input.name, 'name') });
   }
   listFamilies() {
     return this.repo.listFamilies();
+  }
+  async getFamily(id: string): Promise<ProductFamily> {
+    const family = await this.repo.findFamily(id);
+    if (!family) throw notFound('Product family');
+    return family;
   }
 
   async createType(input: { name?: unknown; familyId?: unknown }): Promise<ProductType> {
@@ -126,6 +158,11 @@ export class CatalogueService {
   listTypes() {
     return this.repo.listTypes();
   }
+  async getType(id: string): Promise<ProductType> {
+    const type = await this.repo.findType(id);
+    if (!type) throw notFound('Product type');
+    return type;
+  }
 
   // ---- catalogue of one producer ---------------------------------------------------------------
   private async requireProducer(producerId: string): Promise<Producer> {
@@ -134,17 +171,15 @@ export class CatalogueService {
     return producer;
   }
 
-  private async parseProduct(
-    producerId: string,
-    input: { name?: unknown; description?: unknown; photoUrl?: unknown; typeId?: unknown },
-  ): Promise<Omit<Product, 'id'>> {
+  private async parseProduct(producerId: string, input: ProductInput): Promise<Omit<Product, 'id'>> {
     await this.requireProducer(producerId);
     const name = text(input.name, 'name');
     const description = text(input.description, 'description');
     const photo = photoUrl(input.photoUrl);
     const typeId = text(input.typeId, 'typeId');
+    const unit = unitOf(input.unit, 'unit');
     if (!(await this.repo.findType(typeId))) throw invalid('UNKNOWN_TYPE', 'typeId does not exist');
-    return { producerId, name, description, photoUrl: photo, typeId };
+    return { producerId, name, description, photoUrl: photo, typeId, unit };
   }
 
   async createProduct(producerId: string, input: ProductInput): Promise<Product> {
@@ -162,6 +197,12 @@ export class CatalogueService {
   async listProducts(producerId: string) {
     await this.requireProducer(producerId);
     return this.repo.listProducts(producerId);
+  }
+  async getProduct(producerId: string, id: string): Promise<Product> {
+    await this.requireProducer(producerId);
+    const product = await this.repo.findProduct(id);
+    if (!product || product.producerId !== producerId) throw notFound('Product');
+    return product;
   }
 
   private async parseSimpleOffer(producerId: string, input: SimpleOfferInput): Promise<Omit<SimpleOffer, 'id'>> {
@@ -192,6 +233,12 @@ export class CatalogueService {
     await this.requireProducer(producerId);
     return this.repo.listSimpleOffers(producerId);
   }
+  async getSimpleOffer(producerId: string, id: string): Promise<SimpleOffer> {
+    await this.requireProducer(producerId);
+    const offer = await this.repo.findSimpleOffer(id);
+    if (!offer || offer.producerId !== producerId) throw notFound('Simple offer');
+    return offer;
+  }
 
   private async parseBasket(producerId: string, input: BasketInput): Promise<Omit<Basket, 'id'>> {
     await this.requireProducer(producerId);
@@ -215,6 +262,9 @@ export class CatalogueService {
       if (!product || product.producerId !== producerId) {
         throw invalid('UNKNOWN_PRODUCT', `composition[${i}].productId is not a product of this producer`);
       }
+      if (lineQuantity.unit !== product.unit) {
+        throw invalid('UNIT_MISMATCH', `composition[${i}].quantity.unit must be ${product.unit}, the unit of the product`);
+      }
       composition.push({ productId, quantity: lineQuantity });
     }
     return { producerId, name, description, photoUrl: photo, referencePrice, composition };
@@ -235,9 +285,15 @@ export class CatalogueService {
     await this.requireProducer(producerId);
     return this.repo.listBaskets(producerId);
   }
+  async getBasket(producerId: string, id: string): Promise<Basket> {
+    await this.requireProducer(producerId);
+    const basket = await this.repo.findBasket(id);
+    if (!basket || basket.producerId !== producerId) throw notFound('Basket');
+    return basket;
+  }
 
-  // The catalogue as the producer sees it: simple and composite offers together.
-  async catalogue(producerId: string) {
+  // The catalogue as the producer sees it: its products (also those only used in baskets) and its offers.
+  async catalogue(producerId: string): Promise<CatalogueView> {
     await this.requireProducer(producerId);
     const [products, simpleOffers, baskets] = await Promise.all([
       this.repo.listProducts(producerId),
@@ -246,6 +302,7 @@ export class CatalogueService {
     ]);
     const byId = new Map(products.map((p) => [p.id, p]));
     return {
+      products,
       simple: simpleOffers.map((o) => ({ kind: 'simple' as const, ...o, product: byId.get(o.productId) })),
       composite: baskets.map((b) => ({ kind: 'composite' as const, ...b })),
     };

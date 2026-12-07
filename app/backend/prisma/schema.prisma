@@ -51,6 +51,7 @@ model Product {
   description  String
   photoUrl     String
   typeId       String
+  unit         Unit // base unit; basket lines of this product use it
   producer     Producer      @relation(fields: [producerId], references: [id])
   type         ProductType   @relation(fields: [typeId], references: [id])
   simpleOffers SimpleOffer[]

@@ -7,13 +7,13 @@ export const UNITS = ['KG', 'G', 'L', 'ML', 'UNIT', 'DOZEN', 'BUNCH'] as const;
 export type Unit = (typeof UNITS)[number];
 
 export interface Quantity {
-  amount: number; // > 0
+  amount: number; // > 0, at most 3 decimals, below 1 000 000 000 (database column DECIMAL(12,3))
   unit: Unit;
 }
 
 // Money is kept in cents (integers) to avoid floating-point errors. Only euros (TP1 NFR-14).
 export interface Money {
-  cents: number; // integer > 0
+  cents: number; // integer > 0 and at most 2 147 483 647 (database column INTEGER)
   currency: 'EUR';
 }
 
@@ -41,6 +41,9 @@ export interface Product {
   description: string;
   photoUrl: string;
   typeId: string;
+  // Base unit in which the product is counted (code review 07/12, Bruno): basket lines must use it, so
+  // quantities of one product can be added up for KPIs and the harvest list (domain model D4).
+  unit: Unit;
 }
 
 // SimpleOffer = one product in one packaging (500 g box, bunch, unit) with a reference price (D3).
@@ -52,7 +55,7 @@ export interface SimpleOffer {
   referencePrice: Money;
 }
 
-// A basket line points to a Product (not to a SimpleOffer): "2 kg of potato". So KPIs and the harvest
+// A basket line points to a Product, in the product's base unit (not to a SimpleOffer): "2 kg of potato". So KPIs and the harvest
 // list count products directly (domain model D4, Bruno 03/12).
 export interface BasketLine {
   productId: string;
@@ -71,6 +74,10 @@ export interface Basket {
   referencePrice: Money;
   composition: BasketLine[];
 }
+
+// Offer = what is sold (domain model D1): a SimpleOffer or a Basket. `kind` tells them apart in API responses.
+// A basket is always delivered as one unit (code review 07/12, Bruno), so it has no delivery unit of its own.
+export type Offer = ({ kind: 'simple' } & SimpleOffer) | ({ kind: 'composite' } & Basket);
 
 export class DomainError extends Error {
   constructor(
