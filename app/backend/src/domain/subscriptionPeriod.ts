@@ -44,7 +44,11 @@ export interface SubscriptionPeriodRepository {
   listPeriods(amapId: string): Promise<SubscriptionPeriod[]>; // ordered by start date
   // Fails with DUPLICATE_DELIVERY_DATE (409) if the period already has that date (AC3).
   addDeliveryDate(d: DeliveryDate): Promise<DeliveryDate>;
-  removeDeliveryDate(id: string): Promise<void>;
+  // False if that period has no such date (e.g. it was removed a moment ago by another request).
+  removeDeliveryDate(periodId: string, id: string): Promise<boolean>;
+  // Change start and end, or delete the period with its dates, only while it is a draft; false if it was not.
+  updatePeriodDates(id: string, dates: DateRange): Promise<boolean>;
+  deletePeriod(id: string): Promise<boolean>;
   // DRAFT → OPEN only if the period is still a draft; false if it was not (two managers opening at once).
   openPeriod(id: string): Promise<boolean>;
 }
@@ -61,6 +65,10 @@ export interface DeliveryDateInput {
 }
 
 const alreadyOpen = () => new DomainError(409, 'PERIOD_ALREADY_OPEN', 'the period is already open');
+const notDraft = () =>
+  new DomainError(409, 'PERIOD_NOT_DRAFT', 'an open period cannot be changed (its dates or its delivery dates)');
+const notificationsNotReady = () =>
+  new DomainError(409, 'NOTIFICATIONS_NOT_READY', 'the producers cannot be notified yet (US2 step 5b), so the period cannot be opened');
 
 export const duplicateDeliveryDate = (date: CalendarDate) =>
   new DomainError(409, 'DUPLICATE_DELIVERY_DATE', `the period already has a delivery on ${date.toDisplay()}`);
@@ -96,6 +104,28 @@ export class SubscriptionPeriodService {
     return this.repo.addPeriod({ id: randomUUID(), amapId, dates, status: 'DRAFT', deliveryDates: [] });
   }
 
+  // AC5 "change" (code review D2): correct the start or end of a draft period. Its delivery dates must stay inside.
+  async updatePeriod(id: string, input: SubscriptionPeriodInput): Promise<SubscriptionPeriod> {
+    const period = await this.draftPeriod(id);
+    if (input.start === undefined && input.end === undefined) throw invalid('INVALID_FIELD', 'start or end is required');
+    const dates = DateRange.of(
+      input.start === undefined ? period.dates.start : CalendarDate.parse(input.start, 'start'),
+      input.end === undefined ? period.dates.end : CalendarDate.parse(input.end, 'end'),
+    );
+    const outside = period.deliveryDates.find((d) => !dates.contains(d.date));
+    if (outside) {
+      throw invalid('DATE_OUTSIDE_PERIOD', `the delivery date ${outside.date.toDisplay()} would be outside the period ${dates.start.toDisplay()} to ${dates.end.toDisplay()}`);
+    }
+    if (!(await this.repo.updatePeriodDates(id, dates))) throw notDraft();
+    return this.getPeriod(id);
+  }
+
+  // Code review D2: a draft period can be deleted (with its delivery dates); an open one cannot.
+  async deletePeriod(id: string): Promise<void> {
+    await this.draftPeriod(id);
+    if (!(await this.repo.deletePeriod(id))) throw notDraft();
+  }
+
   // AC6: the periods of one AMAP, by start date.
   async listPeriods(amapId: string): Promise<SubscriptionPeriod[]> {
     await this.amap(amapId);
@@ -126,8 +156,12 @@ export class SubscriptionPeriodService {
   // Story map MVP: a date can be removed while the period is a draft (AC7: not once it is open).
   async removeDeliveryDate(periodId: string, deliveryDateId: string): Promise<void> {
     const period = await this.draftPeriod(periodId);
-    if (!period.deliveryDates.some((d) => d.id === deliveryDateId)) throw notFound('Delivery date');
-    await this.repo.removeDeliveryDate(deliveryDateId);
+    if (!(await this.repo.removeDeliveryDate(periodId, deliveryDateId))) throw notFound('Delivery date');
+  }
+
+  // Code review D1: false while the producer list is the temporary one (before step 5b); the screen disables opening.
+  notificationsReady(): boolean {
+    return this.producers.ready;
   }
 
   // AC4 and AC7: the manager opens a draft period once; its active producers are emailed with the dates (P1, P4).
@@ -138,18 +172,22 @@ export class SubscriptionPeriodService {
     if (period.deliveryDates.length === 0) {
       throw invalid('NO_DELIVERY_DATES', 'add at least one delivery date before opening the period'); // proposal P7
     }
+    if (!this.producers.ready) throw notificationsNotReady(); // code review D1
+    // Read the AMAP and its producers before opening: if this fails, the period is still a draft (code review P2).
+    const amap = await this.amap(period.amapId);
+    const producers = await this.producers.activeProducersOf(period.amapId);
     if (!(await this.repo.openPeriod(id))) throw alreadyOpen();
     const opened: SubscriptionPeriod = { ...period, status: 'OPEN' };
 
-    const amap = await this.amap(period.amapId);
     const notifications: NotificationResult[] = [];
-    for (const producer of await this.producers.activeProducersOf(period.amapId)) {
+    for (const producer of producers) {
+      const result = { producerId: producer.id, producerName: producer.name, channel: 'EMAIL' as const };
       try {
         await this.email.send(periodOpenedEmail(producer, amap.name, opened));
-        notifications.push({ producerId: producer.id, channel: 'EMAIL', status: 'SENT' });
+        notifications.push({ ...result, status: 'SENT' });
       } catch (err) {
         console.error(`Email to producer ${producer.id} failed`, err);
-        notifications.push({ producerId: producer.id, channel: 'EMAIL', status: 'FAILED' });
+        notifications.push({ ...result, status: 'FAILED' });
       }
     }
     return { period: opened, notifications };
@@ -157,9 +195,7 @@ export class SubscriptionPeriodService {
 
   private async draftPeriod(id: string): Promise<SubscriptionPeriod> {
     const period = await this.getPeriod(id);
-    if (period.status !== 'DRAFT') {
-      throw new DomainError(409, 'PERIOD_NOT_DRAFT', 'the delivery dates of an open period cannot be changed');
-    }
+    if (period.status !== 'DRAFT') throw notDraft();
     return period;
   }
 

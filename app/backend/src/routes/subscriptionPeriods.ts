@@ -22,6 +22,17 @@ export function subscriptionPeriodRouter(service: SubscriptionPeriodService): Ro
   router.get('/subscription-periods/:id', async (req, res) =>
     res.json(periodToJson(await service.getPeriod(req.params.id))),
   );
+  // Correct or delete a draft period (code review D2).
+  router.patch('/subscription-periods/:id', async (req, res) =>
+    res.json(periodToJson(await service.updatePeriod(req.params.id, req.body ?? {}))),
+  );
+  router.delete('/subscription-periods/:id', async (req, res) => {
+    await service.deletePeriod(req.params.id);
+    res.status(204).end();
+  });
+
+  // Whether producers can be notified yet (false until step 5b): the screen disables opening (code review D1).
+  router.get('/notifications/status', (_req, res) => res.json({ ready: service.notificationsReady() }));
 
   // Delivery dates of a period (AC2, AC3, AC7).
   router.post('/subscription-periods/:id/delivery-dates', async (req, res) => {

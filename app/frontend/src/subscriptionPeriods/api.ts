@@ -24,6 +24,7 @@ export interface SubscriptionPeriod {
 }
 export interface NotificationResult {
   producerId: string
+  producerName: string
   channel: 'EMAIL'
   status: 'SENT' | 'FAILED'
 }
@@ -55,6 +56,12 @@ export const api = {
   removeDate: (periodId: string, dateId: string) =>
     call<void>('DELETE', `/subscription-periods/${periodId}/delivery-dates/${dateId}`),
   open: (periodId: string) => call<PeriodOpening>('POST', `/subscription-periods/${periodId}/opening`),
+  // Correct or delete a draft period (code review D2).
+  updatePeriod: (periodId: string, start: string, end: string) =>
+    call<SubscriptionPeriod>('PATCH', `/subscription-periods/${periodId}`, { start, end }),
+  deletePeriod: (periodId: string) => call<void>('DELETE', `/subscription-periods/${periodId}`),
+  // Whether producers can be notified yet: false until US2 step 5b (code review D1).
+  notificationStatus: () => call<{ ready: boolean }>('GET', '/notifications/status'),
 }
 
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`)

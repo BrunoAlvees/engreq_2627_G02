@@ -19,12 +19,16 @@ export default function SubscriptionPeriods() {
   const [selectedId, setSelectedId] = useState('')
   const [creating, setCreating] = useState(false)
   const [opening, setOpening] = useState<PeriodOpening>()
+  const [editing, setEditing] = useState(false)
+  // False until producers can be notified (US2 step 5b): opening is then disabled (code review D1).
+  const [notificationsReady, setNotificationsReady] = useState(true)
   // The error is kept as it came and translated when shown, so it follows a change of language.
   const [error, setError] = useState<unknown>()
 
   const load = useCallback(async () => {
     setAmaps(await api.amaps())
     setPeriods(amapId ? await api.periods(amapId) : [])
+    setNotificationsReady((await api.notificationStatus()).ready)
   }, [amapId])
 
   useEffect(() => {
@@ -83,6 +87,21 @@ export default function SubscriptionPeriods() {
       form.reset()
     })
   }
+  const onEdit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const form = e.currentTarget
+    void run(async () => {
+      await api.updatePeriod(selectedId, field(form, 'start'), field(form, 'end'))
+      setEditing(false)
+    })
+  }
+  const onDelete = () =>
+    run(async () => {
+      if (!confirm(t('confirmDelete'))) return
+      await api.deletePeriod(selectedId)
+      setSelectedId('')
+      setEditing(false)
+    })
   const onOpen = () =>
     run(async () => {
       if (!confirm(t('confirmOpen'))) return
@@ -186,6 +205,7 @@ export default function SubscriptionPeriods() {
                       onClick={() => {
                         setSelectedId(p.id === selectedId ? '' : p.id)
                         setOpening(undefined)
+                        setEditing(false)
                       }}
                     >
                       {p.id === selectedId ? t('hideDates') : t('showDates')}
@@ -205,6 +225,31 @@ export default function SubscriptionPeriods() {
               ? t('between', { start: formatDate(selected.start), end: formatDate(selected.end) })
               : t('locked')}
           </p>
+
+          {selected.status === 'DRAFT' &&
+            (editing ? (
+              <form className="ui-form periods-edit" onSubmit={onEdit}>
+                <div className="ui-form-row">
+                  <TextField label={t('start')} type="date" name="start" defaultValue={selected.start} required />
+                  <TextField label={t('end')} type="date" name="end" defaultValue={selected.end} required />
+                </div>
+                <div className="ui-actions">
+                  <Button type="submit">{t('save')}</Button>
+                  <Button type="button" variant="secondary" onClick={() => setEditing(false)}>
+                    {t('cancel')}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="ui-actions periods-edit">
+                <Button variant="secondary" onClick={() => setEditing(true)}>
+                  {t('editPeriod')}
+                </Button>
+                <Button variant="link" onClick={onDelete}>
+                  {t('deletePeriod')}
+                </Button>
+              </div>
+            ))}
 
           {selected.deliveryDates.length === 0 ? (
             <p className="periods-hint">{t('noDates')}</p>
@@ -247,8 +292,9 @@ export default function SubscriptionPeriods() {
                   <span>
                     <strong>{t('ready')}</strong> {t('readyText', { amap: amapName })}
                     {selected.deliveryDates.length === 0 && <> {t('addOneFirst')}</>}
+                    {!notificationsReady && <span className="periods-failed">{t('notReady')}</span>}
                   </span>
-                  <Button onClick={onOpen} disabled={selected.deliveryDates.length === 0}>
+                  <Button onClick={onOpen} disabled={selected.deliveryDates.length === 0 || !notificationsReady}>
                     {t('openButton')}
                   </Button>
                 </div>
@@ -271,7 +317,7 @@ export default function SubscriptionPeriods() {
                     .filter((n) => n.status === 'FAILED')
                     .map((n) => (
                       <span key={n.producerId} className="periods-failed">
-                        {t('failed', { id: n.producerId })}
+                        {t('failed', { name: n.producerName })}
                       </span>
                     ))}
                 </span>

@@ -1,3 +1,4 @@
+import type { DateRange } from '../domain/calendarDate.js';
 import {
   type AMAP,
   type DeliveryDate,
@@ -47,8 +48,24 @@ export class InMemorySubscriptionPeriodRepository implements SubscriptionPeriodR
     this.deliveryDates.push(d);
     return d;
   }
-  async removeDeliveryDate(id: string) {
-    this.deliveryDates = this.deliveryDates.filter((d) => d.id !== id);
+  async removeDeliveryDate(periodId: string, id: string) {
+    const before = this.deliveryDates.length;
+    this.deliveryDates = this.deliveryDates.filter((d) => !(d.id === id && d.periodId === periodId));
+    return this.deliveryDates.length < before;
+  }
+
+  async updatePeriodDates(id: string, dates: DateRange) {
+    const period = this.periods.find((p) => p.id === id);
+    if (!period || period.status !== 'DRAFT') return false;
+    period.dates = dates;
+    return true;
+  }
+  async deletePeriod(id: string) {
+    const period = this.periods.find((p) => p.id === id);
+    if (!period || period.status !== 'DRAFT') return false;
+    this.periods = this.periods.filter((p) => p.id !== id);
+    this.deliveryDates = this.deliveryDates.filter((d) => d.periodId !== id);
+    return true;
   }
 
   async openPeriod(id: string) {
