@@ -35,6 +35,7 @@ export default function PhotoField(props: {
 }) {
   const [url, setUrl] = useState(props.defaultUrl ?? '')
   const [busy, setBusy] = useState(false)
+  const [broken, setBroken] = useState('') // an old address that no longer loads shows no picture
 
   const onFile = async (file: File | undefined) => {
     if (!file) return
@@ -53,7 +54,7 @@ export default function PhotoField(props: {
     <div className="ui-field cat-photo">
       <span>{props.label}</span>
       <div className="cat-photo-row">
-        {url && <img src={url} alt={props.alt} />}
+        {url && url !== broken && <img src={url} alt={props.alt} onError={() => setBroken(url)} />}
         <input
           className="ui-input"
           type="file"
