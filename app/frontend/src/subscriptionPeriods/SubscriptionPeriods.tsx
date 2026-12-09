@@ -127,11 +127,17 @@ export default function SubscriptionPeriods() {
       setSelectedId('')
       setEditing(false)
     })
-  const onOpen = () =>
-    run(async () => {
-      if (!confirm(t('confirmOpen'))) return
+  // Opening waits for the emails, which takes a few seconds: the button says so and cannot be pressed twice
+  // (Bruno, 09/12: in production the page looked unchanged while the emails were being sent).
+  const [sending, setSending] = useState(false)
+  const onOpen = async () => {
+    if (!confirm(t('confirmOpen'))) return
+    setSending(true)
+    await run(async () => {
       setOpening(await api.open(selectedId))
     })
+    setSending(false)
+  }
 
   const status = (p: SubscriptionPeriod) =>
     p.status === 'DRAFT' ? <Badge tone="neutral">{t('draft')}</Badge> : <Badge tone="success">{t('open')}</Badge>
@@ -398,8 +404,12 @@ export default function SubscriptionPeriods() {
                     {!suppliers.some((s) => s.active) && <span className="periods-failed">{t('noActiveSuppliers')}</span>}
                     {!notificationsReady && <span className="periods-failed">{t('notReady')}</span>}
                   </span>
-                  <Button onClick={onOpen} disabled={selected.deliveryDates.length === 0 || !notificationsReady}>
-                    {t('openButton')}
+                  <Button
+                    onClick={() => void onOpen()}
+                    disabled={sending || selected.deliveryDates.length === 0 || !notificationsReady}
+                    aria-busy={sending}
+                  >
+                    {sending ? t('openingNow') : t('openButton')}
                   </Button>
                 </div>
               </Notice>

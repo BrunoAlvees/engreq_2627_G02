@@ -193,23 +193,22 @@ export class SubscriptionPeriodService {
     if (!(await this.repo.openPeriod(id))) throw alreadyOpen();
     const opened: SubscriptionPeriod = { ...period, status: 'OPEN' };
 
-    const notifications: NotificationResult[] = [];
-    for (const producer of producers) {
-      const result = { producerId: producer.id, producerName: producer.name, channel: 'EMAIL' as const };
-      // A farm with no contact email yet is reported, not skipped silently (proposal P6).
-      const addresses = addressesOf(producer);
-      if (addresses.length === 0) {
-        notifications.push({ ...result, status: 'FAILED', reason: 'NO_EMAIL_ADDRESS' });
-        continue;
-      }
-      try {
-        await this.email.send(periodOpenedEmail({ ...producer, email: addresses.join(', ') }, amap.name, opened));
-        notifications.push({ ...result, status: 'SENT' });
-      } catch (err) {
-        console.error(`Email to producer ${producer.id} failed`, err);
-        notifications.push({ ...result, status: 'FAILED', reason: 'SEND_ERROR' });
-      }
-    }
+    // The emails go out at the same time (one per farm), so the answer does not wait for them one after another.
+    const notifications: NotificationResult[] = await Promise.all(
+      producers.map(async (producer): Promise<NotificationResult> => {
+        const result = { producerId: producer.id, producerName: producer.name, channel: 'EMAIL' as const };
+        // A farm with no contact email yet is reported, not skipped silently (proposal P6).
+        const addresses = addressesOf(producer);
+        if (addresses.length === 0) return { ...result, status: 'FAILED', reason: 'NO_EMAIL_ADDRESS' };
+        try {
+          await this.email.send(periodOpenedEmail({ ...producer, email: addresses.join(', ') }, amap.name, opened));
+          return { ...result, status: 'SENT' };
+        } catch (err) {
+          console.error(`Email to producer ${producer.id} failed`, err);
+          return { ...result, status: 'FAILED', reason: 'SEND_ERROR' };
+        }
+      }),
+    );
     return { period: opened, notifications };
   }
 

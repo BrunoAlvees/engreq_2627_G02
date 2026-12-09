@@ -256,6 +256,8 @@ overlapping periods at the same instant could both pass; one manager per AMAP ma
   existing `POST .../delivery-dates` as one DeliveryDate, so the rules (inside the period, no duplicates, only
   while DRAFT) stay in the domain. The helper is `subscriptionPeriods/recurrence.ts` (frontend only).
 - Fixed: the "all producers are already in this AMAP" hint overlapped the last row of the producers table.
+- Opening (found in production): the page looked unchanged while the emails were being sent. The button now
+  says "A abrir e a enviar os emails…" and is disabled, and the emails go out at the same time (one per farm).
 - Liane (US2 owner) not consulted yet.
 
 ## Files changed
