@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { type AccountStatementService, calculationToJson } from '../domain/accountStatement.js';
 
 // REST resources of US5: the account statements of a subscription period.
-// Only the AMAP Manager may use them; that check waits for authentication and roles (T6, João).
+// Only a manager of the period's AMAP may use them (T6 rule in src/access/policy.ts).
 export function accountStatementRouter(service: AccountStatementService): Router {
   const router = Router();
 

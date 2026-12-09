@@ -1,8 +1,9 @@
 # US5: Amounts to pay and to receive, with balances carried over
 
 **Owner:** Bruno · **Branch:** `us5-amounts-and-balances` (from `main`, 08/12) · **Sprint:** 1 · **Due:** 11/12/2026
-**Status:** review: API, domain, tests and manager screen done on 08/12 by the hpserver agent (Claude Code), **not
-reviewed yet by Bruno**. Persistence (PostgreSQL) and the link to real subscriptions wait for US4 (A1, A6).
+**Status:** done: API, domain, tests and manager screen done on 08/12 by the hpserver agent (Claude Code); `main`
+merged in (P-2), reviewed by Bruno with Claude Code and merged into `main` on 09/12. Persistence (PostgreSQL) and the
+link to real subscriptions wait for US4 (A1, A6): until then the calculation in production has no subscriptions.
 **Depends on:** US2 subscription periods (in `main`), US3 producer offer (Leonor, not started), US4 co-producer
 subscription and payments (Jakub, no branch on 08/12), T6 authentication and roles (João, to do).
 
@@ -147,9 +148,32 @@ Deferred (recorded, not fixed now):
 - `cd app && npm test`: 101 tests pass (23 of them US5); `npm run build`: backend and frontend build; `oxlint src/accounts`: no warnings.
 - Production wiring checked by hand on the development database (08/12): draft period → 409 `PERIOD_NOT_OPEN`, read before calculation → 200 with empty lists, unknown period → 404 (test AMAP and period deleted afterwards).
 
+## Merge of `main` (P-2) and review by Bruno (09/12, Claude Code)
+
+**Merge:** `main` (US3, P6, T6, US1/US2 changes) merged into this branch. The conflicts in `app.ts`, `server.ts` and
+`App.tsx` were resolved keeping both sides: US5 shares the period repository with US2, US3 and T6; `/accounts` became
+a screen of the role-based `App.tsx` (shown to people who manage an AMAP); the sidebar item "Contas e pagamentos"
+opens it; the AMAP list shows only the AMAPs the signed-in person manages; the "until T6" notice was removed. The US5
+tests use `tests/openAccess.ts` like the other story tests.
+
+**Review** (diff `main...us5-amounts-and-balances`: domain, routes, repositories, screen, wiring):
+
+| # | Finding | Result |
+|---|---|---|
+| B1 | T6 refuses any change without a rule, so after the merge the POST answered 403 to everyone | Patch: rule in `src/access/policy.ts`, only a manager of the period's AMAP; test in `access.test.ts` (401 / 403 / allowed) |
+| B2 | Reading the statements was open to any signed-in person (farms, co-producers of other AMAPs): it is what each person owes or is owed | Patch: GET has the same rule as POST (only the AMAP's managers); tested. Revisit when a co-producer or a producer should see its own statement (backlog, NFR-04) |
+| B3 | The screen showed "Algo correu mal" for 403, 401 and a server restart (502) | Patch: `err_FORBIDDEN`, `err_UNAUTHENTICATED`, `err_UNAVAILABLE` in PT/EN, 502–504 → `UNAVAILABLE` as in US2/US3 |
+| B4 | The route comment said authorisation waits for T6 | Patch: points to the T6 rule |
+| B5 | A draft period earlier than periods already calculated can be opened later (US2 only forbids overlaps). Until it is calculated, recalculating the earlier period stops at it, and the later calculated periods keep the balances carried before it | Defer: calculating the new period cascades and fixes every later period (A5); write it in the screen's help if the group sees it in practice |
+| B6 | Checked and fine: integer cents, one rounding per line, previous balance only from the previous **open** period, open periods only DELETE/PATCH as drafts (US2), so a calculated period cannot vanish or move | — |
+
+Result: `npm test` 180 passing (23 US5 + 1 US5 access test); `npm run build` backend and frontend. Not checked in
+the browser (sign-in needs the database).
+
 ## Next steps
 
 1. When US4 is in `main`: adapter from its Subscription/SubscriptionLine/Payment to `SubscriptionSource`;
    `AccountStatement` Prisma model and migration; remove the "no subscriptions yet" notice.
-2. When T6 is in `main`: only the AMAP Manager of the period's AMAP may calculate and read (403 otherwise).
+2. ~~When T6 is in `main`: only the AMAP Manager of the period's AMAP may calculate and read (403 otherwise).~~
+   Done on 09/12 (see "Review by Bruno").
 3. Report: activity diagram 6.4 and section 7.5 drafted on 09/12 (`docs/tp2/sprint1_report/6_4_AmountsAndBalancesEN.md`, `7_5_US5AmountsAndBalancesEN.md`); screenshots still to take.

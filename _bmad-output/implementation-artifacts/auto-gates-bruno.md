@@ -23,7 +23,7 @@ Branch: `us5-amounts-and-balances`. Bruno answers by WhatsApp; the answer is rec
 
 ### P-2: merge of `origin/main` (US3) into this branch has code conflicts
 
-- **Task:** sync before T-C (demo data) · **Opened:** 09/12/2026 · **Status:** aberta
+- **Task:** sync before T-C (demo data) · **Opened:** 09/12/2026 · **Status:** resolvida 09/12/2026
 - **Already done:** nothing changed; `git merge --no-edit origin/main` (US3 merge `11c2c80`) was aborted.
 - **What is missing:** besides `sprint-status.yaml` and `ai-usage-log.md` (allowed), the merge conflicts in
   `app/backend/src/app.ts`, `app/backend/src/server.ts` and `app/frontend/src/App.tsx`. All three are additive: US3 and
@@ -31,6 +31,9 @@ Branch: `us5-amounts-and-balances`. Bruno answers by WhatsApp; the answer is rec
   shares the in-memory catalogue/period repositories). The resolution keeps both sides: `createApp` takes
   `periodOffers` and `accounts`, US5 reuses US3's shared `periodRepository`; `server.ts` wires both; `App.tsx` routes
   `/offer` (US3) and `/accounts` (US5). No US3 logic changes.
+- **Resolution (09/12/2026, Bruno with Claude Code in this repo):** merged as proposed, plus T6 (now in `main`): access
+  rule for the US5 POST and GET (only the AMAP's managers), `/accounts` in the role-based `App.tsx`. 180 tests pass;
+  US5 reviewed and merged into `main`. See the story file, section "Merge of main (P-2) and review by Bruno".
 - **What Bruno has to answer:** "P-2 ok" (the agent resolves the three files as above, runs `npm test` and
   `npm run build`, then continues with T-C), or resolve the merge himself and push the branch.
 

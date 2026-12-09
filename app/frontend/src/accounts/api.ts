@@ -24,7 +24,9 @@ export interface PeriodStatements {
 async function call<T>(method: string, path: string): Promise<T> {
   const res = await fetch(`/api${path}`, { method })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? `Request failed (${res.status})`)
+  // 502-504: the server is restarting (deploy) or not answering, as in the other screens.
+  const fallback = res.status >= 502 && res.status <= 504 ? 'UNAVAILABLE' : 'UNKNOWN'
+  if (!res.ok) throw new ApiError(data?.error?.code ?? fallback, data?.error?.message ?? `Request failed (${res.status})`)
   return data as T
 }
 

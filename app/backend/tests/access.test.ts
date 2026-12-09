@@ -169,7 +169,7 @@ describe('T6 who may change what', () => {
     expect((await manager.put(`/api/amaps/${braga}/producers/${bioGoods}`).send({})).status).toBe(403);
   });
 
-  it("only a manager of the period's AMAP calculates its amounts and balances (US5)", async () => {
+  it("only a manager of the period's AMAP calculates and reads its amounts and balances (US5)", async () => {
     const own = await periods.createPeriod(porto, { start: '2027-01-01', end: '2027-06-30' });
     const other = await periods.createPeriod(braga, { start: '2027-01-01', end: '2027-06-30' });
     const manager = await signIn('gestao@porto.example');
@@ -178,9 +178,13 @@ describe('T6 who may change what', () => {
     expect(ownRes.status).toBe(409);
     expect(ownRes.body.error.code).toBe('PERIOD_NOT_OPEN');
     expect((await manager.post(`/api/subscription-periods/${other.id}/account-statements`).send()).status).toBe(403);
+    expect((await manager.get(`/api/subscription-periods/${own.id}/account-statements`)).status).toBe(200);
+    expect((await manager.get(`/api/subscription-periods/${other.id}/account-statements`)).status).toBe(403);
+    // what each person owes or is owed is not read by a farm, a co-producer or FAIR
     for (const email of ['sofia@biogoods.example', 'luisa@example.org', 'admin@fair.example']) {
       const someone = await signIn(email);
       expect((await someone.post(`/api/subscription-periods/${own.id}/account-statements`).send()).status).toBe(403);
+      expect((await someone.get(`/api/subscription-periods/${own.id}/account-statements`)).status).toBe(403);
     }
     expect((await request(app).post(`/api/subscription-periods/${own.id}/account-statements`).send()).status).toBe(401);
   });

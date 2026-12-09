@@ -39,6 +39,9 @@ const pt = {
   err_NOT_FOUND: 'O período não foi encontrado.',
   err_INVALID_SUBSCRIPTION: 'Há uma subscrição com quantidade ou preço inválido.',
   err_INVALID_PAYMENT: 'Há um pagamento com valor inválido.',
+  err_FORBIDDEN: 'Não tem permissão para fazer isto: só a gestão desta AMAP vê e calcula as contas.',
+  err_UNAUTHENTICATED: 'A sessão terminou. Entre de novo.',
+  err_UNAVAILABLE: 'O servidor está a reiniciar ou não responde. Tente daqui a um minuto.',
   err_UNKNOWN: 'Algo correu mal. Tente de novo.',
 }
 
@@ -82,6 +85,9 @@ const en: Record<Key, string> = {
   err_NOT_FOUND: 'The period was not found.',
   err_INVALID_SUBSCRIPTION: 'A subscription has an invalid quantity or price.',
   err_INVALID_PAYMENT: 'A payment has an invalid amount.',
+  err_FORBIDDEN: 'You are not allowed to do this: only the management of this AMAP sees and calculates the accounts.',
+  err_UNAUTHENTICATED: 'Your session has ended. Please sign in again.',
+  err_UNAVAILABLE: 'The server is restarting or not answering. Try again in a minute.',
   err_UNKNOWN: 'Something went wrong. Please try again.',
 }
 
