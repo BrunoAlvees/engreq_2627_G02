@@ -343,6 +343,16 @@ describe('AC4 notification: opening the period emails the active producers of th
       { producerId: 'p2', producerName: 'Quinta da Serrinha', channel: 'EMAIL', status: 'SENT' },
     ]);
     expect(sent.map((m) => m.to)).toEqual(['biogoods@example.org', 'serrinha@example.org']);
+  });
+
+  it("P6/T6: the farm's people get the same email as the farm, without repeated addresses", async () => {
+    producersByAmap[amapId] = [
+      { id: 'p1', name: 'BioGoods', email: 'biogoods@example.org', memberEmails: ['sofia@example.org', 'BioGoods@example.org'] },
+      { id: 'p2', name: 'Quinta da Serrinha', email: null, memberEmails: ['daniel@example.org'] },
+    ];
+    const res = await open(periodId);
+    expect(res.body.notifications.map((n: { status: string }) => n.status)).toEqual(['SENT', 'SENT']);
+    expect(sent.map((m) => m.to)).toEqual(['biogoods@example.org, sofia@example.org', 'daniel@example.org']);
     expect((await request(app).get(`/api/subscription-periods/${periodId}`)).body.status).toBe('OPEN');
   });
 

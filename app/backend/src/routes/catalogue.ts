@@ -27,6 +27,10 @@ export function catalogueRouter(service: CatalogueService): Router {
     created(res, '/api/product-types', await service.createType(req.body ?? {})),
   );
   router.get('/product-types', async (_req, res) => res.json(await service.listTypes()));
+  router.post('/packaging-types', async (req, res) =>
+    created(res, '/api/packaging-types', await service.createPackagingType(req.body ?? {})),
+  );
+  router.get('/packaging-types', async (_req, res) => res.json(await service.listPackagingTypes()));
   router.get('/product-types/:id', async (req, res) => res.json(await service.getType(req.params.id)));
 
   router.post('/producers/:producerId/products', async (req, res) => {

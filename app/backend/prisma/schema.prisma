@@ -21,13 +21,12 @@ enum Unit {
 }
 
 // How a simple offer is packed; its content is still packagingAmount + packagingUnit (a 5 kg bag).
-enum PackagingType {
-  BAG
-  BOX
-  TRAY
-  JAR
-  BOTTLE
-  NET
+// Shared by all farms; producers can add new ones (Bruno, 09/12). BAG, BOX, TRAY, JAR, BOTTLE and NET come
+// with the migration (fixed ids, translated on screen).
+model PackagingType {
+  id     String        @id
+  name   String        @unique
+  offers SimpleOffer[]
 }
 
 // A photo uploaded by a farm for its products and baskets (Bruno, 09/12). Kept in the database, so it is backed up
@@ -91,7 +90,8 @@ model SimpleOffer {
   productId           String
   packagingAmount     Decimal           @db.Decimal(12, 3)
   packagingUnit       Unit
-  packagingType       PackagingType? // bag, box, jar...; null = sold loose (Bruno, 09/12)
+  packagingType       String? // PackagingType id (bag, box, jar...); null = sold loose (Bruno, 09/12)
+  packaging           PackagingType?    @relation(fields: [packagingType], references: [id], onDelete: Restrict)
   referencePriceCents Int
   producer            Producer          @relation(fields: [producerId], references: [id])
   product             Product           @relation(fields: [productId], references: [id])

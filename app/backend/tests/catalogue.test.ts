@@ -527,6 +527,37 @@ describe('AC10 packaging type: a simple offer may say how it is packed (bag, box
   });
 });
 
+describe('AC13 packaging types: a list shared by all farms, which producers can add to (Bruno, 09/12)', () => {
+  it('starts with bag, box, tray, jar, bottle and net', async () => {
+    const res = await request(app).get('/api/packaging-types');
+    expect(res.status).toBe(200);
+    expect(res.body.map((t: { id: string }) => t.id).sort()).toEqual(['BAG', 'BOTTLE', 'BOX', 'JAR', 'NET', 'TRAY']);
+  });
+
+  it('a new packaging type is created (201) and can be used in an offer', async () => {
+    const res = await post('/api/packaging-types', { name: 'Cesto de vime' });
+    expect(res.status).toBe(201);
+    expect(res.headers.location).toBe(`/api/packaging-types/${res.body.id}`);
+    expect(res.body.name).toBe('Cesto de vime');
+    const offer = await post(`/api/producers/${producerId}/simple-offers`, {
+      productId: await newProduct(producerId),
+      packaging: { amount: 2, unit: 'KG' },
+      packagingType: res.body.id,
+      referencePrice: { cents: 600 },
+    });
+    expect(offer.status).toBe(201);
+    expect(offer.body.packagingType).toBe(res.body.id);
+    expect((await request(app).get('/api/packaging-types')).body).toHaveLength(7);
+  });
+
+  it('refuses a name already used, in any case (409), and a blank name (422)', async () => {
+    const same = await post('/api/packaging-types', { name: 'SACO' });
+    expect(same.status).toBe(409);
+    expect(same.body.error.code).toBe('PACKAGING_TYPE_EXISTS');
+    expect((await post('/api/packaging-types', { name: '  ' })).status).toBe(422);
+  });
+});
+
 // The smallest valid PNG (1 x 1 pixel).
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',

@@ -8,8 +8,20 @@ export type Unit = (typeof UNITS)[number];
 
 // How a simple offer is packed (Bruno, 09/12: "a bag of potatoes"). Optional: null = sold loose. The content stays a
 // Quantity in a unit (a 5 kg bag), so the harvest list and the KPIs can still add up kilos.
-export const PACKAGING_TYPES = ['BAG', 'BOX', 'TRAY', 'JAR', 'BOTTLE', 'NET'] as const;
-export type PackagingType = (typeof PACKAGING_TYPES)[number];
+// Shared by all farms, like product families and types; producers can add new ones (Bruno, 09/12). The first six
+// have fixed ids so the screens can translate them; a new one is shown with the name it was given.
+export interface PackagingType {
+  id: string;
+  name: string;
+}
+export const BUILT_IN_PACKAGING_TYPES: PackagingType[] = [
+  { id: 'BAG', name: 'saco' },
+  { id: 'BOX', name: 'caixa' },
+  { id: 'TRAY', name: 'cuvete' },
+  { id: 'JAR', name: 'frasco' },
+  { id: 'BOTTLE', name: 'garrafa' },
+  { id: 'NET', name: 'rede' },
+];
 
 export interface Quantity {
   amount: number; // > 0, at most 3 decimals, below 1 000 000 000 (database column DECIMAL(12,3))
@@ -60,7 +72,7 @@ export interface SimpleOffer {
   producerId: string;
   productId: string;
   packaging: Quantity;
-  packagingType: PackagingType | null; // bag, box, jar... or null when sold loose
+  packagingType: string | null; // id of a PackagingType (bag, box, jar...), or null when sold loose
   referencePrice: Money;
 }
 

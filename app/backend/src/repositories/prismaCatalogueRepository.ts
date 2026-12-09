@@ -9,7 +9,7 @@ type OfferRow = {
   productId: string;
   packagingAmount: { toString(): string };
   packagingUnit: Unit;
-  packagingType: PackagingType | null;
+  packagingType: string | null;
   referencePriceCents: number;
 };
 
@@ -53,6 +53,15 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
   }
   async findType(id: string) {
     return (await this.db.productType.findUnique({ where: { id } })) ?? undefined;
+  }
+  addPackagingType(t: PackagingType) {
+    return this.db.packagingType.create({ data: t });
+  }
+  async findPackagingType(id: string) {
+    return (await this.db.packagingType.findUnique({ where: { id } })) ?? undefined;
+  }
+  listPackagingTypes() {
+    return this.db.packagingType.findMany({ orderBy: { name: 'asc' } });
   }
   listTypes() {
     return this.db.productType.findMany({ orderBy: { name: 'asc' } });
