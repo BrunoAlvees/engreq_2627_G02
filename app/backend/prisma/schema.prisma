@@ -45,6 +45,7 @@ model Producer {
   id           String        @id
   name         String
   email        String?
+  photoUrl     String? // photo or logo of the farm (Bruno, 09/12)
   supplies     Supply[]
   products     Product[]
   simpleOffers SimpleOffer[]

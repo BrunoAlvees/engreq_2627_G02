@@ -18,6 +18,7 @@ export interface Producer {
   id: string
   name: string
   email: string | null
+  photoUrl?: string | null // photo or logo of the farm (FAIR screen, 09/12)
 }
 // A producer that supplies the AMAP; only active ones are notified and can make an offer (proposal P6).
 export interface AmapSupplier {
@@ -79,6 +80,13 @@ export const api = {
     call<unknown>('PUT', `/amaps/${amapId}/producers/${producerId}`, { active }),
   setProducerEmail: (producerId: string, email: string | null) =>
     call<Producer>('PATCH', `/producers/${producerId}`, { email }),
+  // FAIR screen (09/12): create a farm, or change its name, email and photo.
+  createProducer: (farm: { name: string; email: string | null; photoUrl: string | null }) =>
+    call<Producer>('POST', '/producers', farm),
+  updateProducer: (producerId: string, farm: { name: string; email: string | null; photoUrl: string | null }) =>
+    call<Producer>('PATCH', `/producers/${producerId}`, farm),
+  amapsOf: (producerId: string) =>
+    call<{ amap: AMAP; active: boolean }[]>('GET', `/producers/${producerId}/amaps`),
   // Whether producers can be notified yet: false until US2 step 5b (code review D1).
   notificationStatus: () => call<{ ready: boolean }>('GET', '/notifications/status'),
 }

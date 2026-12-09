@@ -73,7 +73,7 @@ describe("P6 producer email: the farm's optional contact address", () => {
   it('creates a producer with or without an email; without one it is null', async () => {
     const withEmail = await post('/api/producers', { name: 'BioGoods', email: ' biogoods@example.org ' });
     expect(withEmail.status).toBe(201);
-    expect(withEmail.body).toEqual({ id: expect.any(String), name: 'BioGoods', email: 'biogoods@example.org' });
+    expect(withEmail.body).toEqual({ id: expect.any(String), name: 'BioGoods', email: 'biogoods@example.org', photoUrl: null });
     const without = await post('/api/producers', { name: 'Quinta da Serrinha' });
     expect(without.body.email).toBeNull();
   });
@@ -90,10 +90,10 @@ describe("P6 producer email: the farm's optional contact address", () => {
     const id = await newProducer('Quinta da Serrinha');
     const set = await patch(`/api/producers/${id}`, { email: 'serrinha@example.org' });
     expect(set.status).toBe(200);
-    expect(set.body).toEqual({ id, name: 'Quinta da Serrinha', email: 'serrinha@example.org' });
+    expect(set.body).toEqual({ id, name: 'Quinta da Serrinha', email: 'serrinha@example.org', photoUrl: null });
     expect((await patch(`/api/producers/${id}`, { name: 'Serrinha' })).body.email).toBe('serrinha@example.org');
-    expect((await patch(`/api/producers/${id}`, { email: null })).body).toEqual({ id, name: 'Serrinha', email: null });
-    expect((await request(app).get(`/api/producers/${id}`)).body).toEqual({ id, name: 'Serrinha', email: null });
+    expect((await patch(`/api/producers/${id}`, { email: null })).body).toEqual({ id, name: 'Serrinha', email: null, photoUrl: null });
+    expect((await request(app).get(`/api/producers/${id}`)).body).toEqual({ id, name: 'Serrinha', email: null, photoUrl: null });
   });
 
   it('PATCH refuses a bad email or a blank name (422) and an unknown producer (404)', async () => {
@@ -101,6 +101,20 @@ describe("P6 producer email: the farm's optional contact address", () => {
     expect((await patch(`/api/producers/${id}`, { email: 'not-an-email' })).status).toBe(422);
     expect((await patch(`/api/producers/${id}`, { name: '  ' })).status).toBe(422);
     expect((await patch('/api/producers/unknown', { email: 'x@example.org' })).status).toBe(404);
+  });
+});
+
+describe("The farm's photo (FAIR screen, Bruno, 09/12): optional, an uploaded photo or an http(s) address", () => {
+  it('is null by default, can be set and removed, and refuses anything else', async () => {
+    const id = (await post('/api/producers', { name: 'Quinta Nova' })).body.id;
+    expect((await request(app).get(`/api/producers/${id}`)).body.photoUrl).toBeNull();
+    const photo = '/api/photos/0193d46b-0635-4dbc-9fe8-7f5ebf1538fe';
+    const set = await patch(`/api/producers/${id}`, { photoUrl: photo });
+    expect(set.status).toBe(200);
+    expect(set.body).toMatchObject({ name: 'Quinta Nova', photoUrl: photo });
+    expect((await patch(`/api/producers/${id}`, { email: 'nova@example.org' })).body.photoUrl).toBe(photo);
+    expect((await patch(`/api/producers/${id}`, { photoUrl: null })).body.photoUrl).toBeNull();
+    expect((await patch(`/api/producers/${id}`, { photoUrl: 'javascript:alert(1)' })).status).toBe(422);
   });
 });
 
@@ -125,8 +139,8 @@ describe('P6 supplies: a producer supplies several AMAPs, and is active or not i
 
     const producers = (await request(app).get(`/api/amaps/${amapId}/producers`)).body;
     expect(producers).toEqual([
-      { producer: { id: bio, name: 'BioGoods', email: null }, active: false },
-      { producer: { id: serrinha, name: 'Quinta da Serrinha', email: 'serrinha@example.org' }, active: true },
+      { producer: { id: bio, name: 'BioGoods', email: null, photoUrl: null }, active: false },
+      { producer: { id: serrinha, name: 'Quinta da Serrinha', email: 'serrinha@example.org', photoUrl: null }, active: true },
     ]);
     const amaps = (await request(app).get(`/api/producers/${serrinha}/amaps`)).body;
     expect(amaps.map((a: { amap: { name: string } }) => a.amap.name)).toEqual(['AMAP Braga', 'AMAP Porto']);

@@ -246,6 +246,18 @@ overlapping periods at the same instant could both pass; one manager per AMAP ma
   `us2-review-fixes`; 78 tests passing (47 US1, 1 health, 30 US2). Until step 5b, **periods cannot be opened**
   (409 `NOTIFICATIONS_NOT_READY`, button disabled with an explanation).
 
+### Screen changes (Bruno, 09/12, after testing the screen)
+
+- The new-period form and the period-dates form open in a modal (`Modal` in `src/ui`); the AMAP choice only shows
+  when the person manages more than one AMAP. Quick lengths (3 months, 6 months, 1 year) fill in the end date.
+- **Several delivery dates at once**: weekday, "every 1/2/3/4 weeks" and first delivery, with a preview; offered
+  when the period is created and in the period card ("Várias datas…"). Dates already there are skipped.
+- **Domain model kept**: the repetition is not stored and there is no new class. Each date is added through the
+  existing `POST .../delivery-dates` as one DeliveryDate, so the rules (inside the period, no duplicates, only
+  while DRAFT) stay in the domain. The helper is `subscriptionPeriods/recurrence.ts` (frontend only).
+- Fixed: the "all producers are already in this AMAP" hint overlapped the last row of the producers table.
+- Liane (US2 owner) not consulted yet.
+
 ## Files changed
 
 - 09/12 (Bruno), real email and the farm's people: `src/notifications/smtpEmailSender.ts` (new),
@@ -283,3 +295,4 @@ overlapping periods at the same instant could both pass; one manager per AMAP ma
 - `app/frontend/index.html` (title, tab icon); `public/favicon.svg` removed; `app/frontend/src/ui/`, `src/index.css`, `package.json`, `app/package-lock.json`
   taken from main (Bruno's base components; only the logo changed in `ui/index.tsx` and `ui/ui.css`);
   `public/logo.png` (mockup logo); `src/layout/` removed
+- 09/12 (Bruno): `subscriptionPeriods/SubscriptionPeriods.tsx`, `RepeatedDates.tsx`, `recurrence.ts`, `messages.ts`, `subscriptionPeriods.css`; `ui/index.tsx`, `ui/ui.css`, `ui/README.md` (`Modal`)

@@ -1,10 +1,12 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
-import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, TextField, formatDate } from '../ui'
+import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, formatDate } from '../ui'
 import AmapProducers from './AmapProducers.tsx'
 import { type AMAP, type AmapSupplier, api, ApiError, type PeriodOpening, periodName, type SubscriptionPeriod, weekday } from './api.ts'
 import { type Key, messages } from './messages.ts'
+import { endAfterMonths } from './recurrence.ts'
+import RepeatedDates from './RepeatedDates.tsx'
 import './subscriptionPeriods.css'
 import { useSession } from '../session/SessionContext.ts'
 
@@ -27,6 +29,12 @@ export default function SubscriptionPeriods() {
   const [creating, setCreating] = useState(false)
   const [opening, setOpening] = useState<PeriodOpening>()
   const [editing, setEditing] = useState(false)
+  // 09/12 (Bruno): the new period form in a modal, with quick lengths and the delivery dates at once.
+  const [draft, setDraft] = useState({ start: '', end: '' })
+  const [datesNow, setDatesNow] = useState(true)
+  const [newDates, setNewDates] = useState<string[]>([])
+  const [addingSeveral, setAddingSeveral] = useState(false)
+  const [info, setInfo] = useState('')
   // False until producers can be notified (US2 step 5b): opening is then disabled (code review D1).
   const [notificationsReady, setNotificationsReady] = useState(true)
   // The error is kept as it came and translated when shown, so it follows a change of language.
@@ -47,6 +55,7 @@ export default function SubscriptionPeriods() {
   const run = async (action: () => Promise<void>) => {
     try {
       setError(undefined)
+      setInfo('')
       await action()
       await load()
     } catch (e) {
@@ -69,25 +78,32 @@ export default function SubscriptionPeriods() {
     setOpening(undefined)
     setCreating(false)
   }
-  const onAmap = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const form = e.currentTarget
-    void run(async () => {
-      const amap = await api.createAmap(field(form, 'name'))
-      chooseAmap(amap.id)
-      form.reset()
-    })
+  // Each date is still added as one DeliveryDate (POST), in calendar order.
+  const addDates = async (periodId: string, dates: string[]) => {
+    for (const date of dates) await api.addDate(periodId, date)
+    if (dates.length > 0) setInfo(t('addedDates', { n: dates.length }))
+  }
+  const startCreating = () => {
+    setDraft({ start: '', end: '' })
+    setDatesNow(true)
+    setNewDates([])
+    setCreating(true)
   }
   const onPeriod = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const form = e.currentTarget
     void run(async () => {
-      const period = await api.createPeriod(amapId, field(form, 'start'), field(form, 'end'))
+      const period = await api.createPeriod(amapId, draft.start, draft.end)
       setSelectedId(period.id)
       setOpening(undefined)
       setCreating(false)
+      if (datesNow) await addDates(period.id, newDates)
     })
   }
+  const onSeveral = () =>
+    run(async () => {
+      await addDates(selectedId, newDates)
+      setAddingSeveral(false)
+    })
   const onDate = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget
@@ -133,11 +149,21 @@ export default function SubscriptionPeriods() {
         actions={
           <>
             <LanguageSwitch />
-            {amapId && manages(amapId) && !creating && <Button onClick={() => setCreating(true)}>{t('newPeriod')}</Button>}
+            {amapId && manages(amapId) && <Button onClick={startCreating}>{t('newPeriod')}</Button>}
           </>
         }
       />
 
+      {info && error === undefined && (
+        <div className="periods-toast">
+          <Notice>
+            <span>{info}</span>
+            <Button variant="link" aria-label={t('closeMessage')} onClick={() => setInfo('')}>
+              ×
+            </Button>
+          </Notice>
+        </div>
+      )}
       {error !== undefined && (
         <div className="periods-toast">
           <Notice tone="error">
@@ -149,25 +175,23 @@ export default function SubscriptionPeriods() {
         </div>
       )}
 
-      <Card title={t('amapTitle')}>
-        <div className="ui-form-row">
-          <SelectField label={t('amap')} value={amapId} onChange={(e) => chooseAmap(e.target.value)}>
-            <option value="">{t('chooseAmap')}</option>
-            {amaps.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </SelectField>
-          {me.fairAdministrator && (
-            <form className="periods-inline" onSubmit={onAmap}>
-              <TextField label={t('newAmapLabel')} name="name" placeholder={t('newAmap')} required />
-              <Button variant="secondary">{t('addAmap')}</Button>
-            </form>
-          )}
-        </div>
-        <p className="periods-hint">{t('temporary')}</p>
-      </Card>
+      {/* The AMAP choice only shows when there is a choice to make (a manager of one AMAP goes straight to it);
+          new AMAPs are created on the FAIR administration screen. */}
+      {(amaps.length > 1 || !amapId) && (
+        <Card title={t('amapTitle')}>
+          <div className="periods-amap">
+            <SelectField label={t('amap')} value={amapId} onChange={(e) => chooseAmap(e.target.value)}>
+              <option value="">{t('chooseAmap')}</option>
+              {amaps.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <p className="periods-hint">{t('temporary')}</p>
+        </Card>
+      )}
 
       {!amapId && (
         <Card title={t('chooseAmapTitle')}>
@@ -178,21 +202,61 @@ export default function SubscriptionPeriods() {
       {amapId && manages(amapId) && <AmapProducers amapId={amapId} onError={setError} onChange={setSuppliers} />}
 
       {amapId && creating && (
-        <Card highlight title={t('newPeriodTitle')}>
+        <Modal title={t('newPeriodTitle')} hint={t('newPeriodHint')} closeLabel={t('closePanel')} onClose={() => setCreating(false)}>
           <form className="ui-form" onSubmit={onPeriod}>
-            <p className="periods-hint">{t('newPeriodHint')}</p>
             <div className="ui-form-row">
-              <TextField label={t('start')} type="date" name="start" required />
-              <TextField label={t('end')} type="date" name="end" required />
+              <TextField
+                label={t('start')}
+                type="date"
+                value={draft.start}
+                onChange={(e) => setDraft({ ...draft, start: e.target.value })}
+                required
+              />
+              <TextField
+                label={t('end')}
+                type="date"
+                value={draft.end}
+                min={draft.start || undefined}
+                onChange={(e) => setDraft({ ...draft, end: e.target.value })}
+                required
+              />
             </div>
+            <div className="periods-durations" role="group" aria-label={t('duration')}>
+              <span className="periods-hint">{t('durationHint')}</span>
+              {[
+                [3, 'months3'],
+                [6, 'months6'],
+                [12, 'year1'],
+              ].map(([months, label]) => {
+                const end = draft.start ? endAfterMonths(draft.start, months as number) : ''
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    className={`ui-tab ${end && end === draft.end ? 'is-active' : ''}`}
+                    disabled={!draft.start}
+                    onClick={() => setDraft({ ...draft, end })}
+                  >
+                    {t(label as Key)}
+                  </button>
+                )
+              })}
+            </div>
+            <label className="periods-check">
+              <input type="checkbox" checked={datesNow} onChange={(e) => setDatesNow(e.target.checked)} />
+              {t('datesNow')}
+            </label>
+            {datesNow && <RepeatedDates start={draft.start} end={draft.end} onChange={setNewDates} />}
             <div className="ui-actions">
-              <Button type="submit">{t('create')}</Button>
+              <Button type="submit">
+                {datesNow && newDates.length > 0 ? t('createWithDates', { n: newDates.length }) : t('create')}
+              </Button>
               <Button type="button" variant="secondary" onClick={() => setCreating(false)}>
                 {t('cancel')}
               </Button>
             </div>
           </form>
-        </Card>
+        </Modal>
       )}
 
       {amapId && (
@@ -239,9 +303,9 @@ export default function SubscriptionPeriods() {
               : t('locked')}
           </p>
 
-          {selected.status === 'DRAFT' &&
-            (editing ? (
-              <form className="ui-form periods-edit" onSubmit={onEdit}>
+          {selected.status === 'DRAFT' && editing && (
+            <Modal title={t('periodDatesTitle')} closeLabel={t('closePanel')} onClose={() => setEditing(false)}>
+              <form className="ui-form" onSubmit={onEdit}>
                 <div className="ui-form-row">
                   <TextField label={t('start')} type="date" name="start" defaultValue={selected.start} required />
                   <TextField label={t('end')} type="date" name="end" defaultValue={selected.end} required />
@@ -253,7 +317,27 @@ export default function SubscriptionPeriods() {
                   </Button>
                 </div>
               </form>
-            ) : (
+            </Modal>
+          )}
+          {selected.status === 'DRAFT' && addingSeveral && (
+            <Modal title={t('repeatTitle')} hint={t('repeatHint')} closeLabel={t('closePanel')} onClose={() => setAddingSeveral(false)}>
+              <RepeatedDates
+                start={selected.start}
+                end={selected.end}
+                existing={selected.deliveryDates.map((d) => d.date.slice(0, 10))}
+                onChange={setNewDates}
+              />
+              <div className="ui-actions">
+                <Button onClick={onSeveral} disabled={newDates.length === 0}>
+                  {t('addTheseDates')}
+                </Button>
+                <Button variant="secondary" onClick={() => setAddingSeveral(false)}>
+                  {t('cancel')}
+                </Button>
+              </div>
+            </Modal>
+          )}
+          {selected.status === 'DRAFT' && (
               <div className="ui-actions periods-edit">
                 <Button variant="secondary" onClick={() => setEditing(true)}>
                   {t('editPeriod')}
@@ -262,7 +346,7 @@ export default function SubscriptionPeriods() {
                   {t('deletePeriod')}
                 </Button>
               </div>
-            ))}
+          )}
 
           {selected.deliveryDates.length === 0 ? (
             <p className="periods-hint">{t('noDates')}</p>
@@ -299,6 +383,12 @@ export default function SubscriptionPeriods() {
                   required
                 />
                 <Button variant="secondary">{t('addDate')}</Button>
+                <Button type="button" variant="secondary" onClick={() => {
+                  setNewDates([])
+                  setAddingSeveral(true)
+                }}>
+                  {t('addSeveral')}
+                </Button>
               </form>
               <Notice>
                 <div className="periods-open">

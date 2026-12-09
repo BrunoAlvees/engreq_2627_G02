@@ -93,6 +93,12 @@ function optionalEmail(value: unknown): string | null {
   return value.trim();
 }
 
+// The farm's photo is optional (null or empty removes it).
+function optionalPhotoUrl(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  return photoUrl(value);
+}
+
 // A photo is either one uploaded to the platform (/api/photos/<id>, see domain/photo.ts) or an http(s) address.
 const UPLOADED_PHOTO = /^\/api\/photos\/[0-9a-f-]{36}$/;
 function photoUrl(value: unknown): string {
@@ -159,17 +165,23 @@ export class CatalogueService {
   ) {}
 
   // ---- reference data -------------------------------------------------------------------------
-  async createProducer(input: { name?: unknown; email?: unknown }): Promise<Producer> {
-    return this.repo.addProducer({ id: randomUUID(), name: text(input.name, 'name'), email: optionalEmail(input.email) });
+  async createProducer(input: { name?: unknown; email?: unknown; photoUrl?: unknown }): Promise<Producer> {
+    return this.repo.addProducer({
+      id: randomUUID(),
+      name: text(input.name, 'name'),
+      email: optionalEmail(input.email),
+      photoUrl: optionalPhotoUrl(input.photoUrl),
+    });
   }
   // Changes the farm's name or contact email; a field that is not sent keeps its value (proposal P6: producers
   // created before the email existed get one this way).
-  async updateProducer(id: string, input: { name?: unknown; email?: unknown }): Promise<Producer> {
+  async updateProducer(id: string, input: { name?: unknown; email?: unknown; photoUrl?: unknown }): Promise<Producer> {
     const current = await this.requireProducer(id);
     return this.repo.updateProducer({
       id,
       name: input.name === undefined ? current.name : text(input.name, 'name'),
       email: input.email === undefined ? current.email : optionalEmail(input.email),
+      photoUrl: input.photoUrl === undefined ? current.photoUrl : optionalPhotoUrl(input.photoUrl),
     });
   }
   listProducers() {
