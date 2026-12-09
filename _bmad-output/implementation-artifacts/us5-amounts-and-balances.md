@@ -66,15 +66,15 @@ Each has at least one automated test in `app/backend/tests/accountStatement.test
 422 (`INVALID_SUBSCRIPTION`, `INVALID_PAYMENT`) is raised by the pure functions for a quantity, price or payment
 ≤ 0 coming from US4 (tested at the domain level); the POST has no body, so the client itself cannot send a 422.
 
-## Assumptions (provisional, to confirm by Bruno; none adds a requirement)
+## Assumptions (none adds a requirement; A2 and A5 confirmed by Bruno on 08/12, the others provisional)
 
 | # | Assumption | Why |
 |---|---|---|
 | A1 | US4 is not in `main`, so US5 reads subscriptions through a port (`SubscriptionSource`) with only the fields it needs: co-producer, producer, lines (subscribed quantity, delivered quantity, reference price), payments. Until US4's adapter exists, the source is in memory (filled by the tests; empty in production) | Agent rules: no Prisma models named Subscription/SubscriptionLine/Payment before US4 is in `main` |
-| A2 | Each payment of a Subscription goes to the producer of that subscription (D15). Who actually collects the money (the producer, or the AMAP that then pays the producers) is open question 1 of the domain model; it does not change the amounts | Simplest reading of D15; domain model open question 1 |
+| A2 | Each payment of a Subscription goes to the producer of that subscription (D15). Who actually collects the money (the producer, or the AMAP that then pays the producers) is open question 1 of the domain model; it does not change the amounts. **Confirmed by Bruno on 08/12 (P-1)**; the client question stays open and is written in report section 7.5 | Simplest reading of D15; domain model open question 1 |
 | A3 | Only **OPEN** periods are calculated; a draft has no subscriptions. Drafts are skipped when looking for the previous/next period | US2 has only DRAFT and OPEN (US2 P2) |
 | A4 | "Previous period" = the open period of the same AMAP with the closest earlier start date. To keep the chain right, the previous one must be calculated first (409 otherwise) | Brief: balances "transitam de períodos anteriores" |
-| A5 | A period can always be recalculated (payments keep coming in); the later periods already calculated are then recalculated in order with the new balances. **Changed after the code review (08/12)**: the first version refused (409) once the next period was calculated, but then a period opened between two calculated ones could never be calculated. To confirm by Bruno (paragem P-1) | Every carried balance stays equal to the final balance of the period before |
+| A5 | A period can always be recalculated (payments keep coming in); the later periods already calculated are then recalculated in order with the new balances. **Changed after the code review (08/12)**: the first version refused (409) once the next period was calculated, but then a period opened between two calculated ones could never be calculated. **Confirmed by Bruno on 08/12 (P-1)** | Every carried balance stays equal to the final balance of the period before |
 | A6 | AccountStatements are kept **in memory** until US4 is in `main`; then they move to PostgreSQL (`AccountStatement` model and migration) | Agent rules: Prisma persistence only once US4 is in `main` |
 | A7 | The chosen PaymentOption (full or instalments) does not change the amount due in the period; instalment due dates and "late" status (mockup D08 "Em atraso") are not in the brief's US5 and stay out | Do not add what the brief does not ask |
 
@@ -152,4 +152,4 @@ Deferred (recorded, not fixed now):
 1. When US4 is in `main`: adapter from its Subscription/SubscriptionLine/Payment to `SubscriptionSource`;
    `AccountStatement` Prisma model and migration; remove the "no subscriptions yet" notice.
 2. When T6 is in `main`: only the AMAP Manager of the period's AMAP may calculate and read (403 otherwise).
-3. Report: activity diagram 6.4 and section 7.5.
+3. Report: activity diagram 6.4 and section 7.5 drafted on 09/12 (`docs/tp2/sprint1_report/6_4_AmountsAndBalancesEN.md`, `7_5_US5AmountsAndBalancesEN.md`); screenshots still to take.
