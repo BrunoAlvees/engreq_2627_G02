@@ -21,9 +21,13 @@ enum Unit {
 }
 
 // A producer is a farm (an organisation), not a person.
+// email: the farm's contact address for notifications (proposal P6, 09/12). Optional: producers created before it
+// have none. When the farm's people exist (FarmMember, task T6), they are notified too.
 model Producer {
   id           String        @id
   name         String
+  email        String?
+  supplies     Supply[]
   products     Product[]
   simpleOffers SimpleOffer[]
   baskets      Basket[]
@@ -103,6 +107,22 @@ model AMAP {
   id                  String               @id
   name                String
   subscriptionPeriods SubscriptionPeriod[]
+  supplies            Supply[]
+}
+
+// ---- Proposal P6 (US2 step 5b): which producers supply which AMAP ------------------------------------
+
+// Domain model association Producer "supplies" AMAP (many-to-many, NFR-24). `active` is per AMAP: a farm can stop
+// supplying one AMAP and go on supplying another. Only active suppliers are notified (SRS use case FR-35) and can
+// make an offer in the AMAP's periods (US3).
+model Supply {
+  producerId String
+  amapId     String
+  active     Boolean  @default(true)
+  producer   Producer @relation(fields: [producerId], references: [id])
+  amap       AMAP     @relation(fields: [amapId], references: [id])
+
+  @@id([producerId, amapId])
 }
 
 // Sprint 1 statuses (US2 story file, proposal P2): DRAFT while the manager sets the dates, OPEN once opened.

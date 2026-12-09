@@ -21,9 +21,8 @@
 .periods-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
 .periods-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }
 
-/* Phone width: the sidebar's menu row is wider than the screen and widens the whole page (src/ui/ui.css,
-   .ui-sidebar has no min-width: 0). Fixed here for this screen; to propose to Bruno for ui.css. */
-@media (max-width: 860px) {
-  .ui-sidebar { min-width: 0; }
-}
 .periods-edit { margin-bottom: 18px; }
+
+/* Producers of the AMAP (P6, finding F1). */
+.periods-saved { display: block; color: var(--green-500); }
+.periods-add-producer { margin-top: 16px; }

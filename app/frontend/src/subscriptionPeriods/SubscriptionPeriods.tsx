@@ -2,7 +2,8 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, TextField, formatDate } from '../ui'
-import { type AMAP, api, ApiError, type PeriodOpening, periodName, type SubscriptionPeriod, weekday } from './api.ts'
+import AmapProducers from './AmapProducers.tsx'
+import { type AMAP, type AmapSupplier, api, ApiError, type PeriodOpening, periodName, type SubscriptionPeriod, weekday } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './subscriptionPeriods.css'
 
@@ -24,6 +25,8 @@ export default function SubscriptionPeriods() {
   const [notificationsReady, setNotificationsReady] = useState(true)
   // The error is kept as it came and translated when shown, so it follows a change of language.
   const [error, setError] = useState<unknown>()
+  // Producers of the chosen AMAP (P6, finding F1): the opening warns when none is active.
+  const [suppliers, setSuppliers] = useState<AmapSupplier[]>([])
 
   const load = useCallback(async () => {
     setAmaps(await api.amaps())
@@ -115,7 +118,7 @@ export default function SubscriptionPeriods() {
     <AppShell
       role="manager"
       active="periods"
-      onNavigate={() => {}}
+     
       user={{ name: t('manager'), detail: amapName || '—' }}
     >
       <PageHeader
@@ -163,6 +166,8 @@ export default function SubscriptionPeriods() {
           <p className="periods-hint">{t('chooseAmapText')}</p>
         </Card>
       )}
+
+      {amapId && <AmapProducers amapId={amapId} onError={setError} onChange={setSuppliers} />}
 
       {amapId && creating && (
         <Card highlight title={t('newPeriodTitle')}>
@@ -292,6 +297,7 @@ export default function SubscriptionPeriods() {
                   <span>
                     <strong>{t('ready')}</strong> {t('readyText', { amap: amapName })}
                     {selected.deliveryDates.length === 0 && <> {t('addOneFirst')}</>}
+                    {!suppliers.some((s) => s.active) && <span className="periods-failed">{t('noActiveSuppliers')}</span>}
                     {!notificationsReady && <span className="periods-failed">{t('notReady')}</span>}
                   </span>
                   <Button onClick={onOpen} disabled={selected.deliveryDates.length === 0 || !notificationsReady}>
@@ -317,7 +323,7 @@ export default function SubscriptionPeriods() {
                     .filter((n) => n.status === 'FAILED')
                     .map((n) => (
                       <span key={n.producerId} className="periods-failed">
-                        {t('failed', { name: n.producerName })}
+                        {t(n.reason === 'NO_EMAIL_ADDRESS' ? 'noEmail' : 'failed', { name: n.producerName })}
                       </span>
                     ))}
                 </span>

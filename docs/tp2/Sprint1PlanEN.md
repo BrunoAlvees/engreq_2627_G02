@@ -53,6 +53,52 @@ quantity × reference price.
 | K5 | Expected vs received revenue per period | Σ subscribed value vs Σ Payments received (US5) for the producer's PeriodOffer | Producer | Backlog (Could) |
 | K6 | Share of each product family in the subscribed value | Σ subscribed value per ProductFamily ÷ Σ subscribed value | Producer, AMAP Manager | Backlog (Could) |
 
+### 2.2 What the app must solve, and how we decide what to work on (09/12)
+
+Written by the Scrum Master on 09/12, after a reflection on TP1: there we produced many documents and open
+decisions, and at the defence we had no answer on KPIs. The brief does not ask for seven separate features. It
+asks that an AMAP can run **one whole subscription cycle** on the platform, and that "at the end of each sprint
+each team must be able to satisfy the requirements specified" (brief, 1.2). The value is in the chain:
+
+> producer publishes the catalogue (US1) → manager opens the period and the producers are told (US2) → producer
+> makes the offer (US3) → co-producers subscribe (US4) → manager calculates what is paid and received (US5) →
+> producer records the deliveries (US6) → manager reads the KPIs (US7)
+
+**Work criterion.** Before any task, until the Sprint Review on 13/12, answer four questions:
+
+1. Which sentence of the brief (US1 to US7) or which SRS NFR does it satisfy? None → backlog.
+2. Is it needed for the demo below (the whole cycle)? No → Sprint 2.
+3. Which person on the client side gains, and what do they see on the screen?
+4. Is there a simpler way to meet the acceptance criteria? Yes → do that one.
+
+Open decisions, proposals and review findings that fail questions 1 or 2 go to the backlog with one line, not to
+more analysis.
+
+**Sprint Review demo (13/12): one cycle of AMAP Porto.** This script is the acceptance test of Sprint 1: each step
+is done on the screen, by the persona named, with the data below. The people and the data come from the TP1
+interviews ([29/09](../tp1/elicitation/interviews/29-09-2026/LevantamentoInfo29_09EN.md) BioGoods,
+[06/10](../tp1/elicitation/interviews/06-10-2026/LevantamentoInfo06_10EN.md) co-producer,
+[10/11](../tp1/elicitation/interviews/10-11-2026/Entrevista10_11EN.md) AMAP management and FAIR).
+
+| # | US | Persona (source) | Does on the screen | Passes when the persona sees |
+|---|---|---|---|---|
+| 1 | — | FAIR administrator (10/11) | AMAP Porto exists on the platform (in Sprint 1 it is created on the screen; registration with documents is backlog, FR-01) | AMAP Porto in the list of AMAPs |
+| 2 | US1 | Sofia Araújo, BioGoods (29/09) | Catalogue: products potato, onion, pumpkin, eggs; simple offers "eggs, dozen" and "potato 1 kg"; basket "farm basket" (about 4 kg: 2 kg potato, 1 kg onion, 1 kg pumpkin) with a reference price | Her products, offers and the basket with its composition |
+| 3 | US1 | Daniel, Quinta da Serrinha (06/10) | Catalogue: olive oil, simple offer "olive oil, 0.75 L" | His own catalogue only |
+| 4 | US2 | AMAP Porto manager (10/11) | Both farms supply AMAP Porto, with a contact email; period 01/01/2027 to 30/06/2027; delivery dates Tuesday 12/01, 26/01 and 09/02/2027 (fortnightly, 29/09); opens the period | Period open; "2 of 2 producers notified by email"; each farm receives the email |
+| 5 | US3 | Sofia Araújo | Offer: farm basket on the 3 dates, eggs on 12/01 and 09/02; payment "MB Way", in 6 instalments (monthly, 29/09) | Her offer with dates and payment options |
+| 6 | US3 | Daniel | Offer: olive oil on 26/01 only; payment "bank transfer", in full (pays in advance, 06/10) | His offer |
+| 7 | US4 | Luisa Marques, co-producer (06/10) | Subscribes: 1 farm basket on each date, 1 dozen eggs on 12/01, 1 olive oil; MB Way in 6 instalments for BioGoods, transfer in full for Serrinha | What she subscribed and will pay, by producer |
+| 8 | US4 | Second co-producer (invented for the demo) | Subscribes: 1 farm basket on 12/01 and 26/01 only | Their subscription |
+| 9 | US6 | Sofia Araújo | Delivery of 12/01: eggs, 0 instead of 1 for Luisa (missing, 06/10); baskets as subscribed | The delivered quantities next to the subscribed ones |
+| 10 | US5 | AMAP Porto manager | Starts the calculation for the period | What each co-producer pays and each producer receives, with the balance carried over (Q3) |
+| 11 | US7 | AMAP Porto manager | Reads K1 and K2 | Value delivered per producer per delivery and per period; average value subscribed per co-producer |
+
+The demo fails at the first step a persona cannot do on the screen. Out of the demo on purpose (backlog, with the
+TP1 source): basket composition per date (US3 review D2), exclusions and substitutions per co-producer (29/09),
+collection confirmation by the co-producer (10/11), the field workers' harvest list (defence recommendation 6, K3,
+Sprint 2), login and roles beyond choosing the persona on the screen (T6).
+
 ## 3. Tasks
 
 ### 3.1 Preparation

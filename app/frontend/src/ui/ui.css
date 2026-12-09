@@ -9,6 +9,8 @@
 .ui-nav a:hover, .ui-nav button:hover { background: var(--green-800); opacity: 1; }
 /* :hover too, so the active item keeps its cream background when the mouse is over it. */
 .ui-nav .is-active, .ui-nav .is-active:hover { background: var(--cream-50); color: var(--green-900); font-weight: 600; opacity: 1; }
+.ui-nav button:disabled, .ui-nav button:disabled:hover { background: none; opacity: 0.5; cursor: default; }
+.ui-nav-soon { margin-left: auto; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
 .ui-user { margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--green-800); }
 .ui-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--cream-50); color: var(--green-900); display: grid; place-items: center; font-weight: 700; }
 .ui-user small { display: block; opacity: 0.8; }
@@ -63,7 +65,10 @@
 
 @media (max-width: 860px) {
   .ui-shell { grid-template-columns: 1fr; }
-  .ui-sidebar { padding: 14px 16px; gap: 12px; }
+  /* min-width: 0, so the menu row scrolls instead of widening the page (Liane, 07/12). */
+  .ui-sidebar { padding: 14px 16px; gap: 12px; min-width: 0; }
+  /* One column on a phone: two columns of at least 380 px do not fit (Liane, 07/12). */
+  .ui-grid-2 { grid-template-columns: minmax(0, 1fr); }
   .ui-nav { flex-direction: row; overflow-x: auto; }
   .ui-nav a, .ui-nav button { white-space: nowrap; }
   .ui-user { display: none; }

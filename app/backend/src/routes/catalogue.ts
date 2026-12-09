@@ -12,6 +12,10 @@ export function catalogueRouter(service: CatalogueService): Router {
   router.post('/producers', async (req, res) => created(res, '/api/producers', await service.createProducer(req.body ?? {})));
   router.get('/producers', async (_req, res) => res.json(await service.listProducers()));
   router.get('/producers/:producerId', async (req, res) => res.json(await service.getProducer(req.params.producerId)));
+  // Name or contact email of the farm (proposal P6).
+  router.patch('/producers/:producerId', async (req, res) =>
+    res.json(await service.updateProducer(req.params.producerId, req.body ?? {})),
+  );
 
   router.post('/product-families', async (req, res) =>
     created(res, '/api/product-families', await service.createFamily(req.body ?? {})),

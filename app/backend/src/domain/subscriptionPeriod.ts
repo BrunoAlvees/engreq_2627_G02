@@ -159,7 +159,7 @@ export class SubscriptionPeriodService {
     if (!(await this.repo.removeDeliveryDate(periodId, deliveryDateId))) throw notFound('Delivery date');
   }
 
-  // Code review D1: false while the producer list is the temporary one (before step 5b); the screen disables opening.
+  // Code review D1: false while the producers cannot be read; the screen then disables opening.
   notificationsReady(): boolean {
     return this.producers.ready;
   }
@@ -182,12 +182,17 @@ export class SubscriptionPeriodService {
     const notifications: NotificationResult[] = [];
     for (const producer of producers) {
       const result = { producerId: producer.id, producerName: producer.name, channel: 'EMAIL' as const };
+      // A farm with no contact email yet is reported, not skipped silently (proposal P6).
+      if (!producer.email) {
+        notifications.push({ ...result, status: 'FAILED', reason: 'NO_EMAIL_ADDRESS' });
+        continue;
+      }
       try {
-        await this.email.send(periodOpenedEmail(producer, amap.name, opened));
+        await this.email.send(periodOpenedEmail({ ...producer, email: producer.email }, amap.name, opened));
         notifications.push({ ...result, status: 'SENT' });
       } catch (err) {
         console.error(`Email to producer ${producer.id} failed`, err);
-        notifications.push({ ...result, status: 'FAILED' });
+        notifications.push({ ...result, status: 'FAILED', reason: 'SEND_ERROR' });
       }
     }
     return { period: opened, notifications };

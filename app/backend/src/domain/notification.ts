@@ -3,19 +3,19 @@ import type { SubscriptionPeriod } from './subscriptionPeriod.js';
 // US2, AC4: when the manager opens a period, the AMAP's active producers are told by email
 // (TP1 NFR-15: email is the default channel; SRS use case FR-35: a failed channel is recorded, not fatal).
 
-// What US2 needs to know about a producer to notify them. The Producer class comes from US1 (Leonor); its email
-// and its AMAPs wait for Bruno's answer on the domain model (US2 story file, step 5b and proposal P6).
+// What US2 needs to know about a producer to notify them: the US1 Producer (the farm) and its contact email,
+// null when the farm has none yet (proposal P6, 09/12).
 export interface ProducerContact {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
 }
 
 export interface ProducerDirectory {
-  // False while the producers cannot be read yet (temporary adapter until step 5b): opening is then refused,
-  // so that no period is opened without its producers being told (code review 07/12, decision D1).
+  // False while the producers cannot be read: opening is then refused, so that no period is opened without its
+  // producers being told (code review 07/12, decision D1). The real directory (step 5b) is always ready.
   readonly ready: boolean;
-  // Active producers of one AMAP (SRS use case FR-35: only active members are notified).
+  // Producers that actively supply one AMAP (SRS use case FR-35: only active members are notified; proposal P6).
   activeProducersOf(amapId: string): Promise<ProducerContact[]>;
 }
 
@@ -25,12 +25,15 @@ export interface EmailMessage {
   text: string;
 }
 
-// Sends an email; the technology (e.g. Nodemailer + a local mail catcher) is still to decide (step 5b).
+// Sends an email. The real sender (SMTP through Resend) is on branch `email-sender`; until it is merged the server
+// prints the email (ConsoleEmailSender).
 export interface EmailSender {
   send(message: EmailMessage): Promise<void>;
 }
 
 export type NotificationStatus = 'SENT' | 'FAILED';
+// Why an email was not sent: the farm has no contact email (P6), or sending it failed.
+export type NotificationFailure = 'NO_EMAIL_ADDRESS' | 'SEND_ERROR';
 
 // The producer's name is given too, so the manager knows whom to contact when an email failed (code review P1).
 export interface NotificationResult {
@@ -38,10 +41,15 @@ export interface NotificationResult {
   producerName: string;
   channel: 'EMAIL';
   status: NotificationStatus;
+  reason?: NotificationFailure; // only when status is FAILED
 }
 
 // Text of the "period opened" email, in European Portuguese (pilot AMAP Porto, NFR-13), dates as dd/mm/yyyy (NFR-14).
-export function periodOpenedEmail(to: ProducerContact, amapName: string, period: SubscriptionPeriod): EmailMessage {
+export function periodOpenedEmail(
+  to: ProducerContact & { email: string },
+  amapName: string,
+  period: SubscriptionPeriod,
+): EmailMessage {
   const dates = period.deliveryDates.map((d) => `- ${d.date.toDisplay()}`).join('\n');
   return {
     to: to.email,
