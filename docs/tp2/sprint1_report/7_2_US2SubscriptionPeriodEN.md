@@ -60,7 +60,7 @@ delivery dates and the producers know they can create their offers.
 - **Backlog.** Items with no immediate need in the pilot AMAP or that depend on open client questions.
 
 **Not in US2:** the subscription deadline (SRS FR-17) is not in the brief's text for US2. Whether it
-enters US4 or Sprint 2 is an open question for the US4 owner and the group (Q-US2-6).
+enters US4 or Sprint 2 was passed to the US4 owner on 09/12 (Q-US2-6).
 
 ## Acceptance Criteria
 

@@ -176,7 +176,7 @@ describe('AC2 delivery dates: the manager adds delivery dates inside a draft per
 });
 
 describe('AC3 no duplicates: the same delivery date cannot be added twice to the same period', () => {
-  it('refuses the second time (409), but another period may use the same date', async () => {
+  it('refuses the second time (409), but another AMAP period may use the same date', async () => {
     const first = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
     // Another AMAP: periods of the same AMAP cannot overlap (Q-US2-3).
     const other = (await post('/api/amaps', { name: 'AMAP Lisboa' })).body.id;
@@ -277,7 +277,7 @@ describe('Q-US2-3 no overlap (Liane, 09/12): the periods of one AMAP never share
     expect((await newPeriod(other, '2027-01-01', '2027-03-31')).status).toBe(201);
   });
 
-  it('a change of dates that would overlap is refused (409); a period may keep or move inside its own days', async () => {
+  it('a change of the end onto another period is refused (409); a period may shrink or grow without clashing with itself', async () => {
     const first = (await newPeriod(amapId, '2027-01-01', '2027-03-31')).body.id;
     await newPeriod(amapId, '2027-04-01', '2027-06-30');
     const patch = (body: unknown) => request(app).patch(`/api/subscription-periods/${first}`).send(body as object);
@@ -287,6 +287,26 @@ describe('Q-US2-3 no overlap (Liane, 09/12): the periods of one AMAP never share
     expect(res.body.error.code).toBe('PERIOD_OVERLAP');
     expect((await patch({ end: '2027-03-15' })).status).toBe(200);
     expect((await patch({ start: '2026-12-01', end: '2027-03-31' })).status).toBe(200);
+  });
+
+  it('a change of only the start back onto an earlier period is refused (409)', async () => {
+    await newPeriod(amapId, '2027-01-01', '2027-03-31');
+    const second = (await newPeriod(amapId, '2027-04-01', '2027-06-30')).body.id;
+
+    const res = await request(app).patch(`/api/subscription-periods/${second}`).send({ start: '2027-03-15' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_OVERLAP');
+  });
+
+  it('an open period also blocks an overlapping new period (409); the next period after it is accepted', async () => {
+    const current = (await newPeriod(amapId, '2027-01-01', '2027-03-31')).body.id;
+    await addDate(current, '2027-01-05');
+    expect((await open(current)).status).toBe(200);
+
+    const res = await newPeriod(amapId, '2027-03-01', '2027-06-30');
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_OVERLAP');
+    expect((await newPeriod(amapId, '2027-04-01', '2027-06-30')).status).toBe(201);
   });
 });
 

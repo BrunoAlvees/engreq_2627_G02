@@ -149,14 +149,14 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 
 | AC2 | Add a date: 201 + `Location`, shown in the period; first and last day accepted; before or after the period → 422; missing or impossible date → 422; unknown period → 404; remove while draft → 204, then 404 |
 | AC3 | Same date twice in a period → 409; another AMAP's period may use the same date |
-| Q-US2-3 | Four back-to-back quarters → 201; a new period sharing the first day, the last day, inside or around another one of the same AMAP → 409 `PERIOD_OVERLAP`; another AMAP on the same days → 201; changing the dates onto another period → 409, inside its own days → 200 |
+| Q-US2-3 | Four back-to-back quarters → 201; a new period sharing the first day, the last day, inside or around another one of the same AMAP → 409 `PERIOD_OVERLAP`; another AMAP on the same days → 201; changing the end, or only the start, onto another period → 409; shrinking or growing without clashing → 200; an **open** period also blocks an overlapping new one → 409 |
 | AC6 | Delivery dates listed in calendar order, also inside the period list |
 | AC4 | Opening: 200, status OPEN, one email per producer of that AMAP only (fake producer list); email subject and text with the AMAP name, the period and the delivery dates as dd/mm/yyyy; a failing address → FAILED, the others SENT, the period stays open; no delivery dates → 422 (P7); unknown period → 404 |
 | AC7 | A second opening → 409 and no more emails; add or remove a date after opening → 409 |
 
 Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). `npm run build -w backend` compiles.
 
-Result (09/12, Q-US2-3, branch `us2-period-overlap`): `npm test` → **142 tests passing** after rebasing on `main` with T6 (4 new); backend and frontend build.
+Result (09/12, Q-US2-3, branch `us2-period-overlap`): `npm test` → **144 tests passing** after rebasing on `main` with T6 (6 new, 2 of them from the code review in [us2-period-overlap-review.md](us2-period-overlap-review.md)); backend and frontend build.
 New error text `err_PERIOD_OVERLAP` in PT and EN on the periods screen. Known limit: the overlap check reads the
 AMAP's periods and then writes (check-then-act, like the review defer on concurrent opening): two managers creating
 overlapping periods at the same instant could both pass; one manager per AMAP makes this unlikely (revisit with T6).

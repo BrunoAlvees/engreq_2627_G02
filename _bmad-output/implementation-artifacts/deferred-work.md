@@ -17,3 +17,8 @@
 - Any producer can offer in any AMAP's period and there is no authorisation: needs T6 and the producer-AMAP link (P6 of US2, step 5b).
 - `PeriodOfferLine` catalogue foreign keys are `ON DELETE SET NULL` against a one-item CHECK: switch to `RESTRICT` when US1 gets a delete.
 - The phone-width `.ui-sidebar` fix is copied in `periodOffer.css` and the US2 CSS; belongs once in `src/ui` (Bruno's).
+
+## Deferred from: code review of us2-period-overlap (2026-12-09)
+
+- Periods created before the no-overlap rule (Q-US2-3) may already overlap in the deployed database; any date change to either period would then return 409. Unverified: list each AMAP's periods on `fairamap.b-host.me` and check for shared days.
+- Report 7.2 still says only AC1 and AC6 have automated tests; update with the final US2 status.
