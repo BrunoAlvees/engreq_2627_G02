@@ -10,7 +10,7 @@ if a mockup and the domain model disagree, the domain model wins and the extra g
 
 | Piece | Use |
 |---|---|
-| `AppShell` | Page with the sidebar of a role (`producer`, `manager`, `coproducer`); menu items in `NAV` |
+| `AppShell` | Page with the sidebar of a role (`producer`, `manager`, `coproducer`, `admin`); menu items in `NAV`. The sidebar stays the height of the window, starts collapsed to its icons and opens with its button (choice kept in the browser, 09/12); on a phone it is the bar at the top |
 | `PageHeader` | Eyebrow (e.g. "Área do produtor"), title and action buttons |
 | `Button` | `primary`, `secondary`, `link` |
 | `Card`, `Table`, `Badge`, `Tabs` | Blocks of content, lists, statuses (`success`, `warning`, `neutral`), filters |
