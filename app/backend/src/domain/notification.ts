@@ -9,6 +9,15 @@ export interface ProducerContact {
   id: string;
   name: string;
   email: string | null;
+  // The farm's people (FarmMember, task T6), told too (P6). The opening sends one email to the farm's contact
+  // address and its people together.
+  memberEmails?: string[];
+}
+
+// Every address of one farm, without repeats (an address may be both the farm's contact and one of its people).
+export function addressesOf(producer: ProducerContact): string[] {
+  const all = [producer.email, ...(producer.memberEmails ?? [])].filter((e): e is string => !!e?.trim());
+  return [...new Set(all.map((e) => e.trim().toLowerCase()))];
 }
 
 export interface ProducerDirectory {
@@ -25,8 +34,7 @@ export interface EmailMessage {
   text: string;
 }
 
-// Sends an email. The real sender (SMTP through Resend) is on branch `email-sender`; until it is merged the server
-// prints the email (ConsoleEmailSender).
+// Sends an email: SmtpEmailSender (SMTP through Resend) in production, ConsoleEmailSender when SMTP is not configured.
 export interface EmailSender {
   send(message: EmailMessage): Promise<void>;
 }
@@ -45,6 +53,7 @@ export interface NotificationResult {
 }
 
 // Text of the "period opened" email, in European Portuguese (pilot AMAP Porto, NFR-13), dates as dd/mm/yyyy (NFR-14).
+// `to` is the list of the farm's addresses, comma separated (one email per farm).
 export function periodOpenedEmail(
   to: ProducerContact & { email: string },
   amapName: string,

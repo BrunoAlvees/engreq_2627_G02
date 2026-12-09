@@ -8,7 +8,7 @@ import { PhotoService } from './domain/photo.js';
 import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
 import { SupplyService } from './domain/supply.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
-import { ConsoleEmailSender } from './notifications/temporaryAdapters.js';
+import { emailSenderFromEnv } from './notifications/smtpEmailSender.js';
 import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
 import { PrismaPeriodOfferRepository } from './repositories/prismaPeriodOfferRepository.js';
@@ -24,12 +24,14 @@ const supplyRepository = new PrismaSupplyRepository(db);
 const periodOfferRepository = new PrismaPeriodOfferRepository(db);
 // The period offers (US3) say which catalogue offers are in use and cannot be deleted.
 const catalogue = new CatalogueService(catalogueRepository, periodOfferRepository);
-// US2 step 5b: the producers to notify are the AMAP's active suppliers (P6). The email is still printed until the
-// real sender is merged (see notifications/temporaryAdapters.ts).
+// US2 step 5b: the producers to notify are the AMAP's active suppliers (P6), by SMTP (Resend) when SMTP_HOST is set.
+const accessRepository = new PrismaAccessRepository(db);
+const email = emailSenderFromEnv();
+console.log(`Emails: ${email.description}`);
 const periods = new SubscriptionPeriodService(
   periodRepository,
-  new SupplyProducerDirectory(supplyRepository, catalogueRepository),
-  new ConsoleEmailSender(),
+  new SupplyProducerDirectory(supplyRepository, catalogueRepository, accessRepository),
+  email.sender,
 );
 const supplies = new SupplyService(supplyRepository, catalogueRepository, periodRepository);
 
@@ -43,7 +45,7 @@ const periodOffers = new PeriodOfferService(
 );
 
 // Task T6: people, roles and sessions in PostgreSQL. Accounts are created with src/scripts/createAccounts.ts.
-const access = new AccessService(new PrismaAccessRepository(db), catalogueRepository, periodRepository);
+const access = new AccessService(accessRepository, catalogueRepository, periodRepository);
 
 // US1: photos of products and baskets, in PostgreSQL.
 const photos = new PhotoService(new PrismaPhotoRepository(db));

@@ -4,7 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { AccessService, newPassword } from '../domain/access.js';
 import { CatalogueService } from '../domain/catalogue.js';
 import { SubscriptionPeriodService } from '../domain/subscriptionPeriod.js';
-import { ConsoleEmailSender } from '../notifications/temporaryAdapters.js';
+import { ConsoleEmailSender } from '../notifications/consoleEmailSender.js';
 import { PrismaAccessRepository } from '../repositories/prismaAccessRepository.js';
 import { PrismaCatalogueRepository } from '../repositories/prismaCatalogueRepository.js';
 import { PrismaSubscriptionPeriodRepository } from '../repositories/prismaSubscriptionPeriodRepository.js';

@@ -5,8 +5,12 @@ export { ApiError }
 export const UNITS = ['KG', 'G', 'L', 'ML', 'UNIT', 'DOZEN', 'BUNCH'] as const
 export type Unit = (typeof UNITS)[number]
 // How a simple offer is packed (bag, box...); null = sold loose. The content stays amount + unit (a 5 kg bag).
-export const PACKAGING_TYPES = ['BAG', 'BOX', 'TRAY', 'JAR', 'BOTTLE', 'NET'] as const
-export type PackagingType = (typeof PACKAGING_TYPES)[number]
+// Packaging types are a list shared by all farms (09/12): BAG, BOX, TRAY, JAR, BOTTLE and NET come with the app and
+// are translated on screen; the ones producers add are shown with their name.
+export interface PackagingType {
+  id: string
+  name: string
+}
 
 export interface Quantity {
   amount: number
@@ -42,7 +46,7 @@ export interface SimpleOffer {
   kind: 'simple'
   productId: string
   packaging: Quantity
-  packagingType: PackagingType | null
+  packagingType: string | null
   referencePrice: Money
   product?: Product
 }
@@ -64,7 +68,7 @@ export interface Catalogue {
 type SimpleOfferBody = {
   productId: string
   packaging: Quantity
-  packagingType: PackagingType | null
+  packagingType: string | null
   referencePrice: { cents: number }
 }
 type BasketBody = {
@@ -97,6 +101,8 @@ export const api = {
   createFamily: (name: string) => call<ProductFamily>('POST', '/product-families', { name }),
   types: () => call<ProductType[]>('GET', '/product-types'),
   createType: (name: string, familyId: string) => call<ProductType>('POST', '/product-types', { name, familyId }),
+  packagingTypes: () => call<PackagingType[]>('GET', '/packaging-types'),
+  createPackagingType: (name: string) => call<PackagingType>('POST', '/packaging-types', { name }),
   products: (pid: string) => call<Product[]>('GET', `/producers/${pid}/products`),
   createProduct: (pid: string, body: Omit<Product, 'id'>) => call<Product>('POST', `/producers/${pid}/products`, body),
   updateProduct: (pid: string, id: string, body: Omit<Product, 'id'>) =>

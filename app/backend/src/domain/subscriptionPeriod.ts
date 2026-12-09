@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { CalendarDate, DateRange } from './calendarDate.js';
 import { DomainError, invalid, notFound } from './errors.js';
-import { type EmailSender, type NotificationResult, periodOpenedEmail, type ProducerDirectory } from './notification.js';
+import {
+  addressesOf,
+  type EmailSender,
+  type NotificationResult,
+  periodOpenedEmail,
+  type ProducerDirectory,
+} from './notification.js';
 
 // US2: "As an AMAP Manager I want to define a subscription period (...) with start and end dates".
 // Names follow the domain model (docs/tp2/diagrams/domainModel/DomainModelTP2EN.md).
@@ -191,12 +197,13 @@ export class SubscriptionPeriodService {
     for (const producer of producers) {
       const result = { producerId: producer.id, producerName: producer.name, channel: 'EMAIL' as const };
       // A farm with no contact email yet is reported, not skipped silently (proposal P6).
-      if (!producer.email) {
+      const addresses = addressesOf(producer);
+      if (addresses.length === 0) {
         notifications.push({ ...result, status: 'FAILED', reason: 'NO_EMAIL_ADDRESS' });
         continue;
       }
       try {
-        await this.email.send(periodOpenedEmail({ ...producer, email: producer.email }, amap.name, opened));
+        await this.email.send(periodOpenedEmail({ ...producer, email: addresses.join(', ') }, amap.name, opened));
         notifications.push({ ...result, status: 'SENT' });
       } catch (err) {
         console.error(`Email to producer ${producer.id} failed`, err);

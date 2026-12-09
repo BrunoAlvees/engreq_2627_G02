@@ -9,7 +9,6 @@ import {
   ApiError,
   type Basket,
   type Catalogue as CatalogueData,
-  PACKAGING_TYPES,
   type PackagingType,
   type Producer,
   type ProductFamily,
@@ -50,13 +49,14 @@ export default function Catalogue() {
   )
   const [families, setFamilies] = useState<ProductFamily[]>([])
   const [types, setTypes] = useState<ProductType[]>([])
+  const [packagingTypes, setPackagingTypes] = useState<PackagingType[]>([])
   const [data, setData] = useState<CatalogueData>({ products: [], simple: [], composite: [] })
   const [filter, setFilter] = useState<Filter>('all')
   const [panel, setPanel] = useState<Panel | null>(null)
   const [formRound, setFormRound] = useState(0) // a new key empties the panel's form (and its photo)
   const [familyId, setFamilyId] = useState('')
   const [typeId, setTypeId] = useState('')
-  const [adding, setAdding] = useState<'' | 'family' | 'type'>('')
+  const [adding, setAdding] = useState<'' | 'family' | 'type' | 'packaging'>('')
   const [lines, setLines] = useState<Line[]>([])
   const [draft, setDraft] = useState<OfferDraft>({ productId: '', packagingType: '', amount: '', unit: 'KG', price: '' })
   const [confirming, setConfirming] = useState(false)
@@ -68,10 +68,11 @@ export default function Catalogue() {
   const products = data.products
 
   const load = async (pid: string) => {
-    const [p, f, tp] = await Promise.all([api.producers(), api.families(), api.types()])
+    const [p, f, tp, pk] = await Promise.all([api.producers(), api.families(), api.types(), api.packagingTypes()])
     setProducers(p)
     setFamilies(f)
     setTypes(tp)
+    setPackagingTypes(pk)
     if (pid) setData(await api.catalogue(pid))
   }
 
@@ -127,8 +128,11 @@ export default function Catalogue() {
   const typeOf = (id: string) => types.find((tp) => tp.id === id)
   const familyName = (id: string) => families.find((f) => f.id === id)?.name ?? ''
   const producerName = producers.find((p) => p.id === producerId)?.name ?? ''
+  // The six packaging types that come with the app are translated; a new one keeps the name it was given.
+  const packName = (id: string) =>
+    `pack_${id}` in messages[lang] ? t(`pack_${id}` as Key) : (packagingTypes.find((p) => p.id === id)?.name ?? '')
   const packagingText = (type: string, n: number, u: Unit) =>
-    `${type ? `${t(`pack_${type}` as Key)} · ` : ''}${amount(n)} ${unit(u)}`
+    `${type ? `${packName(type)} · ` : ''}${amount(n)} ${unit(u)}`
 
   // ---- panel ------------------------------------------------------------------------------------
   const open = (next: Panel) => {
@@ -186,7 +190,7 @@ export default function Catalogue() {
       const body = {
         productId: draft.productId,
         packaging: { amount: Number(draft.amount.replace(',', '.')), unit: draft.unit as Unit },
-        packagingType: (draft.packagingType || null) as PackagingType | null,
+        packagingType: draft.packagingType || null,
         referencePrice: { cents: cents(draft.price) },
       }
       if (id) await api.updateSimpleOffer(producerId, id, body)
@@ -242,6 +246,15 @@ export default function Catalogue() {
     void run(async () => {
       const family = await api.createFamily(name)
       setFamilyId(family.id)
+      setAdding('')
+    })
+  }
+  const onNewPackaging = () => {
+    const input = document.getElementById('cat-new-packaging') as HTMLInputElement | null
+    const name = input?.value.trim() ?? ''
+    void run(async () => {
+      const created = await api.createPackagingType(name)
+      setDraft((d) => ({ ...d, packagingType: created.id })) // the new packaging is chosen in the offer
       setAdding('')
     })
   }
@@ -547,12 +560,28 @@ export default function Catalogue() {
                     onChange={(e) => setDraft({ ...draft, packagingType: e.target.value })}
                   >
                     <option value="">{t('pack_none')}</option>
-                    {PACKAGING_TYPES.map((p) => (
-                      <option key={p} value={p}>
-                        {t(`pack_${p}` as Key)}
-                      </option>
-                    ))}
+                    {packagingTypes
+                      .map((p) => ({ id: p.id, label: packName(p.id) }))
+                      .sort((a, b) => a.label.localeCompare(b.label, locale(lang)))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
                   </SelectField>
+                  <div className="cat-links">
+                    <Button type="button" variant="link" onClick={() => setAdding(adding === 'packaging' ? '' : 'packaging')}>
+                      {t('newPackagingLink')}
+                    </Button>
+                  </div>
+                  {adding === 'packaging' && (
+                    <div className="cat-inline">
+                      <TextField id="cat-new-packaging" label={t('newPackaging')} placeholder={t('newPackagingPlaceholder')} />
+                      <Button type="button" variant="secondary" onClick={onNewPackaging}>
+                        {t('addPackaging')}
+                      </Button>
+                    </div>
+                  )}
                   <div className="ui-form-row">
                     <TextField
                       label={t('amount')}

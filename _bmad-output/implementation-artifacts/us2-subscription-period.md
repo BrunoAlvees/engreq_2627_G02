@@ -1,8 +1,10 @@
 # US2: Subscription period, delivery dates and producer notification
 
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
-**Status:** in progress: steps 2 to 5a and 6 done (API and screens), merged into `main` on 07/12 with Bruno's approval;
-code review by Liane on branch `us2-review-fixes`; step 5b: producers done by Bruno (P6, 09/12, merged into `main`), real email still to merge (branch `email-sender`), Notification still for Bruno to decide
+**Status:** done for Bruno's test (09/12): steps 2 to 6 done. Step 5b completed by Bruno on 09/12: producers (P6), the
+farm's people also emailed (T6), and real email by SMTP through Resend (branch `us2-email-us1-packaging`; the
+`email-sender` branch was never pushed). Still open: whether to store each Notification (Bruno), and the report
+material (step 7)
 **Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (done 09/12 by Bruno, see `t6-authentication.md`).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
@@ -109,10 +111,16 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
      `reason: SEND_ERROR`. US3 now refuses an offer from a producer that is not an active supplier of the period's
      AMAP (403 `NOT_AN_AMAP_SUPPLIER`). Checked by hand on a throwaway PostgreSQL (migrations, links, opening, 403).
      ~~Screens to link producers to an AMAP and to give a farm its email~~ (Bruno, 09/12, `AmapProducers.tsx`, F1/F2). **Still to do:**
-     when T6 adds FarmMember, also email the farm's people (in `SupplyProducerDirectory`).
-   - **5b**, real email (to do): SMTP through Resend from `noreply@b-host.me` (domain verified 09/12), code on
-     branch `email-sender`, not merged yet. Until then the server prints the email (`ConsoleEmailSender`,
-     `src/notifications/temporaryAdapters.ts`).
+     ~~when T6 adds FarmMember, also email the farm's people~~ (done 09/12, see below).
+   - ~~**5b**, real email~~ (09/12, Bruno; the `email-sender` branch was never pushed, so it was written again):
+     `SmtpEmailSender` (`src/notifications/smtpEmailSender.ts`, nodemailer) sends by SMTP through Resend from
+     `noreply@b-host.me` (domain verified 09/12). The server chooses it from the environment (`SMTP_HOST`,
+     `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`; set in `app/.env.prod` on hpserver, see
+     `infra/deploy/README.md`); without `SMTP_HOST` it prints the email (`ConsoleEmailSender`, development and tests).
+     Timeouts of 10 to 20 s, so an unreachable SMTP server gives `SEND_ERROR` instead of a hanging request.
+   - ~~**5b**, the farm's people~~ (09/12, Bruno): `SupplyProducerDirectory` adds the emails of the farm's people
+     (FarmMember, T6) to the farm's contact email; one email per farm, addresses without repeats; a farm with no
+     contact email but with people is notified.
    - **Open decision:** the SRS records every notification (NOTIFICATION entity), but the TP2 domain model has no
      Notification class ("behaviour belongs to the activity diagrams"). For now the opening answer reports each
      result and nothing is stored. Storing it means adding Notification to the domain model (Bruno)
@@ -239,6 +247,15 @@ overlapping periods at the same instant could both pass; one manager per AMAP ma
   (409 `NOTIFICATIONS_NOT_READY`, button disabled with an explanation).
 
 ## Files changed
+
+- 09/12 (Bruno), real email and the farm's people: `src/notifications/smtpEmailSender.ts` (new),
+  `consoleEmailSender.ts` (was `temporaryAdapters.ts`), `supplyProducerDirectory.ts`, `domain/notification.ts`
+  (`addressesOf`), `domain/subscriptionPeriod.ts`, `server.ts`, `app.ts`, `scripts/createAccounts.ts`;
+  `tests/email.test.ts` (new), `tests/subscriptionPeriod.test.ts`; `backend/package.json` and `package-lock.json`
+  (nodemailer); `docker-compose.prod.yml`, `backend/.env.example`, `app/.gitignore` (`.env.prod`),
+  `infra/deploy/README.md`; frontend `subscriptionPeriods/messages.ts` (who gets the email). Checked by hand with a
+  local SMTP server: opening a period as the manager sent one email per farm, to the farm and its people
+  (screen: "2 de 2 produtores notificados por email"). 154 tests passing.
 
 - `app/backend/src/domain/calendarDate.ts` (`CalendarDate`, `DateRange`), `app/backend/src/domain/errors.ts`
 - `app/backend/src/domain/subscriptionPeriod.ts` (AMAP, SubscriptionPeriod, service)

@@ -8,7 +8,7 @@ import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
 import { SupplyService } from './domain/supply.js';
 import { DomainError } from './domain/types.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
-import { ConsoleEmailSender } from './notifications/temporaryAdapters.js';
+import { ConsoleEmailSender } from './notifications/consoleEmailSender.js';
 import { InMemoryAccessRepository } from './repositories/inMemoryAccessRepository.js';
 import { InMemoryCatalogueRepository } from './repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from './repositories/inMemoryPeriodOfferRepository.js';
@@ -44,19 +44,20 @@ export function createApp(
   const periodRepository = new InMemorySubscriptionPeriodRepository();
   const supplyRepository = new InMemorySupplyRepository();
   const periodOfferRepository = new InMemoryPeriodOfferRepository();
+  const accessRepository = new InMemoryAccessRepository();
   const catalogue = options.catalogue ?? new CatalogueService(catalogueRepository, periodOfferRepository);
   const periods =
     options.periods ??
     new SubscriptionPeriodService(
       periodRepository,
-      new SupplyProducerDirectory(supplyRepository, catalogueRepository),
+      new SupplyProducerDirectory(supplyRepository, catalogueRepository, accessRepository),
       new ConsoleEmailSender(),
     );
   const periodOffers =
     options.periodOffers ??
     new PeriodOfferService(periodOfferRepository, catalogueRepository, periodRepository, supplyRepository);
   const supplies = options.supplies ?? new SupplyService(supplyRepository, catalogueRepository, periodRepository);
-  const access = options.access ?? new AccessService(new InMemoryAccessRepository(), catalogueRepository, periodRepository);
+  const access = options.access ?? new AccessService(accessRepository, catalogueRepository, periodRepository);
   const photos = options.photos ?? new PhotoService(new InMemoryPhotoRepository());
   const app = express();
   app.use(express.json());

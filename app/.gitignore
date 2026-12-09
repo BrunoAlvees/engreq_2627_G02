@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .env
+# Server settings with the database password and the Resend API key (infra/deploy/README.md)
+.env.prod
 coverage/
 # Accounts of the pilot, with real emails (backend/src/scripts/createAccounts.ts; example in accounts.example.json)
 accounts.json

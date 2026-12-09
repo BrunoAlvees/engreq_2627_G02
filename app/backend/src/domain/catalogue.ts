@@ -5,7 +5,6 @@ import {
   DomainError,
   type Money,
   type Offer,
-  PACKAGING_TYPES,
   type PackagingType,
   type Producer,
   type Product,
@@ -29,6 +28,9 @@ export interface CatalogueRepository {
   addType(t: ProductType): Promise<ProductType>;
   findType(id: string): Promise<ProductType | undefined>;
   listTypes(): Promise<ProductType[]>;
+  addPackagingType(t: PackagingType): Promise<PackagingType>;
+  findPackagingType(id: string): Promise<PackagingType | undefined>;
+  listPackagingTypes(): Promise<PackagingType[]>;
   addProduct(p: Product): Promise<Product>;
   updateProduct(p: Product): Promise<Product>;
   findProduct(id: string): Promise<Product | undefined>;
@@ -135,13 +137,6 @@ function quantity(value: unknown, field: string): Quantity {
   return { amount, unit: unitOf(unit, `${field}.unit`) };
 }
 
-function packagingTypeOf(value: unknown): PackagingType | null {
-  if (value === undefined || value === null || value === '') return null;
-  if (typeof value !== 'string' || !(PACKAGING_TYPES as readonly string[]).includes(value)) {
-    throw invalid('INVALID_PACKAGING', `packagingType must be one of ${PACKAGING_TYPES.join(', ')}, or null`);
-  }
-  return value as PackagingType;
-}
 
 function unitOf(value: unknown, field: string): Unit {
   if (typeof value !== 'string' || !(UNITS as readonly string[]).includes(value)) {
@@ -205,6 +200,27 @@ export class CatalogueService {
   listTypes() {
     return this.repo.listTypes();
   }
+
+  // Packaging types (Bruno, 09/12): shared by all farms; a name already used (in any case) is refused.
+  async createPackagingType(input: { name?: unknown }): Promise<PackagingType> {
+    const name = text(input.name, 'name');
+    const all = await this.repo.listPackagingTypes();
+    if (all.some((t) => t.name.toLocaleLowerCase('pt') === name.toLocaleLowerCase('pt'))) {
+      throw new DomainError(409, 'PACKAGING_TYPE_EXISTS', `there is already a packaging type called ${name}`);
+    }
+    return this.repo.addPackagingType({ id: randomUUID(), name });
+  }
+  listPackagingTypes() {
+    return this.repo.listPackagingTypes();
+  }
+
+  private async packagingTypeOf(value: unknown): Promise<string | null> {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string' || !(await this.repo.findPackagingType(value))) {
+      throw invalid('INVALID_PACKAGING', 'packagingType must be the id of a packaging type, or null');
+    }
+    return value;
+  }
   async getType(id: string): Promise<ProductType> {
     const type = await this.repo.findType(id);
     if (!type) throw notFound('Product type');
@@ -256,7 +272,7 @@ export class CatalogueService {
     await this.requireProducer(producerId);
     const productId = text(input.productId, 'productId');
     const packaging = quantity(input.packaging, 'packaging');
-    const packagingType = packagingTypeOf(input.packagingType);
+    const packagingType = await this.packagingTypeOf(input.packagingType);
     const referencePrice = money(input.referencePrice, 'referencePrice');
     const product = await this.repo.findProduct(productId);
     // domain model D5: a producer can only sell its own products

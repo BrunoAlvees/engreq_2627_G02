@@ -95,6 +95,7 @@ export function accessPolicy(deps: {
 
   rule('post', '/product-families', (a) => a.fairAdministrator || can.anyFarm(a, 'CATALOGUE'));
   rule('post', '/product-types', (a) => a.fairAdministrator || can.anyFarm(a, 'CATALOGUE'));
+  rule('post', '/packaging-types', (a) => a.fairAdministrator || can.anyFarm(a, 'CATALOGUE'));
   for (const kind of ['products', 'simple-offers', 'baskets']) {
     rule('post', `/producers/:producerId/${kind}`, farm('CATALOGUE'));
     rule('put', `/producers/:producerId/${kind}/:id`, farm('CATALOGUE'));
