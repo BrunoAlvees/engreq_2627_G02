@@ -90,6 +90,22 @@ export default function Catalogue() {
     load(producerId).catch(setError)
   }, [producerId])
 
+  // The form opens in a modal window over the list (Bruno, 09/12: on a small screen the side panel fell below the list).
+  // Escape closes it, the page behind does not scroll, and focus goes to the first field.
+  useEffect(() => {
+    if (!panel) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('#cat-panel input, #cat-panel select')?.focus())
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [panel?.kind, panel?.item?.id, formRound])
+
   const errorText = (e: unknown) => {
     const key = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
     return key in messages[lang] ? t(key as Key) : t('err_UNKNOWN')
@@ -136,7 +152,6 @@ export default function Catalogue() {
         price: o ? euros(o.referencePrice.cents) : '',
       })
     }
-    requestAnimationFrame(() => document.getElementById('cat-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
   const close = () => {
     setPanel(null)
@@ -427,10 +442,11 @@ export default function Catalogue() {
           </section>
 
           {panel && (
-            <aside id="cat-panel" className="cat-panel ui-card" aria-label={panelTitle}>
+            <div className="cat-overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+            <aside id="cat-panel" className="cat-panel ui-card" role="dialog" aria-modal="true" aria-labelledby="cat-panel-title">
               <div className="cat-panel-head">
                 <div>
-                  <h2>{panelTitle}</h2>
+                  <h2 id="cat-panel-title">{panelTitle}</h2>
                   <p className="cat-hint">{panelHint}</p>
                 </div>
                 <button type="button" className="cat-close" aria-label={t('closePanel')} onClick={close}>
@@ -628,6 +644,7 @@ export default function Catalogue() {
                 </form>
               )}
             </aside>
+            </div>
           )}
         </div>
       )}
