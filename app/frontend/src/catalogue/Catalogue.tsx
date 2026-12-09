@@ -55,6 +55,7 @@ export default function Catalogue() {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [formRound, setFormRound] = useState(0) // a new key empties the panel's form (and its photo)
   const [familyId, setFamilyId] = useState('')
+  const [typeId, setTypeId] = useState('')
   const [adding, setAdding] = useState<'' | 'family' | 'type'>('')
   const [lines, setLines] = useState<Line[]>([])
   const [draft, setDraft] = useState<OfferDraft>({ productId: '', packagingType: '', amount: '', unit: 'KG', price: '' })
@@ -136,7 +137,10 @@ export default function Catalogue() {
     setConfirming(false)
     setAdding('')
     setDone('')
-    if (next.kind === 'product') setFamilyId(next.item ? (typeOf(next.item.typeId)?.familyId ?? '') : '')
+    if (next.kind === 'product') {
+      setFamilyId(next.item ? (typeOf(next.item.typeId)?.familyId ?? '') : '')
+      setTypeId(next.item?.typeId ?? '')
+    }
     if (next.kind === 'basket') {
       setLines(
         (next.item?.composition ?? []).map((l, i) => ({ key: i, productId: l.productId, amount: decimal(l.quantity.amount) })),
@@ -245,7 +249,8 @@ export default function Catalogue() {
     const input = document.getElementById('cat-new-type') as HTMLInputElement | null
     const name = input?.value.trim() ?? ''
     void run(async () => {
-      await api.createType(name, familyId)
+      const type = await api.createType(name, familyId)
+      setTypeId(type.id) // the new type is chosen in the form
       setAdding('')
     })
   }
@@ -458,7 +463,7 @@ export default function Catalogue() {
                 <form className="ui-form" onSubmit={onProduct} key={formKey}>
                   <TextField label={t('name')} name="name" defaultValue={panel.item?.name} required />
                   <div className="ui-form-row">
-                    <SelectField label={t('family')} value={familyId} onChange={(e) => setFamilyId(e.target.value)} required>
+                    <SelectField label={t('family')} value={familyId} onChange={(e) => { setFamilyId(e.target.value); setTypeId('') }} required>
                       <option value="">{t('chooseFamily')}</option>
                       {families.map((f) => (
                         <option key={f.id} value={f.id}>
@@ -466,7 +471,7 @@ export default function Catalogue() {
                         </option>
                       ))}
                     </SelectField>
-                    <SelectField label={t('type')} name="typeId" defaultValue={panel.item?.typeId ?? ''} required>
+                    <SelectField label={t('type')} name="typeId" value={typeId} onChange={(e) => setTypeId(e.target.value)} required>
                       <option value="">{t('chooseType')}</option>
                       {types
                         .filter((tp) => tp.familyId === familyId)
@@ -482,11 +487,9 @@ export default function Catalogue() {
                     <Button type="button" variant="link" onClick={() => setAdding(adding === 'family' ? '' : 'family')}>
                       {t('newFamilyLink')}
                     </Button>
-                    {familyId && (
-                      <Button type="button" variant="link" onClick={() => setAdding(adding === 'type' ? '' : 'type')}>
-                        {t('newTypeLink')}
-                      </Button>
-                    )}
+                    <Button type="button" variant="link" onClick={() => setAdding(adding === 'type' ? '' : 'type')}>
+                      {t('newTypeLink')}
+                    </Button>
                   </div>
                   {adding === 'family' && (
                     <div className="cat-inline">
@@ -498,8 +501,17 @@ export default function Catalogue() {
                   )}
                   {adding === 'type' && (
                     <div className="cat-inline">
+                      {/* the new type belongs to a family: the one chosen above, or chosen here */}
+                      <SelectField label={t('family')} value={familyId} onChange={(e) => { setFamilyId(e.target.value); setTypeId('') }}>
+                        <option value="">{t('chooseFamily')}</option>
+                        {families.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </SelectField>
                       <TextField id="cat-new-type" label={t('newType')} placeholder={t('newTypePlaceholder')} />
-                      <Button type="button" variant="secondary" onClick={onNewType}>
+                      <Button type="button" variant="secondary" onClick={onNewType} disabled={!familyId}>
                         {t('addType')}
                       </Button>
                     </div>
