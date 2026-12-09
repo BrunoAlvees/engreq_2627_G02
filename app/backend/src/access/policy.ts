@@ -116,6 +116,8 @@ export function accessPolicy(deps: {
   // US5: calculating and reading the amounts to pay and to receive of a period (personal financial data).
   rule('post', '/subscription-periods/:id/account-statements', managesPeriodAmap);
   rule('get', '/subscription-periods/:id/account-statements', managesPeriodAmap);
+  // US7: the management KPIs of a period (values per producer and co-producer).
+  rule('get', '/subscription-periods/:id/kpis', managesPeriodAmap);
 
   // 3. Changes without a rule are refused (login is public).
   router.use((req: Request, _res: Response, next: NextFunction) => {

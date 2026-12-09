@@ -26,5 +26,5 @@ development_status:
   1-4-us4-co-producer-subscription: backlog  # Jakub, due 10/12; needs US3
   1-5-us5-amounts-and-balances: done         # Bruno, due 11/12; built 08/12 by the hpserver agent; main merged in (P-2), reviewed by Bruno, T6 rule (manager only), merged into main 09/12; subscriptions and PostgreSQL wait for US4
   1-6-us6-delivery-registration: backlog     # Joao, due 11/12; needs US4
-  1-7-us7-management-kpis: backlog           # Joao, due 12/12; needs US5 and US6
+  1-7-us7-management-kpis: review            # Joao, due 12/12; built 09/12 by Bruno with Claude Code on branch us7-management-kpis (K1, K2, screen /kpis); values stay zero until US4 and US6; not reviewed yet
   epic-1-retrospective: optional             # Sprint 1 retrospective (report section 10)

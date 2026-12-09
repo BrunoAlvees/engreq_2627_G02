@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { AccessService } from '../src/domain/access.js';
 import { AccountStatementService } from '../src/domain/accountStatement.js';
+import { ManagementKpiService } from '../src/domain/managementKpis.js';
 import { CatalogueService } from '../src/domain/catalogue.js';
 import { PeriodOfferService } from '../src/domain/periodOffer.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
@@ -59,6 +60,7 @@ beforeEach(async () => {
     supplies: new SupplyService(supplyRepository, catalogueRepository, periodRepository),
     access,
     accounts: new AccountStatementService(periodRepository, new InMemorySubscriptionSource(), new InMemoryAccountStatementRepository()),
+    kpis: new ManagementKpiService(periodRepository, new InMemorySubscriptionSource()),
   });
 
   porto = (await periods.createAmap({ name: 'AMAP Porto' })).id;
@@ -187,6 +189,18 @@ describe('T6 who may change what', () => {
       expect((await someone.get(`/api/subscription-periods/${own.id}/account-statements`)).status).toBe(403);
     }
     expect((await request(app).post(`/api/subscription-periods/${own.id}/account-statements`).send()).status).toBe(401);
+  });
+
+  it("only a manager of the period's AMAP reads its management KPIs (US7, AC3)", async () => {
+    const own = await periods.createPeriod(porto, { start: '2027-01-01', end: '2027-06-30' });
+    const other = await periods.createPeriod(braga, { start: '2027-01-01', end: '2027-06-30' });
+    const manager = await signIn('gestao@porto.example');
+    expect((await manager.get(`/api/subscription-periods/${own.id}/kpis`)).status).toBe(200);
+    expect((await manager.get(`/api/subscription-periods/${other.id}/kpis`)).status).toBe(403);
+    for (const email of ['sofia@biogoods.example', 'luisa@example.org', 'admin@fair.example']) {
+      expect((await (await signIn(email)).get(`/api/subscription-periods/${own.id}/kpis`)).status).toBe(403);
+    }
+    expect((await request(app).get(`/api/subscription-periods/${own.id}/kpis`)).status).toBe(401);
   });
 
   it("a farm's people change only their own farm's catalogue and offers (US1, US3)", async () => {
