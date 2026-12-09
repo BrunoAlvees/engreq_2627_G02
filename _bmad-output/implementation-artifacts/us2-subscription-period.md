@@ -3,7 +3,7 @@
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
 **Status:** in progress: steps 2 to 5a and 6 done (API and screens), merged into `main` on 07/12 with Bruno's approval;
 code review by Liane on branch `us2-review-fixes`; step 5b waits for Bruno's answer (producer email, Notification)
-**Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (João, to do).
+**Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (Liane since 09/12, to do).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
 from `main` (Liane, 07/12) and does not touch Producer until US1 is merged; only step 5 (notification) needs it.
@@ -91,7 +91,7 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
   `DomainError` in `domain/types.ts`: when both are in `main`, keep one class.
 - **Email in development:** a free local mail catcher in docker-compose (e.g. Mailpit), so no real
   email is sent; the sender is behind an interface so a real service can replace it later.
-- **Authentication:** depends on T6 (João). Until it exists, AC5 has no test; the check is added when T6 lands.
+- **Authentication:** depends on T6 (Liane since 09/12). Until it exists, AC5 has no test; the check is added when T6 lands.
 
 ## Steps (one at a time, each reviewed before the next)
 
