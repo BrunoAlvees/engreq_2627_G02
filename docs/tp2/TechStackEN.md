@@ -12,5 +12,6 @@
 | Data access | Prisma | Schema file close to the domain model; migrations | Yes (Apache 2.0) |
 | Tests | Vitest + Supertest | Automated tests of the REST API for each acceptance criterion | Yes (MIT) |
 | Local database | Docker | Same PostgreSQL for every member with one command | Docker Desktop free for education |
+| Hosting (added 09/12) | A member's home PC used as a server (Docker Compose: PostgreSQL, API, nginx), published at https://fairamap.b-host.me through a Cloudflare Tunnel (HTTPS, NFR-05; no open ports on the home router); automatic deploy when the CI passes on `main` ([infra/deploy](../../infra/deploy/README.md)) | Zero cost and enough for the MVP and the AMAP Porto pilot. Limits: the site depends on the home power and internet, it is one machine with no redundancy, and database backups are manual; a managed host is backlog | Yes (own hardware; Cloudflare Tunnel free plan) |
 
 Code and how to run it: [`app/README.md`](../../app/README.md).
