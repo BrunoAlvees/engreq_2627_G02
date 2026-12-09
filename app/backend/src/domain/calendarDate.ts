@@ -60,4 +60,9 @@ export class DateRange {
   contains(date: CalendarDate): boolean {
     return date.compareTo(this.start) >= 0 && date.compareTo(this.end) <= 0;
   }
+
+  // True if both ranges share at least one day (both ends included): 01/01-31/03 and 01/04-30/06 do not.
+  overlaps(other: DateRange): boolean {
+    return this.start.compareTo(other.end) <= 0 && other.start.compareTo(this.end) <= 0;
+  }
 }

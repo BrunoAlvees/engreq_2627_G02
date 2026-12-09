@@ -70,6 +70,12 @@ const notDraft = () =>
 const notificationsNotReady = () =>
   new DomainError(409, 'NOTIFICATIONS_NOT_READY', 'the producers cannot be notified yet (US2 step 5b), so the period cannot be opened');
 
+// Decision Q-US2-3 (Liane, 09/12): the periods of one AMAP follow each other and never share a day, so that
+// "the previous period" (US5 balances) and the period of a delivery (US7 KPIs) are always one. Back-to-back
+// periods (one ends 31/03, the next starts 01/04) are allowed; other AMAPs are not affected (NFR-22).
+const periodOverlap = (other: SubscriptionPeriod) =>
+  new DomainError(409, 'PERIOD_OVERLAP', `the AMAP already has a period from ${other.dates.start.toDisplay()} to ${other.dates.end.toDisplay()} on some of these days`);
+
 export const duplicateDeliveryDate = (date: CalendarDate) =>
   new DomainError(409, 'DUPLICATE_DELIVERY_DATE', `the period already has a delivery on ${date.toDisplay()}`);
 
@@ -101,6 +107,7 @@ export class SubscriptionPeriodService {
   async createPeriod(amapId: string, input: SubscriptionPeriodInput): Promise<SubscriptionPeriod> {
     await this.amap(amapId);
     const dates = DateRange.of(CalendarDate.parse(input.start, 'start'), CalendarDate.parse(input.end, 'end'));
+    await this.refuseOverlap(amapId, dates);
     return this.repo.addPeriod({ id: randomUUID(), amapId, dates, status: 'DRAFT', deliveryDates: [] });
   }
 
@@ -116,6 +123,7 @@ export class SubscriptionPeriodService {
     if (outside) {
       throw invalid('DATE_OUTSIDE_PERIOD', `the delivery date ${outside.date.toDisplay()} would be outside the period ${dates.start.toDisplay()} to ${dates.end.toDisplay()}`);
     }
+    await this.refuseOverlap(period.amapId, dates, id);
     if (!(await this.repo.updatePeriodDates(id, dates))) throw notDraft();
     return this.getPeriod(id);
   }
@@ -196,6 +204,12 @@ export class SubscriptionPeriodService {
       }
     }
     return { period: opened, notifications };
+  }
+
+  // Q-US2-3: no two periods of the same AMAP share a day (the period being changed is left out).
+  private async refuseOverlap(amapId: string, dates: DateRange, exceptId?: string): Promise<void> {
+    const other = (await this.repo.listPeriods(amapId)).find((p) => p.id !== exceptId && p.dates.overlaps(dates));
+    if (other) throw periodOverlap(other);
   }
 
   private async draftPeriod(id: string): Promise<SubscriptionPeriod> {

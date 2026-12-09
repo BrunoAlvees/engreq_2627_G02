@@ -29,13 +29,13 @@ Activities left to right in the order of the story; tasks below each activity; h
 
 | | 1. Define the period *(AMAP Manager)* | 2. Plan the deliveries *(AMAP Manager)* | 3. Start the process *(AMAP Manager)* | 4. Get the notice *(Producer)* |
 |---|---|---|---|---|
-| **MVP** | Create a period with start and end dates (created as draft) · see the AMAP's periods | Add delivery dates inside the period · remove a date while the period is a draft | Open the period (draft → open) | Receive an email with the period and its delivery dates (active producers of the AMAP) · the notification is recorded |
+| **MVP** | Create a period with start and end dates (created as draft) · see the AMAP's periods · periods of one AMAP do not overlap (Q-US2-3) | Add delivery dates inside the period · remove a date while the period is a draft | Open the period (draft → open) | Receive an email with the period and its delivery dates (active producers of the AMAP) · the notification is recorded |
 | **MVI1** | Shortcut for the length ("6 months") that fills in the end date · change the start and end while it is a draft | Change dates after the period opens, with a "date change" notice to the producers (SRS FR-35) | — | See past notifications in the app (SRS, use case FR-35) |
 | **MVI2** | — | Suggest the dates from the AMAP's distribution weekday (e.g. every Tuesday; SRS FR-24) | — | Push notifications and the choice of channel (NFR-15, FR-38) |
-| **Backlog** | Rule for overlapping periods (open question Q-US2-3) | Several pick-up points per date (FR-24, *Could*) · one-off changes to the distribution slot (e.g. public holidays, FR-24) | — | WhatsApp notifications (NFR-15, *Could*) |
+| **Backlog** | — | Several pick-up points per date (FR-24, *Could*) · one-off changes to the distribution slot (e.g. public holidays, FR-24) | — | WhatsApp notifications (NFR-15, *Could*) |
 
 **Exceptions and details explored (TP6, "Explore"):** end date on or before the start date · a delivery
-date outside the period · the same date added twice · an unknown AMAP · opening a period twice · a
+date outside the period · the same date added twice · a period that shares days with another period of the same AMAP · an unknown AMAP · opening a period twice · a
 failed email (recorded, SRS use case FR-35).
 
 **Outcome of the MVP slice:** at the end of Sprint 1, an AMAP Manager can set up a period with its
