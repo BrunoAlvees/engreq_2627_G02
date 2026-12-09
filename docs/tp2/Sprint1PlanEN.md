@@ -110,7 +110,7 @@ Sprint 2), login and roles beyond choosing the persona on the screen (T6).
 | T3 | TP2 domain model: glossary classes with the same names, basket broken down into products, static model (recommendations 1–4) | —         | Bruno        | 05/12 | Done (validated with the lecturer on 02/12)                        |
 | T4 | Component diagram                                                                                                             | D5, D6     | Liane        | 08/12 | To do                                                              |
 | T5 | Set up the code project (structure, database, automated tests)                                                                | D5, D9     | Bruno        | 05/12 | Done (03/12, [app/](../../app/README.md))                           |
-| T6 | Authentication and roles (Producer, Co-producer, AMAP Manager), needed for the authorisations in the diagrams                 | T5         | João        | 06/12 | To do                                                              |
+| T6 | Authentication and roles (Producer, Co-producer, AMAP Manager), needed for the authorisations in the diagrams                 | T5         | Bruno (taken over on 09/12; João told) | 06/12 | Done in branch `t6-authentication` (09/12): sign-in, roles, access rules, account script; see [t6-authentication.md](../../_bmad-output/implementation-artifacts/t6-authentication.md) |
 
 ### 3.2 User story implementation
 

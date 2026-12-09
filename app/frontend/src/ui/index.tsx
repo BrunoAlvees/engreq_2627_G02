@@ -1,8 +1,9 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext } from 'react'
 import { BarChart3, CalendarDays, ClipboardList, Euro, ShoppingBasket, Truck } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
+import { ShellSession } from './shellSession.ts'
 import './ui.css'
 
 export type Role = 'producer' | 'manager' | 'coproducer'
@@ -32,6 +33,7 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
 }
 
 const SOON: Record<Lang, string> = { pt: 'em breve', en: 'soon' }
+const SIGN_OUT: Record<Lang, string> = { pt: 'Sair', en: 'Sign out' }
 
 // Without onNavigate, a menu item opens its screen's address (path); the /ui style guide passes its own.
 export function AppShell(props: {
@@ -39,6 +41,7 @@ export function AppShell(props: {
   user: { name: string; detail: string }; children: ReactNode
 }) {
   const { lang } = useLanguage()
+  const session = useContext(ShellSession)
   const navigate = (item: NavItem) => {
     if (props.onNavigate) props.onNavigate(item.id)
     else if (item.path && item.id !== props.active) window.location.assign(item.path)
@@ -62,6 +65,7 @@ export function AppShell(props: {
           <span className="ui-avatar">{initials}</span>
           <div>{props.user.name}<small>{props.user.detail}</small></div>
         </div>
+        {session && <button className="ui-signout" onClick={session.signOut}>{SIGN_OUT[lang]}</button>}
       </aside>
       <main className="ui-main">{props.children}</main>
     </div>

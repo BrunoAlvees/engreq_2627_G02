@@ -1,0 +1,121 @@
+import { type NextFunction, type Request, type Response, Router } from 'express';
+import type { Actor, Authenticator, FarmPermission } from '../domain/access.js';
+import type { SubscriptionPeriodService } from '../domain/subscriptionPeriod.js';
+import type { SupplyService } from '../domain/supply.js';
+import { DomainError } from '../domain/types.js';
+import { sessionToken } from './cookies.js';
+
+// Task T6: who may call what. All the rules are here, in one table, so the report's activity diagrams (authorisations)
+// and the code say the same thing. Rules (TP1 NFR-04):
+// - without a session only the health check and login work (401 UNAUTHENTICATED);
+// - reading needs a session; Sprint 1 does not hide data between signed-in people yet (backlog: NFR-04 in full);
+// - creating AMAPs and farms: the FAIR administrator;
+// - a farm's catalogue (US1) and offers (US3): its FarmMembers whose FarmRoles allow it;
+// - an AMAP's periods, delivery dates, opening (US2) and producers (P6): its AMAPManagers;
+// - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR.
+// Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
+// must add its rule here.
+
+declare module 'express-serve-static-core' {
+  interface Request {
+    actor?: Actor;
+    authorised?: boolean; // a rule below allowed this change
+  }
+}
+
+type Rule = (actor: Actor, req: Request) => boolean | Promise<boolean>;
+
+export const can = {
+  farm: (actor: Actor, producerId: string, permission: FarmPermission) =>
+    actor.farms.some((f) => f.producerId === producerId && f.permissions.includes(permission)),
+  anyFarm: (actor: Actor, permission: FarmPermission) => actor.farms.some((f) => f.permissions.includes(permission)),
+  manage: (actor: Actor, amapId: string) => actor.managedAmapIds.includes(amapId),
+};
+
+const forbidden = () => new DomainError(403, 'FORBIDDEN', 'You are not allowed to do this');
+const param = (req: Request, name: string) => String(req.params[name] ?? '');
+
+export function accessPolicy(deps: {
+  authenticator: Authenticator;
+  periods: SubscriptionPeriodService;
+  supplies: SupplyService;
+}): Router {
+  const router = Router();
+
+  // The AMAP of a period, for the rules on /subscription-periods/:id. Unknown period: let the route answer 404.
+  const managesPeriodAmap: Rule = async (actor, req) => {
+    try {
+      const period = await deps.periods.getPeriod(param(req, 'id'));
+      return can.manage(actor, period.amapId);
+    } catch (e) {
+      if (e instanceof DomainError && e.status === 404) return true;
+      throw e;
+    }
+  };
+  const admin: Rule = (actor) => actor.fairAdministrator;
+  const farm =
+    (permission: FarmPermission): Rule =>
+    (actor, req) =>
+      can.farm(actor, param(req, 'producerId'), permission);
+  const managesAmap: Rule = (actor, req) => can.manage(actor, param(req, 'amapId'));
+  const farmContact: Rule = async (actor, req) => {
+    const producerId = param(req, 'producerId');
+    if (actor.fairAdministrator || can.farm(actor, producerId, 'MEMBERS')) return true;
+    try {
+      const amaps = await deps.supplies.amapsOf(producerId);
+      return amaps.some((a) => can.manage(actor, a.amap.id));
+    } catch (e) {
+      if (e instanceof DomainError && e.status === 404) return true;
+      throw e;
+    }
+  };
+
+  // 1. Who is calling: the session cookie gives the actor; without it, only the public routes.
+  router.use(async (req: Request, _res: Response, next: NextFunction) => {
+    req.actor = await deps.authenticator.actorFor(sessionToken(req));
+    const isPublic =
+      req.path === '/health' || req.path.startsWith('/health/') || (req.method === 'POST' && req.path === '/sessions');
+    if (!req.actor && !isPublic) throw new DomainError(401, 'UNAUTHENTICATED', 'Sign in first');
+    next();
+  });
+
+  // 2. What they may change.
+  const rule = (method: 'post' | 'put' | 'patch' | 'delete', path: string, check: Rule) =>
+    router[method](path, async (req: Request, _res: Response, next: NextFunction) => {
+      if (!(await check(req.actor as Actor, req))) throw forbidden();
+      req.authorised = true;
+      next();
+    });
+
+  rule('delete', '/sessions/current', () => true);
+  rule('post', '/amaps', admin);
+  rule('post', '/producers', admin);
+  rule('patch', '/producers/:producerId', farmContact);
+
+  rule('post', '/product-families', (a) => a.fairAdministrator || can.anyFarm(a, 'CATALOGUE'));
+  rule('post', '/product-types', (a) => a.fairAdministrator || can.anyFarm(a, 'CATALOGUE'));
+  for (const kind of ['products', 'simple-offers', 'baskets']) {
+    rule('post', `/producers/:producerId/${kind}`, farm('CATALOGUE'));
+    rule('put', `/producers/:producerId/${kind}/:id`, farm('CATALOGUE'));
+  }
+  rule('post', '/producers/:producerId/period-offers', farm('OFFER'));
+  rule('put', '/producers/:producerId/period-offers/:id', farm('OFFER'));
+
+  rule('post', '/amaps/:amapId/subscription-periods', managesAmap);
+  rule('patch', '/subscription-periods/:id', managesPeriodAmap);
+  rule('delete', '/subscription-periods/:id', managesPeriodAmap);
+  rule('post', '/subscription-periods/:id/delivery-dates', managesPeriodAmap);
+  rule('delete', '/subscription-periods/:id/delivery-dates/:dateId', managesPeriodAmap);
+  rule('post', '/subscription-periods/:id/opening', managesPeriodAmap);
+  rule('put', '/amaps/:amapId/producers/:producerId', managesAmap);
+
+  // 3. Changes without a rule are refused (login is public).
+  router.use((req: Request, _res: Response, next: NextFunction) => {
+    const reading = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
+    const login = req.method === 'POST' && req.path === '/sessions';
+    if (!reading && !login && !req.authorised) throw forbidden();
+    next();
+  });
+
+  return router;
+}

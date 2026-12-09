@@ -9,6 +9,7 @@ import { InMemoryCatalogueRepository } from '../src/repositories/inMemoryCatalog
 import { InMemoryPeriodOfferRepository } from '../src/repositories/inMemoryPeriodOfferRepository.js';
 import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemorySubscriptionPeriodRepository.js';
 import { InMemorySupplyRepository } from '../src/repositories/inMemorySupplyRepository.js';
+import { openAccess } from './openAccess.js';
 
 // US3: "As a Producer I want to create the offer of products in the subscription period defined by the AMAP
 // management: choose the delivery dates, choose from my catalogue which products I deliver and on which dates,
@@ -80,6 +81,7 @@ beforeEach(async () => {
   const email = { send: async () => {} };
   offerService = new PeriodOfferService(new InMemoryPeriodOfferRepository(), catalogueRepository, periodRepository, supplyRepository);
   app = createApp({
+    authenticator: openAccess,
     catalogue: new CatalogueService(catalogueRepository),
     periods: new SubscriptionPeriodService(periodRepository, directory, email),
     periodOffers: offerService,

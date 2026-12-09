@@ -53,7 +53,7 @@ const pt = {
   newAmap: 'Nova AMAP',
   newAmapLabel: 'Criar AMAP (só para testes)',
   addAmap: 'Adicionar',
-  temporary: 'Provisório: enquanto não há início de sessão (T6), escolha aqui a AMAP com que quer trabalhar. Se ainda não existir, crie-a escrevendo o nome. Na app final, o gestor entra diretamente na sua AMAP e as AMAPs são autorizadas pelo administrador da plataforma.',
+  temporary: 'Só aparecem as AMAP que gere. As AMAP novas são criadas pelo administrador da FAIR.',
   closeMessage: 'Fechar mensagem',
   // Errors of the API, by code.
   err_INVALID_DATE: 'A data não é válida.',
@@ -88,6 +88,8 @@ const pt = {
   noActiveSuppliers: 'Nenhum produtor ativo nesta AMAP: ninguém será notificado.',
   err_INVALID_EMAIL: 'O email não é válido.',
   err_INVALID_ACTIVE: 'Estado inválido.',
+  err_UNAUTHENTICATED: 'A sessão terminou. Recarregue a página e entre de novo.',
+  err_FORBIDDEN: 'Não tem permissão para fazer isto.',
   err_UNKNOWN: 'Ocorreu um erro. Tente novamente.',
 }
 
@@ -145,7 +147,7 @@ const en: Record<Key, string> = {
   newAmap: 'New AMAP',
   newAmapLabel: 'Create an AMAP (for testing only)',
   addAmap: 'Add',
-  temporary: 'Temporary: until sign-in exists (T6), choose here the AMAP you want to work with. If it does not exist yet, create it by typing its name. In the final app, the manager goes straight to their AMAP and AMAPs are authorised by the platform administrator.',
+  temporary: 'Only the AMAPs you manage are shown. New AMAPs are created by the FAIR administrator.',
   closeMessage: 'Close message',
   err_INVALID_DATE: 'The date is not valid.',
   err_INVALID_DATE_RANGE: 'The end date must be after the start date.',
@@ -179,6 +181,8 @@ const en: Record<Key, string> = {
   noActiveSuppliers: 'No active producer in this AMAP: nobody will be notified.',
   err_INVALID_EMAIL: 'The email is not valid.',
   err_INVALID_ACTIVE: 'Invalid status.',
+  err_UNAUTHENTICATED: 'Your session has ended. Reload the page and sign in again.',
+  err_FORBIDDEN: 'You are not allowed to do this.',
   err_UNKNOWN: 'Something went wrong. Try again.',
 }
 

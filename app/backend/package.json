@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "accounts:create": "tsx src/scripts/createAccounts.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

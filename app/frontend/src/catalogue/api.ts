@@ -69,6 +69,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   producers: () => call<Producer[]>('GET', '/producers'),
+  // The AMAPs a farm supplies, with whether it is active there (P6); the offer screen (US3) uses it.
+  amapsOf: (producerId: string) =>
+    call<{ amap: { id: string; name: string }; active: boolean }[]>('GET', `/producers/${producerId}/amaps`),
   createProducer: (name: string) => call<Producer>('POST', '/producers', { name }),
   families: () => call<ProductFamily[]>('GET', '/product-families'),
   createFamily: (name: string) => call<ProductFamily>('POST', '/product-families', { name }),

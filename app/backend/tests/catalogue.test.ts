@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { openAccess } from './openAccess.js';
 
 // US1: "As a Producer I want to define the catalogue of products I produce, with name, short
 // description, photo, reference price and delivery units. A product may be simple or composite."
@@ -32,7 +33,7 @@ async function newSimpleOffer(pid: string, productId: string, packaging = { amou
 }
 
 beforeEach(async () => {
-  app = createApp();
+  app = createApp({ authenticator: openAccess });
   producerId = await newProducer();
   const family = await post('/api/product-families', { name: 'Vegetables' });
   typeId = (await post('/api/product-types', { name: 'Tubers', familyId: family.body.id })).body.id;
