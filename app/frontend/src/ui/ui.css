@@ -1,6 +1,19 @@
 /* Base components. Class names start with "ui-". */
-.ui-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
-.ui-sidebar { background: var(--green-900); color: var(--cream-50); display: flex; flex-direction: column; padding: 24px 18px; gap: 24px; }
+.ui-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; transition: grid-template-columns 0.15s ease; }
+/* The menu stays the height of the window while the page scrolls (Bruno, 09/12). */
+.ui-sidebar { background: var(--green-900); color: var(--cream-50); display: flex; flex-direction: column; padding: 24px 18px; gap: 24px;
+  position: sticky; top: 0; height: 100vh; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; }
+.ui-sidebar-toggle { align-self: flex-end; width: 44px; height: 44px; margin: -12px 0 -12px; border-radius: 12px; border: 0; background: none; color: var(--cream-50); opacity: 0.8; cursor: pointer; display: grid; place-items: center; }
+.ui-sidebar-toggle:hover { background: var(--green-800); opacity: 1; }
+/* Collapsed: only the icons; each name shows as a tooltip. */
+.ui-shell.is-collapsed { grid-template-columns: 80px 1fr; }
+.ui-shell.is-collapsed .ui-sidebar { padding: 24px 12px; align-items: center; }
+.ui-shell.is-collapsed .ui-label { display: none; }
+.ui-shell.is-collapsed .ui-sidebar-toggle { align-self: center; }
+.ui-shell.is-collapsed .ui-nav { width: 100%; }
+.ui-shell.is-collapsed .ui-nav button { justify-content: center; padding: 12px 0; }
+.ui-shell.is-collapsed .ui-user { padding: 0; background: none; justify-content: center; }
+.ui-shell.is-collapsed .ui-signout { align-self: center; padding: 8px; }
 .ui-brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-title); font-weight: 700; font-size: 22px; color: var(--cream-50); }
 /* Logo of the TP1 mockups (public/logo.png). */
 .ui-brand-logo { width: 44px; height: 44px; border-radius: 12px; background: var(--cream-50); }
@@ -14,7 +27,8 @@
 .ui-user { margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--green-800); }
 .ui-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--cream-50); color: var(--green-900); display: grid; place-items: center; font-weight: 700; }
 .ui-user small { display: block; opacity: 0.8; }
-.ui-signout { align-self: flex-start; background: none; border: 0; color: var(--cream-50); opacity: 0.8; cursor: pointer; padding: 4px 14px; text-decoration: underline; font: inherit; }
+.ui-signout { align-self: flex-start; display: flex; align-items: center; gap: 8px; background: none; border: 0; color: var(--cream-50); opacity: 0.8; cursor: pointer; padding: 4px 14px; text-decoration: underline; font: inherit; }
+.ui-shell:not(.is-collapsed) .ui-signout-icon { display: none; }
 .ui-signout:hover { opacity: 1; }
 .ui-main { padding: 40px 44px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 
@@ -66,7 +80,14 @@
 .ui-notice-error { background: var(--red-100); color: var(--red-700); }
 
 @media (max-width: 860px) {
-  .ui-shell { grid-template-columns: 1fr; }
+  .ui-shell, .ui-shell.is-collapsed { grid-template-columns: 1fr; }
+  /* Phone: the menu is the bar at the top, always with its names; no collapse button, not fixed. */
+  .ui-sidebar, .ui-shell.is-collapsed .ui-sidebar { position: static; height: auto; overflow: visible; align-items: stretch; padding: 14px 16px; }
+  .ui-sidebar-toggle { display: none; }
+  .ui-shell.is-collapsed .ui-label { display: initial; }
+  .ui-shell.is-collapsed .ui-nav button { justify-content: flex-start; padding: 12px 14px; }
+  .ui-shell.is-collapsed .ui-signout { align-self: flex-start; padding: 4px 14px; }
+  .ui-signout-icon { display: none; }
   /* min-width: 0, so the menu row scrolls instead of widening the page (Liane, 07/12). */
   .ui-sidebar { padding: 14px 16px; gap: 12px; min-width: 0; }
   /* One column on a phone: two columns of at least 380 px do not fit (Liane, 07/12). */

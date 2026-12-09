@@ -1,7 +1,7 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext } from 'react'
-import { BarChart3, Building2, CalendarDays, ClipboardList, Euro, ShoppingBasket, Truck } from 'lucide-react'
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useState } from 'react'
+import { BarChart3, Building2, CalendarDays, ClipboardList, Euro, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingBasket, Truck } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import { ShellSession } from './shellSession.ts'
 import './ui.css'
@@ -38,6 +38,31 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
 
 const SOON: Record<Lang, string> = { pt: 'em breve', en: 'soon' }
 const SIGN_OUT: Record<Lang, string> = { pt: 'Sair', en: 'Sign out' }
+const EXPAND: Record<Lang, string> = { pt: 'Abrir o menu', en: 'Open the menu' }
+const COLLAPSE: Record<Lang, string> = { pt: 'Recolher o menu', en: 'Collapse the menu' }
+
+// The menu starts collapsed to its icons and opens only when wanted (Bruno, 09/12); the choice is kept in the
+// browser. It stays the height of the window while the page scrolls. On a phone it is the bar at the top.
+const SIDEBAR_KEY = 'fairamap.sidebar'
+function useSidebarOpen(): [boolean, () => void] {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === 'open'
+    } catch {
+      return false
+    }
+  })
+  const toggle = () =>
+    setOpen((o) => {
+      try {
+        localStorage.setItem(SIDEBAR_KEY, o ? 'closed' : 'open')
+      } catch {
+        // private mode: the choice lasts until the page is closed
+      }
+      return !o
+    })
+  return [open, toggle]
+}
 
 // Without onNavigate, a menu item opens its screen's address (path); the /ui style guide passes its own.
 export function AppShell(props: {
@@ -51,25 +76,42 @@ export function AppShell(props: {
     else if (item.path && item.id !== props.active) window.location.assign(item.path)
   }
   const initials = props.user.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  const [open, toggle] = useSidebarOpen()
   return (
-    <div className="ui-shell">
+    <div className={`ui-shell ${open ? '' : 'is-collapsed'}`}>
       <aside className="ui-sidebar">
-        <div className="ui-brand"><img className="ui-brand-logo" src="/logo.png" alt="" width={44} height={44} />FAIR-AMAP</div>
-        <nav className="ui-nav" aria-label={lang === 'pt' ? 'Menu principal' : 'Main menu'}>
-          {NAV[props.role].items.map((item) => (
-            <button key={item.id} className={item.id === props.active ? 'is-active' : undefined}
-              aria-current={item.id === props.active ? 'page' : undefined}
-              disabled={!props.onNavigate && !item.path} onClick={() => navigate(item)}>
-              <span aria-hidden>{item.icon}</span>{item.label[lang]}
-              {!props.onNavigate && !item.path && <small className="ui-nav-soon">{SOON[lang]}</small>}
-            </button>
-          ))}
-        </nav>
-        <div className="ui-user">
-          <span className="ui-avatar">{initials}</span>
-          <div>{props.user.name}<small>{props.user.detail}</small></div>
+        <div className="ui-brand">
+          <img className="ui-brand-logo" src="/logo.png" alt="" width={44} height={44} />
+          <span className="ui-label">FAIR-AMAP</span>
         </div>
-        {session && <button className="ui-signout" onClick={session.signOut}>{SIGN_OUT[lang]}</button>}
+        <button className="ui-sidebar-toggle" onClick={toggle} aria-expanded={open}
+          aria-label={open ? COLLAPSE[lang] : EXPAND[lang]} title={open ? COLLAPSE[lang] : EXPAND[lang]}>
+          {open ? <PanelLeftClose size={20} aria-hidden /> : <PanelLeftOpen size={20} aria-hidden />}
+        </button>
+        <nav className="ui-nav" aria-label={lang === 'pt' ? 'Menu principal' : 'Main menu'}>
+          {NAV[props.role].items.map((item) => {
+            const soon = !props.onNavigate && !item.path
+            // collapsed, the name is the tooltip and the accessible name of the icon button
+            const title = soon ? `${item.label[lang]} (${SOON[lang]})` : item.label[lang]
+            return (
+              <button key={item.id} className={item.id === props.active ? 'is-active' : undefined}
+                aria-current={item.id === props.active ? 'page' : undefined} title={open ? undefined : title}
+                disabled={soon} onClick={() => navigate(item)}>
+                <span aria-hidden>{item.icon}</span><span className="ui-label">{item.label[lang]}</span>
+                {soon && <small className="ui-nav-soon ui-label">{SOON[lang]}</small>}
+              </button>
+            )
+          })}
+        </nav>
+        <div className="ui-user" title={open ? undefined : `${props.user.name} · ${props.user.detail}`}>
+          <span className="ui-avatar">{initials}</span>
+          <div className="ui-label">{props.user.name}<small>{props.user.detail}</small></div>
+        </div>
+        {session && (
+          <button className="ui-signout" onClick={session.signOut} title={open ? undefined : SIGN_OUT[lang]}>
+            <LogOut size={18} aria-hidden className="ui-signout-icon" /><span className="ui-label">{SIGN_OUT[lang]}</span>
+          </button>
+        )}
       </aside>
       <main className="ui-main">{props.children}</main>
     </div>
