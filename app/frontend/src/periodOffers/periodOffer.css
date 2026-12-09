@@ -1,0 +1,21 @@
+/* US3 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.offer-hint { color: var(--muted); margin: 0 0 14px; }
+.offer-inline { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.offer-inline .ui-field { flex: 1; min-width: 180px; }
+.offer-cell { text-align: center; }
+.offer-cell input { width: 18px; height: 18px; accent-color: var(--green-700); cursor: pointer; }
+.offer-option { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
+.offer-option .ui-field { min-width: 160px; }
+.offer-option .ui-field:first-child { flex: 1; }
+.offer-instalments { align-self: center; min-width: 120px; color: var(--muted); }
+.offer-save { display: flex; justify-content: flex-end; margin: 4px 0 24px; }
+
+/* Error message fixed at the bottom of the screen, so it is seen wherever the action was. */
+.offer-toast { position: fixed; right: 24px; bottom: 24px; z-index: 10; max-width: min(440px, calc(100vw - 48px)); box-shadow: 0 6px 24px rgba(31, 51, 20, 0.15); border-radius: var(--radius); }
+.offer-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
+.offer-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }
+
+/* Phone width: same fix as the US2 screen (the sidebar menu widens the page). */
+@media (max-width: 860px) {
+  .ui-sidebar { min-width: 0; }
+}

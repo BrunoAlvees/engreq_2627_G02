@@ -27,6 +27,7 @@ model Producer {
   products     Product[]
   simpleOffers SimpleOffer[]
   baskets      Basket[]
+  periodOffers PeriodOffer[]
 }
 
 model ProductFamily {
@@ -60,26 +61,28 @@ model Product {
 
 // SimpleOffer = one product in one packaging, with a reference price in euro cents.
 model SimpleOffer {
-  id                  String   @id
+  id                  String            @id
   producerId          String
   productId           String
-  packagingAmount     Decimal  @db.Decimal(12, 3)
+  packagingAmount     Decimal           @db.Decimal(12, 3)
   packagingUnit       Unit
   referencePriceCents Int
-  producer            Producer @relation(fields: [producerId], references: [id])
-  product             Product  @relation(fields: [productId], references: [id])
+  producer            Producer          @relation(fields: [producerId], references: [id])
+  product             Product           @relation(fields: [productId], references: [id])
+  periodOfferLines    PeriodOfferLine[]
 }
 
 // Basket = composite offer; its composition is a list of lines (Product x quantity, e.g. 2 kg of potato).
 model Basket {
-  id                  String       @id
+  id                  String            @id
   producerId          String
   name                String
   description         String
   photoUrl            String
   referencePriceCents Int
-  producer            Producer     @relation(fields: [producerId], references: [id])
+  producer            Producer          @relation(fields: [producerId], references: [id])
   composition         BasketLine[]
+  periodOfferLines    PeriodOfferLine[]
 }
 
 model BasketLine {
@@ -117,14 +120,66 @@ model SubscriptionPeriod {
   status        SubscriptionPeriodStatus @default(DRAFT)
   amap          AMAP                     @relation(fields: [amapId], references: [id])
   deliveryDates DeliveryDate[]
+  periodOffers  PeriodOffer[]
 }
 
 // A delivery date inside its period; a period cannot have the same date twice (US2, AC3).
 model DeliveryDate {
-  id       String             @id
-  periodId String
-  date     DateTime           @db.Date
-  period   SubscriptionPeriod @relation(fields: [periodId], references: [id])
+  id        String                @id
+  periodId  String
+  date      DateTime              @db.Date
+  period    SubscriptionPeriod    @relation(fields: [periodId], references: [id])
+  lineDates PeriodOfferLineDate[]
 
   @@unique([periodId, date])
+}
+
+// ---- US3: producer offer in a subscription period -----------------------------------------------
+
+// What one producer offers in one subscription period (domain model D7); one per producer and period.
+model PeriodOffer {
+  id             String             @id
+  producerId     String
+  periodId       String
+  producer       Producer           @relation(fields: [producerId], references: [id])
+  period         SubscriptionPeriod @relation(fields: [periodId], references: [id])
+  lines          PeriodOfferLine[]
+  paymentOptions PaymentOption[]
+
+  @@unique([producerId, periodId])
+}
+
+// One catalogue item on some delivery dates. Exactly one of simpleOfferId / basketId is set (CHECK in the migration).
+model PeriodOfferLine {
+  id            String                @id
+  periodOfferId String
+  simpleOfferId String?
+  basketId      String?
+  // order in which the producer sent the lines (code review P1: ids are random, so they cannot give the order)
+  position      Int                   @default(0)
+  periodOffer   PeriodOffer           @relation(fields: [periodOfferId], references: [id], onDelete: Cascade)
+  simpleOffer   SimpleOffer?          @relation(fields: [simpleOfferId], references: [id])
+  basket        Basket?               @relation(fields: [basketId], references: [id])
+  dates         PeriodOfferLineDate[]
+}
+
+model PeriodOfferLineDate {
+  lineId         String
+  deliveryDateId String
+  line           PeriodOfferLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  deliveryDate   DeliveryDate    @relation(fields: [deliveryDateId], references: [id])
+
+  @@id([lineId, deliveryDateId])
+}
+
+// How the co-producer can pay (domain model D14): the producer's own wording of the method and the number of
+// instalments (1 = in full). No fixed list (client question Q2).
+model PaymentOption {
+  id            String      @id
+  periodOfferId String
+  method        String
+  instalments   Int
+  // order in which the producer sent the options (code review P1)
+  position      Int         @default(0)
+  periodOffer   PeriodOffer @relation(fields: [periodOfferId], references: [id], onDelete: Cascade)
 }
