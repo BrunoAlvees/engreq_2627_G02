@@ -29,7 +29,7 @@ const toOffer = (r: Row): PeriodOffer => ({
       deliveryDateIds: [...l.dates].sort((a, b) => a.deliveryDate.date.getTime() - b.deliveryDate.date.getTime()).map((d) => d.deliveryDateId),
     }),
   ),
-  paymentOptions: r.paymentOptions.map((p): PaymentOption => ({ id: p.id, method: p.method, instalments: p.instalments })),
+  paymentOptions: r.paymentOptions.map((p): PaymentOption => ({ id: p.id, schedule: p.schedule, instalments: p.instalments })),
 });
 
 // Lines and options are written with the offer. The line's own id is generated here (it is never shown).

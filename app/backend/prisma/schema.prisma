@@ -219,10 +219,18 @@ model PeriodOfferLineDate {
 
 // How the co-producer can pay (domain model D14): the producer's own wording of the method and the number of
 // instalments (1 = in full). No fixed list (client question Q2).
+// When the co-producer pays (D14, decided 09/12): in full before the first delivery, monthly in instalments, or at
+// each delivery. The means of payment belongs to the platform's payment provider (client, 10/11).
+enum PaymentSchedule {
+  UPFRONT
+  MONTHLY
+  PER_DELIVERY
+}
+
 model PaymentOption {
   id            String      @id
   periodOfferId String
-  method        String
+  schedule      PaymentSchedule // when the co-producer pays (Bruno, 09/12: replaces the free-text method)
   instalments   Int
   // order in which the producer sent the options (code review P1)
   position      Int         @default(0)

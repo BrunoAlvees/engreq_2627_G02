@@ -34,7 +34,7 @@ let offerService: PeriodOfferService; // the same service as the app's, to start
 const post = (path: string, body: unknown) => request(app).post(path).send(body as object);
 const put = (path: string, body: unknown) => request(app).put(path).send(body as object);
 
-const IN_FULL = { method: 'MB Way', instalments: 1 };
+const IN_FULL = { schedule: 'UPFRONT', instalments: 1 };
 
 // A catalogue (US1): one simple offer and one basket for a producer.
 async function catalogueFor(pid: string, suffix: string) {
@@ -155,16 +155,17 @@ describe('AC2 catalogue items: the producer picks its own simple offers and bask
   });
 });
 
-describe('AC3 payment options: at least one, each with a method and a number of instalments (1 = in full)', () => {
+describe('AC3 payment options: at least one, each saying when the co-producer pays (upfront, monthly in instalments, at each delivery)', () => {
   it('accepts several options, in full and in instalments, and gives each an id', async () => {
     const res = await post(
       `/api/producers/${producerId}/period-offers`,
-      offerBody({ paymentOptions: [IN_FULL, { method: 'Bank transfer', instalments: 6 }] }),
+      offerBody({ paymentOptions: [IN_FULL, { schedule: 'MONTHLY', instalments: 6 }, { schedule: 'PER_DELIVERY' }] }),
     );
     expect(res.status).toBe(201);
     expect(res.body.paymentOptions).toEqual([
-      { id: expect.any(String), method: 'MB Way', instalments: 1 },
-      { id: expect.any(String), method: 'Bank transfer', instalments: 6 },
+      { id: expect.any(String), schedule: 'UPFRONT', instalments: 1 },
+      { id: expect.any(String), schedule: 'MONTHLY', instalments: 6 },
+      { id: expect.any(String), schedule: 'PER_DELIVERY', instalments: 1 },
     ]);
   });
 
@@ -174,18 +175,21 @@ describe('AC3 payment options: at least one, each with a method and a number of 
     expect(res.body.error.code).toBe('NO_PAYMENT_OPTION');
   });
 
-  it.each([[0], [-1], [1.5], ['3']])('refuses %s instalments', async (instalments) => {
-    const res = await post(`/api/producers/${producerId}/period-offers`, offerBody({ paymentOptions: [{ method: 'MB Way', instalments }] }));
+  it.each([[0], [-1], [1], [1.5], ['3']])('refuses %s monthly instalments (2 or more)', async (instalments) => {
+    const res = await post(`/api/producers/${producerId}/period-offers`, offerBody({ paymentOptions: [{ schedule: 'MONTHLY', instalments }] }));
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('INVALID_INSTALMENTS');
   });
 
-  it('refuses a blank method and the same option twice', async () => {
-    const blank = await post(`/api/producers/${producerId}/period-offers`, offerBody({ paymentOptions: [{ method: '  ', instalments: 1 }] }));
-    expect(blank.status).toBe(422);
+  it('refuses an unknown schedule, instalments when paying upfront, and the same option twice', async () => {
+    const unknown = await post(`/api/producers/${producerId}/period-offers`, offerBody({ paymentOptions: [{ schedule: 'MB Way', instalments: 1 }] }));
+    expect(unknown.status).toBe(422);
+    expect(unknown.body.error.code).toBe('INVALID_SCHEDULE');
+    const split = await post(`/api/producers/${producerId}/period-offers`, offerBody({ paymentOptions: [{ schedule: 'UPFRONT', instalments: 3 }] }));
+    expect(split.body.error.code).toBe('INVALID_INSTALMENTS');
     const twice = await post(
       `/api/producers/${producerId}/period-offers`,
-      offerBody({ paymentOptions: [IN_FULL, { method: 'mb way', instalments: 1 }] }),
+      offerBody({ paymentOptions: [IN_FULL, { schedule: 'UPFRONT' }] }),
     );
     expect(twice.body.error.code).toBe('DUPLICATE_PAYMENT_OPTION');
   });
@@ -291,7 +295,7 @@ describe('AC7 edit: while the period is open the producer changes its lines and 
     const created = (await post(`/api/producers/${producerId}/period-offers`, offerBody())).body;
     const res = await put(`/api/producers/${producerId}/period-offers/${created.id}`, {
       lines: [{ offerKind: 'composite', offerId: basket, deliveryDateIds: [dateIds[2]] }],
-      paymentOptions: [{ method: 'Cash at pick-up', instalments: 1 }, { method: 'Bank transfer', instalments: 3 }],
+      paymentOptions: [{ schedule: 'PER_DELIVERY', instalments: 1 }, { schedule: 'MONTHLY', instalments: 3 }],
     });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ id: created.id, periodId, producerId });
@@ -310,9 +314,9 @@ describe('AC7 edit: while the period is open the producer changes its lines and 
     expect(moved.status).toBe(422);
     expect(moved.body.error.code).toBe('INVALID_FIELD');
     // sending the offer back with its own period (as the body of a GET) is accepted
-    const same = await put(`/api/producers/${producerId}/period-offers/${created.id}`, offerBody({ paymentOptions: [{ method: 'Cash', instalments: 2 }] }));
+    const same = await put(`/api/producers/${producerId}/period-offers/${created.id}`, offerBody({ paymentOptions: [{ schedule: 'MONTHLY', instalments: 2 }] }));
     expect(same.status).toBe(200);
-    expect(same.body.paymentOptions).toMatchObject([{ method: 'Cash', instalments: 2 }]);
+    expect(same.body.paymentOptions).toMatchObject([{ schedule: 'MONTHLY', instalments: 2 }]);
   });
 
   it('does not let a producer edit another producer\'s offer (404)', async () => {

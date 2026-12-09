@@ -10,11 +10,14 @@ export interface PeriodOfferLine {
   offerId: string
   deliveryDateIds: string[]
 }
+// When the co-producer pays (D14, 09/12): in full before the first delivery, monthly in instalments, or at each delivery.
+export type PaymentSchedule = 'UPFRONT' | 'MONTHLY' | 'PER_DELIVERY'
 export interface PaymentOption {
   id: string
-  method: string
-  instalments: number // 1 = paid in full
+  schedule: PaymentSchedule
+  instalments: number // MONTHLY: how many; otherwise 1
 }
+export type PaymentOptionInput = Omit<PaymentOption, 'id'>
 export interface PeriodOffer {
   id: string
   producerId: string
@@ -25,7 +28,7 @@ export interface PeriodOffer {
 // What the producer sends: the options have no id yet.
 export interface PeriodOfferInput {
   lines: PeriodOfferLine[]
-  paymentOptions: { method: string; instalments: number }[]
+  paymentOptions: PaymentOptionInput[]
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {

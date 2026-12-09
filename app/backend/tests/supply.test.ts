@@ -215,7 +215,7 @@ describe('US3 with P6: only an active supplier of the AMAP can make or change an
   const offerBody = () => ({
     periodId,
     lines: [{ offerKind: 'simple', offerId: simpleOffer, deliveryDateIds: [dateId] }],
-    paymentOptions: [{ method: 'MB Way', instalments: 1 }],
+    paymentOptions: [{ schedule: 'UPFRONT', instalments: 1 }],
   });
 
   beforeEach(async () => {

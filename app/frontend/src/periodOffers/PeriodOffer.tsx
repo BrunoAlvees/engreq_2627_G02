@@ -4,7 +4,7 @@ import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { api as catalogueApi, type Catalogue, type Producer } from '../catalogue/api.ts'
 import { type AMAP, api as periodsApi, periodName, type SubscriptionPeriod, weekday } from '../subscriptionPeriods/api.ts'
 import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, TextField, formatDate, formatMoney } from '../ui'
-import { api, ApiError, type PeriodOffer as Offer } from './api.ts'
+import { api, ApiError, type PaymentOptionInput, type PeriodOffer as Offer } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './periodOffer.css'
 import { farmsWith } from '../session/api.ts'
@@ -12,11 +12,15 @@ import { useSession } from '../session/SessionContext.ts'
 
 // What the producer ticks: for each catalogue item ("simple:<id>" or "composite:<id>"), the delivery dates.
 type Selection = Record<string, string[]>
-// Payment options being edited: instalments stay text while typing.
-interface OptionRow {
-  method: string
-  instalments: string
+// When the co-producer can pay (D14, decided by Bruno 09/12): the producer ticks the schedules it accepts; for
+// monthly payment, the number of instalments stays text while typing.
+interface Payment {
+  upfront: boolean
+  monthly: boolean
+  monthlyInstalments: string
+  perDelivery: boolean
 }
+const noPayment: Payment = { upfront: false, monthly: false, monthlyInstalments: '6', perDelivery: false }
 
 const keyOf = (kind: string, id: string) => `${kind}:${id}`
 const emptyCatalogue: Catalogue = { products: [], simple: [], composite: [] }
@@ -28,6 +32,15 @@ const emptyCatalogue: Catalogue = { products: [], simple: [], composite: [] }
 // Redesign (Bruno, 09/12): the choices only show when there is a choice (one farm, one AMAP or one open period are
 // taken directly); each catalogue item is a row with its delivery dates as buttons instead of a wide table; a bar at
 // the bottom sums up the offer and saves it. Same data and same requests as before (Leonor's US3).
+// What is sent: one PaymentOption per ticked schedule.
+function paymentOptions(p: Payment): PaymentOptionInput[] {
+  const options: PaymentOptionInput[] = []
+  if (p.upfront) options.push({ schedule: 'UPFRONT', instalments: 1 })
+  if (p.monthly) options.push({ schedule: 'MONTHLY', instalments: Number(p.monthlyInstalments) })
+  if (p.perDelivery) options.push({ schedule: 'PER_DELIVERY', instalments: 1 })
+  return options
+}
+
 export default function PeriodOffer() {
   const { lang } = useLanguage()
   const t = useT(messages)
@@ -42,7 +55,7 @@ export default function PeriodOffer() {
   const [catalogue, setCatalogue] = useState<Catalogue>(emptyCatalogue)
   const [offer, setOffer] = useState<Offer>()
   const [selection, setSelection] = useState<Selection>({})
-  const [options, setOptions] = useState<OptionRow[]>([{ method: '', instalments: '1' }])
+  const [payment, setPayment] = useState<Payment>(noPayment)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [broken, setBroken] = useState<string[]>([])
@@ -90,7 +103,7 @@ export default function PeriodOffer() {
   useEffect(() => {
     setOffer(undefined)
     setSelection({})
-    setOptions([{ method: '', instalments: '1' }])
+    setPayment(noPayment)
     if (!producerId || !periodId) return
     api
       .list(producerId, periodId)
@@ -98,7 +111,13 @@ export default function PeriodOffer() {
         if (!existing) return
         setOffer(existing)
         setSelection(Object.fromEntries(existing.lines.map((l) => [keyOf(l.offerKind, l.offerId), l.deliveryDateIds])))
-        setOptions(existing.paymentOptions.map((o) => ({ method: o.method, instalments: String(o.instalments) })))
+        const monthly = existing.paymentOptions.find((o) => o.schedule === 'MONTHLY')
+        setPayment({
+          upfront: existing.paymentOptions.some((o) => o.schedule === 'UPFRONT'),
+          monthly: !!monthly,
+          monthlyInstalments: String(monthly?.instalments ?? 6),
+          perDelivery: existing.paymentOptions.some((o) => o.schedule === 'PER_DELIVERY'),
+        })
       })
       .catch(setError)
   }, [producerId, periodId])
@@ -119,9 +138,9 @@ export default function PeriodOffer() {
     setSaved(false)
     setSelection((current) => ({ ...current, [key]: (current[key] ?? []).length === all.length ? [] : all }))
   }
-  const setOption = (i: number, change: Partial<OptionRow>) => {
+  const changePayment = (change: Partial<Payment>) => {
     setSaved(false)
-    setOptions((current) => current.map((o, j) => (j === i ? { ...o, ...change } : o)))
+    setPayment((current) => ({ ...current, ...change }))
   }
 
   const onSave = async () => {
@@ -136,7 +155,7 @@ export default function PeriodOffer() {
             const [offerKind, offerId] = key.split(':')
             return { offerKind: offerKind as 'simple' | 'composite', offerId, deliveryDateIds }
           }),
-        paymentOptions: options.map((o) => ({ method: o.method, instalments: Number(o.instalments) })),
+        paymentOptions: paymentOptions(payment),
       }
       setOffer(offer ? await api.update(producerId, offer.id, input) : await api.create(producerId, periodId, input))
       setSaved(true)
@@ -168,11 +187,10 @@ export default function PeriodOffer() {
   ]
   const dates = period?.deliveryDates ?? []
   const dateIds = dates.map((d) => d.id)
-  const instalmentsText = (n: number) => (n === 1 ? t('inFull') : t('nInstalments', { n }))
 
   const chosenItems = items.filter((item) => (selection[item.key] ?? []).length > 0)
   const deliveries = chosenItems.reduce((n, item) => n + (selection[item.key] ?? []).length, 0)
-  const validOptions = options.filter((o) => o.method.trim() && Number(o.instalments) >= 1).length
+  const validOptions = paymentOptions(payment).length
   const showChoices = producers.length !== 1 || amaps.length !== 1
 
   return (
@@ -244,53 +262,64 @@ export default function PeriodOffer() {
             {items.length === 0 ? (
               <Card><p className="offer-hint">{t('emptyCatalogue')}</p></Card>
             ) : (
-              <ul className="offer-items">
-                {items.map((item) => {
-                  const chosen = selection[item.key] ?? []
-                  const all = dateIds.length > 0 && chosen.length === dateIds.length
-                  return (
-                    <li key={item.key} className={`ui-card offer-item ${chosen.length > 0 ? 'is-chosen' : ''}`}>
-                      <div className="offer-item-head">
-                        {item.photo && !broken.includes(item.photo) ? (
-                          <img className="offer-thumb" src={item.photo} alt="" onError={() => setBroken((b) => [...b, item.photo])} />
-                        ) : (
-                          <span className="offer-thumb" aria-hidden="true">{item.name.charAt(0)}</span>
-                        )}
-                        <div className="offer-item-text">
-                          <strong>{item.name}</strong>
-                          <small>
-                            <Badge tone="neutral">{t(item.kind)}</Badge> {item.detail && `${item.detail} · `}{formatMoney(item.price)}
-                          </small>
-                        </div>
-                        <span className={`offer-count ${chosen.length > 0 ? 'is-on' : ''}`}>
-                          {chosen.length > 0 ? t('datesChosen', { n: chosen.length, total: dateIds.length }) : t('notChosen')}
-                        </span>
-                        <Button variant="link" onClick={() => toggleAll(item.key, dateIds)} aria-label={`${all ? t('noDates') : t('allDates')}: ${item.name}`}>
-                          {all ? t('noDates') : t('allDates')}
-                        </Button>
-                      </div>
-                      <div className="offer-dates" role="group" aria-label={item.name}>
-                        {dates.map((d) => {
-                          const on = chosen.includes(d.id)
-                          return (
-                            <button
-                              key={d.id}
-                              type="button"
-                              className={`offer-date ${on ? 'is-on' : ''}`}
-                              aria-pressed={on}
-                              aria-label={t('dateBox', { item: item.name, date: formatDate(d.date) })}
-                              onClick={() => toggle(item.key, d.id)}
-                            >
-                              <small>{weekday(d.date, lang)}</small>
-                              {formatDate(d.date).slice(0, 5)}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
+              (['basket', 'simple'] as const).map((kind) => {
+                const group = items.filter((item) => item.kind === kind)
+                if (group.length === 0) return null
+                return (
+                  <div key={kind} className="offer-group">
+                    <h3>
+                      {t(kind === 'basket' ? 'groupBaskets' : 'groupSimple')} <small>{group.length}</small>
+                    </h3>
+                    <ul className="offer-items">
+                      {group.map((item) => {
+                        const chosen = selection[item.key] ?? []
+                        const all = dateIds.length > 0 && chosen.length === dateIds.length
+                        return (
+                          <li key={item.key} className={`ui-card offer-item ${chosen.length > 0 ? 'is-chosen' : ''}`}>
+                            <div className="offer-item-head">
+                              {item.photo && !broken.includes(item.photo) ? (
+                                <img className="offer-thumb" src={item.photo} alt="" onError={() => setBroken((b) => [...b, item.photo])} />
+                              ) : (
+                                <span className="offer-thumb" aria-hidden="true">{item.name.charAt(0)}</span>
+                              )}
+                              <div className="offer-item-text">
+                                <strong>{item.name}</strong>
+                                <small>
+                                  {item.detail && `${item.detail} · `}{formatMoney(item.price)}
+                                </small>
+                              </div>
+                              <span className={`offer-count ${chosen.length > 0 ? 'is-on' : ''}`}>
+                                {chosen.length > 0 ? t('datesChosen', { n: chosen.length, total: dateIds.length }) : t('notChosen')}
+                              </span>
+                              <Button variant="link" onClick={() => toggleAll(item.key, dateIds)} aria-label={`${all ? t('noDates') : t('allDates')}: ${item.name}`}>
+                                {all ? t('noDates') : t('allDates')}
+                              </Button>
+                            </div>
+                            <div className="offer-dates" role="group" aria-label={item.name}>
+                              {dates.map((d) => {
+                                const on = chosen.includes(d.id)
+                                return (
+                                  <button
+                                    key={d.id}
+                                    type="button"
+                                    className={`offer-date ${on ? 'is-on' : ''}`}
+                                    aria-pressed={on}
+                                    aria-label={t('dateBox', { item: item.name, date: formatDate(d.date) })}
+                                    onClick={() => toggle(item.key, d.id)}
+                                  >
+                                    <small>{weekday(d.date, lang)}</small>
+                                    {formatDate(d.date).slice(0, 5)}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                )
+              })
             )}
           </section>
 
@@ -300,35 +329,42 @@ export default function PeriodOffer() {
               <p className="offer-hint">{t('paymentHint')}</p>
             </div>
             <Card>
-              {options.map((o, i) => (
-                <div className="offer-option" key={i}>
-                  <TextField
-                    label={t('method')}
-                    value={o.method}
-                    placeholder={t('methodPlaceholder')}
-                    onChange={(e) => setOption(i, { method: e.target.value })}
-                  />
+              <div className="offer-pay" role="group" aria-label={t('stepPayment')}>
+                <label className={`offer-pay-option ${payment.upfront ? 'is-on' : ''}`}>
+                  <input type="checkbox" checked={payment.upfront} onChange={(e) => changePayment({ upfront: e.target.checked })} />
+                  <span>
+                    <strong>{t('payUpfront')}</strong>
+                    <small>{t('payUpfrontHint')}</small>
+                  </span>
+                </label>
+                <label className={`offer-pay-option ${payment.monthly ? 'is-on' : ''}`}>
+                  <input type="checkbox" checked={payment.monthly} onChange={(e) => changePayment({ monthly: e.target.checked })} />
+                  <span>
+                    <strong>{t('payMonthly')}</strong>
+                    <small>{t('payMonthlyHint')}</small>
+                  </span>
+                </label>
+                <label className={`offer-pay-option ${payment.perDelivery ? 'is-on' : ''}`}>
+                  <input type="checkbox" checked={payment.perDelivery} onChange={(e) => changePayment({ perDelivery: e.target.checked })} />
+                  <span>
+                    <strong>{t('payPerDelivery')}</strong>
+                    <small>{t('payPerDeliveryHint')}</small>
+                  </span>
+                </label>
+              </div>
+              {payment.monthly && (
+                <div className="offer-monthly">
                   <TextField
                     label={t('instalments')}
                     type="number"
-                    min={1}
+                    min={2}
                     step={1}
-                    value={o.instalments}
-                    onChange={(e) => setOption(i, { instalments: e.target.value })}
+                    value={payment.monthlyInstalments}
+                    onChange={(e) => changePayment({ monthlyInstalments: e.target.value })}
                   />
-                  <span className="offer-instalments">{Number.isInteger(Number(o.instalments)) && Number(o.instalments) >= 1 ? instalmentsText(Number(o.instalments)) : ''}</span>
-                  <Button
-                    variant="link"
-                    disabled={options.length === 1}
-                    onClick={() => { setSaved(false); setOptions((cur) => cur.filter((_, j) => j !== i)) }}
-                  >
-                    {t('removeOption')}
-                  </Button>
+                  <span className="offer-instalments">{t('nInstalments', { n: payment.monthlyInstalments || '…' })}</span>
                 </div>
-              ))}
-              <Button variant="secondary" onClick={() => { setSaved(false); setOptions((cur) => [...cur, { method: '', instalments: '1' }]) }}>
-                {t('addOption')}
-              </Button>
+              )}
             </Card>
           </section>
 

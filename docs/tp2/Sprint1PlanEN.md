@@ -86,9 +86,9 @@ interviews ([29/09](../tp1/elicitation/interviews/29-09-2026/LevantamentoInfo29_
 | 2 | US1 | Sofia Araújo, BioGoods (29/09) | Catalogue: products potato, onion, pumpkin, eggs; simple offers "eggs, dozen" and "potato 1 kg"; basket "farm basket" (about 4 kg: 2 kg potato, 1 kg onion, 1 kg pumpkin) with a reference price | Her products, offers and the basket with its composition |
 | 3 | US1 | Daniel, Quinta da Serrinha (06/10) | Catalogue: olive oil, simple offer "olive oil, 0.75 L" | His own catalogue only |
 | 4 | US2 | AMAP Porto manager (10/11) | Both farms supply AMAP Porto, with a contact email; period 01/01/2027 to 30/06/2027; delivery dates Tuesday 12/01, 26/01 and 09/02/2027 (fortnightly, 29/09); opens the period | Period open; "2 of 2 producers notified by email"; each farm receives the email |
-| 5 | US3 | Sofia Araújo | Offer: farm basket on the 3 dates, eggs on 12/01 and 09/02; payment "MB Way", in 6 instalments (monthly, 29/09) | Her offer with dates and payment options |
-| 6 | US3 | Daniel | Offer: olive oil on 26/01 only; payment "bank transfer", in full (pays in advance, 06/10) | His offer |
-| 7 | US4 | Luisa Marques, co-producer (06/10) | Subscribes: 1 farm basket on each date, 1 dozen eggs on 12/01, 1 olive oil; MB Way in 6 instalments for BioGoods, transfer in full for Serrinha | What she subscribed and will pay, by producer |
+| 5 | US3 | Sofia Araújo | Offer: farm basket on the 3 dates, eggs on 12/01 and 09/02; payment monthly in 6 instalments (29/09) | Her offer with dates and payment options |
+| 6 | US3 | Daniel | Offer: olive oil on 26/01 only; payment in full before the first delivery (06/10) | His offer |
+| 7 | US4 | Luisa Marques, co-producer (06/10) | Subscribes: 1 farm basket on each date, 1 dozen eggs on 12/01, 1 olive oil; 6 monthly instalments for BioGoods, in full before for Serrinha | What she subscribed and will pay, by producer |
 | 8 | US4 | Second co-producer (invented for the demo) | Subscribes: 1 farm basket on 12/01 and 26/01 only | Their subscription |
 | 9 | US6 | Sofia Araújo | Delivery of 12/01: eggs, 0 instead of 1 for Luisa (missing, 06/10); baskets as subscribed | The delivered quantities next to the subscribed ones |
 | 10 | US5 | AMAP Porto manager | Starts the calculation for the period | What each co-producer pays and each producer receives, with the balance carried over (Q3) |

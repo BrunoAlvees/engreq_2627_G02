@@ -50,3 +50,15 @@
   .offer-bar .ui-btn { flex: 1; }
 }
 .offer-pick { margin: 0; }
+.offer-group { display: flex; flex-direction: column; gap: 10px; }
+.offer-group + .offer-group { margin-top: 10px; }
+.offer-group h3 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+.offer-group h3 small { font-family: var(--font-body, inherit); font-size: 13px; font-weight: 700; color: var(--muted); background: var(--cream-100); border-radius: 999px; padding: 2px 9px; }
+.offer-pay { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.offer-pay-option { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1.5px solid var(--line); border-radius: var(--radius); cursor: pointer; background: var(--white); }
+.offer-pay-option.is-on { border-color: var(--green-700); background: var(--green-100); }
+.offer-pay-option input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--green-700); flex-shrink: 0; }
+.offer-pay-option span { display: flex; flex-direction: column; gap: 4px; }
+.offer-pay-option small { color: var(--muted); font-size: 14px; }
+.offer-monthly { display: flex; gap: 12px; align-items: flex-end; margin-top: 16px; }
+.offer-monthly .ui-field { max-width: 180px; }

@@ -30,12 +30,17 @@ export interface PeriodOfferLine {
 }
 
 // How the co-producer can pay this producer (domain model D14). Q2 (answered by the brief, 05/12): each producer
-// defines its own options, in full or in instalments; there is no fixed list. ASSUMPTION A3: `method` is the
-// producer's own wording ("MB Way", "bank transfer"...), not a list of values; `instalments` = 1 means paid in full.
+// defines its own options, "in full or in instalments". Decided by Bruno on 09/12 (assumption A3 changed): the
+// producer says WHEN the co-producer pays, not with what. The means of payment (MB Way, card...) belongs to the
+// platform: the client accepted on 10/11 that payments go through a payment provider. The three schedules come from
+// the interviews: Quinta da Serrinha wants to be paid before (06/10), BioGoods is paid monthly (29/09), and paying
+// for what was delivered was mentioned (06/10).
+export const PAYMENT_SCHEDULES = ['UPFRONT', 'MONTHLY', 'PER_DELIVERY'] as const;
+export type PaymentSchedule = (typeof PAYMENT_SCHEDULES)[number];
 export interface PaymentOption {
   id: string;
-  method: string;
-  instalments: number; // integer >= 1
+  schedule: PaymentSchedule; // UPFRONT: in full before the first delivery; MONTHLY: in instalments; PER_DELIVERY: at each delivery
+  instalments: number; // MONTHLY: how many (2 or more); UPFRONT and PER_DELIVERY: always 1
 }
 
 const MAX_INSTALMENTS = 2_147_483_647; // database column INTEGER
@@ -181,7 +186,7 @@ export class PeriodOfferService {
     return lines;
   }
 
-  // AC3: at least one payment option; each with a method and a number of instalments (1 = in full).
+  // AC3: at least one payment option; each with a schedule, and the number of instalments when paid monthly.
   private parsePaymentOptions(raw: unknown): PaymentOption[] {
     if (!Array.isArray(raw) || raw.length === 0) {
       throw invalid('NO_PAYMENT_OPTION', 'an offer needs at least one payment option');
@@ -189,16 +194,24 @@ export class PeriodOfferService {
     const seen = new Set<string>();
     return raw.map((item, i) => {
       const where = `paymentOptions[${i}]`;
-      const method = (item as { method?: unknown })?.method;
-      const instalments = (item as { instalments?: unknown })?.instalments;
-      if (typeof method !== 'string' || method.trim() === '') throw invalid('INVALID_FIELD', `${where}.method is required`);
-      if (typeof instalments !== 'number' || !Number.isInteger(instalments) || instalments < 1 || instalments > MAX_INSTALMENTS) {
-        throw invalid('INVALID_INSTALMENTS', `${where}.instalments must be a whole number from 1 (in full) upwards`);
+      const schedule = (item as { schedule?: unknown })?.schedule;
+      if (!PAYMENT_SCHEDULES.includes(schedule as PaymentSchedule)) {
+        throw invalid('INVALID_SCHEDULE', `${where}.schedule must be one of ${PAYMENT_SCHEDULES.join(', ')}`);
       }
-      const key = `${method.trim().toLowerCase()}|${instalments}`;
+      const raw = (item as { instalments?: unknown })?.instalments;
+      let instalments = 1;
+      if (schedule === 'MONTHLY') {
+        if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 2 || raw > MAX_INSTALMENTS) {
+          throw invalid('INVALID_INSTALMENTS', `${where}.instalments must be a whole number from 2 when paid monthly`);
+        }
+        instalments = raw;
+      } else if (raw !== undefined && raw !== 1) {
+        throw invalid('INVALID_INSTALMENTS', `${where}.instalments is 1 when paid ${schedule === 'UPFRONT' ? 'upfront' : 'at each delivery'}`);
+      }
+      const key = `${schedule}|${instalments}`;
       if (seen.has(key)) throw invalid('DUPLICATE_PAYMENT_OPTION', `${where} repeats a payment option already in this offer`);
       seen.add(key);
-      return { id: randomUUID(), method: method.trim(), instalments };
+      return { id: randomUUID(), schedule: schedule as PaymentSchedule, instalments };
     });
   }
 }
