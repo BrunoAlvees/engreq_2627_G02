@@ -8,3 +8,12 @@
 - The frontend has no automated test (no test runner): period names, weekdays, error-code texts.
 - The sidebar menu does nothing; the screen depends on the address until T6.
 - Concurrent opening and date changes can change an open period (check-then-act); needs a transaction with a row lock.
+
+## Deferred from: code review of us3-producer-offer (2026-12-09)
+
+- `PrismaPeriodOfferRepository` has no automated test (checked by hand once on a throwaway PostgreSQL database); same CI proposal as US2.
+- The frontend has no automated test: US3 `onSave` (only items with dates, PUT for an existing offer) and the `err_` texts.
+- Assumptions A1 to A9 of US3 are not confirmed by the group (A4 and A5 are open decisions D2 and D3 of the review).
+- Any producer can offer in any AMAP's period and there is no authorisation: needs T6 and the producer-AMAP link (P6 of US2, step 5b).
+- `PeriodOfferLine` catalogue foreign keys are `ON DELETE SET NULL` against a one-item CHECK: switch to `RESTRICT` when US1 gets a delete.
+- The phone-width `.ui-sidebar` fix is copied in `periodOffer.css` and the US2 CSS; belongs once in `src/ui` (Bruno's).

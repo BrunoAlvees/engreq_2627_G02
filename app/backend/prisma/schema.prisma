@@ -155,6 +155,8 @@ model PeriodOfferLine {
   periodOfferId String
   simpleOfferId String?
   basketId      String?
+  // order in which the producer sent the lines (code review P1: ids are random, so they cannot give the order)
+  position      Int                   @default(0)
   periodOffer   PeriodOffer           @relation(fields: [periodOfferId], references: [id], onDelete: Cascade)
   simpleOffer   SimpleOffer?          @relation(fields: [simpleOfferId], references: [id])
   basket        Basket?               @relation(fields: [basketId], references: [id])
@@ -177,5 +179,7 @@ model PaymentOption {
   periodOfferId String
   method        String
   instalments   Int
+  // order in which the producer sent the options (code review P1)
+  position      Int         @default(0)
   periodOffer   PeriodOffer @relation(fields: [periodOfferId], references: [id], onDelete: Cascade)
 }

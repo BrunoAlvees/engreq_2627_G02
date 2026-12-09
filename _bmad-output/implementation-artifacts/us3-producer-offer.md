@@ -64,6 +64,24 @@ Errors: 404 `NOT_FOUND`; 409 `OFFER_ALREADY_EXISTS`, `PERIOD_NOT_OPEN`; 422 `EMP
 - `prisma format` realigned the columns of the existing models in `schema.prisma` (whitespace only).
 - The screen was checked in the browser with sample data (in-memory server). Not tested on a phone.
 
+## Code review (09/12, Bruno with AI reviewers)
+
+Report: [us3-producer-offer-review.md](us3-producer-offer-review.md): 3 decisions needed, 5 patches, 6 defer, 15 rejected.
+
+- **Patches applied** on branch `us3-review-fixes`:
+  - P1: lines and payment options keep the order they were sent in PostgreSQL (`position` column, migration `20261209120000_us3_offer_order`).
+  - P2: a test for two simultaneous creations (AC4 storage guard).
+  - P3: tests assert the error codes; a PUT with the offer's own period is accepted.
+  - P4: the saved message is cleared when a payment option is added.
+  - P5: the PERIOD_NOT_OPEN text no longer mentions a closed period.
+- **Tests:** `npm test` gives 103 passing. US3 had 24 tests (not 33 as written above) and now has 25. The backend and frontend build.
+- **PostgreSQL:** the storage was run once by hand on a throwaway database: the migrations apply with no drift, the order is kept, an update replaces the rows, and `P2002` gives 409.
+- **Open, for Bruno and the group:**
+  - D1: no offer can be created on the deployed app until US2 step 5b.
+  - D2: the basket composition per date (A4).
+  - D3: an edit gives the lines and options new ids (A5, US4).
+- **Status:** stays in **review** until the decisions are taken and the branch is merged.
+
 ## Files changed
 
 - `app/backend/src/domain/periodOffer.ts` (domain and service), `app/backend/src/repositories/inMemoryPeriodOfferRepository.ts`, `app/backend/src/repositories/prismaPeriodOfferRepository.ts`
@@ -73,3 +91,4 @@ Errors: 404 `NOT_FOUND`; 409 `OFFER_ALREADY_EXISTS`, `PERIOD_NOT_OPEN`; 422 `EMP
 - `app/frontend/src/periodOffers/` (`api.ts`, `messages.ts`, `PeriodOffer.tsx`, `periodOffer.css`), `app/frontend/src/App.tsx`
 - `docs/tp2/sprint1_report/6_2_OfferCreationEN.md`, `docs/tp2/sprint1_report/7_3_US3ProducerOfferEN.md`, `docs/tp2/sprint1_report/img/us3_period_offer_screen.png`, `docs/tp2/sprint1_report/img/us1_catalogue_screen.png` (new screenshot of US1 with the base components)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (the line of US3), `docs/tp2/ai-usage-log.md`
+- Code review (09/12): `app/backend/prisma/schema.prisma`, `app/backend/prisma/migrations/20261209120000_us3_offer_order/`, `app/backend/src/repositories/prismaPeriodOfferRepository.ts`, `app/backend/tests/periodOffer.test.ts`, `app/frontend/src/periodOffers/PeriodOffer.tsx`, `app/frontend/src/periodOffers/messages.ts`, `us3-producer-offer-review.md`, `deferred-work.md`

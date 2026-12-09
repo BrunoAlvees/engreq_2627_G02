@@ -26,6 +26,7 @@ let potatoOffer: string; // simple offer of `producerId`
 let basket: string; // basket of `producerId`
 let typeId: string;
 let amapId: string;
+let offerService: PeriodOfferService; // the same service as the app's, to start two requests at the same time
 
 const post = (path: string, body: unknown) => request(app).post(path).send(body as object);
 const put = (path: string, body: unknown) => request(app).put(path).send(body as object);
@@ -74,10 +75,11 @@ beforeEach(async () => {
   const periodRepository = new InMemorySubscriptionPeriodRepository();
   const directory = { ready: true, activeProducersOf: async () => [] };
   const email = { send: async () => {} };
+  offerService = new PeriodOfferService(new InMemoryPeriodOfferRepository(), catalogueRepository, periodRepository);
   app = createApp({
     catalogue: new CatalogueService(catalogueRepository),
     periods: new SubscriptionPeriodService(periodRepository, directory, email),
-    periodOffers: new PeriodOfferService(new InMemoryPeriodOfferRepository(), catalogueRepository, periodRepository),
+    periodOffers: offerService,
   });
 
   producerId = (await post('/api/producers', { name: 'BioGoods' })).body.id;
@@ -141,6 +143,7 @@ describe('AC2 catalogue items: the producer picks its own simple offers and bask
       offerBody({ lines: [{ offerKind: 'bundle', offerId: potatoOffer, deliveryDateIds: [dateIds[0]] }] }),
     );
     expect(badKind.status).toBe(422);
+    expect(badKind.body.error.code).toBe('INVALID_FIELD');
   });
 });
 
@@ -186,6 +189,17 @@ describe('AC4 one offer per producer and period', () => {
     const again = await post(`/api/producers/${producerId}/period-offers`, offerBody());
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('OFFER_ALREADY_EXISTS');
+  });
+
+  // Code review P2: two HTTP requests to the test server run one after the other, so the second stops at the
+  // service's own check. On the service both pass that check and reach the repository's guard.
+  it('keeps one offer when the same producer creates it twice at the same time', async () => {
+    const input = offerBody();
+    const results = await Promise.allSettled([offerService.create(producerId, input), offerService.create(producerId, input)]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(refused.reason.code).toBe('OFFER_ALREADY_EXISTS');
+    expect(await offerService.list(producerId, periodId)).toHaveLength(1);
   });
 
   it('lets another producer offer in the same period, and the same producer in another period', async () => {
@@ -247,6 +261,7 @@ describe('AC5 nothing foreign or repeated: own catalogue, existing period, no du
     expect((await post('/api/producers/nope/period-offers', offerBody())).status).toBe(404);
     const missing = await post(`/api/producers/${producerId}/period-offers`, { lines: offerBody().lines, paymentOptions: [IN_FULL] });
     expect(missing.status).toBe(422);
+    expect(missing.body.error.code).toBe('INVALID_FIELD');
   });
 });
 
@@ -282,8 +297,14 @@ describe('AC7 edit: while the period is open the producer changes its lines and 
     const created = (await post(`/api/producers/${producerId}/period-offers`, offerBody())).body;
     const bad = await put(`/api/producers/${producerId}/period-offers/${created.id}`, { lines: [], paymentOptions: [IN_FULL] });
     expect(bad.status).toBe(422);
+    expect(bad.body.error.code).toBe('EMPTY_OFFER');
     const moved = await put(`/api/producers/${producerId}/period-offers/${created.id}`, offerBody({ periodId: 'another' }));
     expect(moved.status).toBe(422);
+    expect(moved.body.error.code).toBe('INVALID_FIELD');
+    // sending the offer back with its own period (as the body of a GET) is accepted
+    const same = await put(`/api/producers/${producerId}/period-offers/${created.id}`, offerBody({ paymentOptions: [{ method: 'Cash', instalments: 2 }] }));
+    expect(same.status).toBe(200);
+    expect(same.body.paymentOptions).toMatchObject([{ method: 'Cash', instalments: 2 }]);
   });
 
   it('does not let a producer edit another producer\'s offer (404)', async () => {

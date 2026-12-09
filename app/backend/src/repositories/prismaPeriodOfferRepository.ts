@@ -9,9 +9,10 @@ import {
 } from '../domain/periodOffer.js';
 
 // PostgreSQL storage (Prisma). Same contract as the in-memory repository used in the tests.
+// Lines and payment options come back in the order they were sent (`position`); their ids are random.
 const include = {
-  lines: { include: { dates: { include: { deliveryDate: true } } }, orderBy: { id: 'asc' } },
-  paymentOptions: { orderBy: { id: 'asc' } },
+  lines: { include: { dates: { include: { deliveryDate: true } } }, orderBy: { position: 'asc' } },
+  paymentOptions: { orderBy: { position: 'asc' } },
 } as const;
 
 type Row = Prisma.PeriodOfferGetPayload<{ include: typeof include }>;
@@ -33,12 +34,14 @@ const toOffer = (r: Row): PeriodOffer => ({
 
 // Lines and options are written with the offer. The line's own id is generated here (it is never shown).
 const linesData = (lines: PeriodOfferLine[]) =>
-  lines.map((l) => ({
+  lines.map((l, position) => ({
     id: globalThis.crypto.randomUUID(),
+    position,
     simpleOfferId: l.offerKind === 'simple' ? l.offerId : null,
     basketId: l.offerKind === 'composite' ? l.offerId : null,
     dates: { create: l.deliveryDateIds.map((deliveryDateId) => ({ deliveryDateId })) },
   }));
+const optionsData = (options: PaymentOption[]) => options.map((o, position) => ({ ...o, position }));
 
 export class PrismaPeriodOfferRepository implements PeriodOfferRepository {
   constructor(private readonly db: PrismaClient) {}
@@ -51,7 +54,7 @@ export class PrismaPeriodOfferRepository implements PeriodOfferRepository {
           producerId: offer.producerId,
           periodId: offer.periodId,
           lines: { create: linesData(offer.lines) },
-          paymentOptions: { create: offer.paymentOptions },
+          paymentOptions: { create: optionsData(offer.paymentOptions) },
         },
         include,
       });
@@ -72,7 +75,7 @@ export class PrismaPeriodOfferRepository implements PeriodOfferRepository {
         where: { id: offer.id },
         data: {
           lines: { create: linesData(offer.lines) },
-          paymentOptions: { create: offer.paymentOptions },
+          paymentOptions: { create: optionsData(offer.paymentOptions) },
         },
       }),
       this.db.periodOffer.findUniqueOrThrow({ where: { id: offer.id }, include }),

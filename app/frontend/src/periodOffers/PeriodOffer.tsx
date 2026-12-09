@@ -246,7 +246,7 @@ export default function PeriodOffer() {
                 </Button>
               </div>
             ))}
-            <Button variant="secondary" onClick={() => setOptions((cur) => [...cur, { method: '', instalments: '1' }])}>
+            <Button variant="secondary" onClick={() => { setSaved(false); setOptions((cur) => [...cur, { method: '', instalments: '1' }]) }}>
               {t('addOption')}
             </Button>
           </Card>
