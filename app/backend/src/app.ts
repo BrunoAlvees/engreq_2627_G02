@@ -1,6 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { accessPolicy } from './access/policy.js';
 import { AccessService, type Authenticator } from './domain/access.js';
+import { AccountStatementService } from './domain/accountStatement.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { PhotoService } from './domain/photo.js';
@@ -10,11 +11,14 @@ import { DomainError } from './domain/types.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { ConsoleEmailSender } from './notifications/consoleEmailSender.js';
 import { InMemoryAccessRepository } from './repositories/inMemoryAccessRepository.js';
+import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
 import { InMemoryCatalogueRepository } from './repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from './repositories/inMemoryPeriodOfferRepository.js';
 import { InMemoryPhotoRepository } from './repositories/inMemoryPhotoRepository.js';
 import { InMemorySubscriptionPeriodRepository } from './repositories/inMemorySubscriptionPeriodRepository.js';
+import { InMemorySubscriptionSource } from './repositories/inMemorySubscriptionSource.js';
 import { InMemorySupplyRepository } from './repositories/inMemorySupplyRepository.js';
+import { accountStatementRouter } from './routes/accountStatements.js';
 import { catalogueRouter } from './routes/catalogue.js';
 import { healthRouter } from './routes/health.js';
 import { periodOfferRouter } from './routes/periodOffers.js';
@@ -32,6 +36,7 @@ export function createApp(
     periodOffers?: PeriodOfferService;
     supplies?: SupplyService;
     photos?: PhotoService;
+    accounts?: AccountStatementService;
     // Task T6: sign-in and accounts. `authenticator` says who owns a session; it defaults to `access`. The tests of
     // the user stories pass one that lets everything through (tests/openAccess.ts); production uses AccessService.
     access?: AccessService;
@@ -39,7 +44,7 @@ export function createApp(
   } = {},
 ) {
   // The in-memory repositories are shared, so that US3 (period offers) sees the catalogue of US1, the periods of US2
-  // and the producer-AMAP links (P6).
+  // and the producer-AMAP links (P6), and US5 (account statements) the periods of US2.
   const catalogueRepository = new InMemoryCatalogueRepository();
   const periodRepository = new InMemorySubscriptionPeriodRepository();
   const supplyRepository = new InMemorySupplyRepository();
@@ -59,6 +64,9 @@ export function createApp(
   const supplies = options.supplies ?? new SupplyService(supplyRepository, catalogueRepository, periodRepository);
   const access = options.access ?? new AccessService(accessRepository, catalogueRepository, periodRepository);
   const photos = options.photos ?? new PhotoService(new InMemoryPhotoRepository());
+  const accounts =
+    options.accounts ??
+    new AccountStatementService(periodRepository, new InMemorySubscriptionSource(), new InMemoryAccountStatementRepository());
   const app = express();
   app.use(express.json());
   // Every /api call goes through the access rules first (src/access/policy.ts).
@@ -70,6 +78,7 @@ export function createApp(
   app.use('/api', subscriptionPeriodRouter(periods));
   app.use('/api', periodOfferRouter(periodOffers));
   app.use('/api', supplyRouter(supplies));
+  app.use('/api', accountStatementRouter(accounts));
 
   // Domain errors become the matching HTTP status (401 / 403 / 404 / 409 / 422); anything else is a 500.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

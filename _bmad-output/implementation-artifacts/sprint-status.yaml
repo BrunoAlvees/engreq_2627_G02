@@ -12,7 +12,7 @@
 # Timestamps use MM-DD-YYYY HH:MM.
 
 generated: 12-05-2026 19:00
-last_updated: 12-09-2026 18:00
+last_updated: 12-09-2026 19:00
 project: FAIR-AMAP
 project_key: NOKEY
 tracking_system: file-system
@@ -24,7 +24,7 @@ development_status:
   1-2-us2-subscription-period: in-progress   # Liane, due 07/12; merged into main 07/12 (approved by Bruno); 5b producers done on branch p6-producer-amap (Bruno, 09/12, P6, 116 tests), real email on branch email-sender (not merged), Notification still to decide; AC5 needs T6
   1-3-us3-producer-offer: review             # Leonor, due 09/12; merged into main 09/12 with the 5 review patches (approved by Bruno); review decisions D1-D3 open; P6 supplier check on branch p6-producer-amap
   1-4-us4-co-producer-subscription: backlog  # Jakub, due 10/12; needs US3
-  1-5-us5-amounts-and-balances: backlog      # Bruno, due 11/12; needs US4; Q3 working assumption (balance from payments)
+  1-5-us5-amounts-and-balances: done         # Bruno, due 11/12; built 08/12 by the hpserver agent; main merged in (P-2), reviewed by Bruno, T6 rule (manager only), merged into main 09/12; subscriptions and PostgreSQL wait for US4
   1-6-us6-delivery-registration: backlog     # Joao, due 11/12; needs US4
   1-7-us7-management-kpis: backlog           # Joao, due 12/12; needs US5 and US6
   epic-1-retrospective: optional             # Sprint 1 retrospective (report section 10)

@@ -23,7 +23,7 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
   ] },
   manager: { area: { pt: 'Gestão da AMAP', en: 'AMAP management' }, items: [
     { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, path: '/periods', icon: <CalendarDays size={20} /> },
-    { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, icon: <Euro size={20} /> },
+    { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, path: '/accounts', icon: <Euro size={20} /> },
     { id: 'kpis', label: { pt: 'Indicadores', en: 'Indicators' }, icon: <BarChart3 size={20} /> },
   ] },
   // FAIR administrator (task T6): AMAPs and farms on the platform.

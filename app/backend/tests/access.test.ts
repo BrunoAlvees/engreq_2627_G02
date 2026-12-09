@@ -2,15 +2,18 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { AccessService } from '../src/domain/access.js';
+import { AccountStatementService } from '../src/domain/accountStatement.js';
 import { CatalogueService } from '../src/domain/catalogue.js';
 import { PeriodOfferService } from '../src/domain/periodOffer.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
 import { SupplyService } from '../src/domain/supply.js';
 import { SupplyProducerDirectory } from '../src/notifications/supplyProducerDirectory.js';
 import { InMemoryAccessRepository } from '../src/repositories/inMemoryAccessRepository.js';
+import { InMemoryAccountStatementRepository } from '../src/repositories/inMemoryAccountStatementRepository.js';
 import { InMemoryCatalogueRepository } from '../src/repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from '../src/repositories/inMemoryPeriodOfferRepository.js';
 import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemorySubscriptionPeriodRepository.js';
+import { InMemorySubscriptionSource } from '../src/repositories/inMemorySubscriptionSource.js';
 import { InMemorySupplyRepository } from '../src/repositories/inMemorySupplyRepository.js';
 
 // Task T6: sign-in, sessions and who may change what (src/access/policy.ts). The rules are checked before the
@@ -55,6 +58,7 @@ beforeEach(async () => {
     periodOffers: new PeriodOfferService(new InMemoryPeriodOfferRepository(), catalogueRepository, periodRepository, supplyRepository),
     supplies: new SupplyService(supplyRepository, catalogueRepository, periodRepository),
     access,
+    accounts: new AccountStatementService(periodRepository, new InMemorySubscriptionSource(), new InMemoryAccountStatementRepository()),
   });
 
   porto = (await periods.createAmap({ name: 'AMAP Porto' })).id;
@@ -163,6 +167,26 @@ describe('T6 who may change what', () => {
     expect((await manager.delete(`/api/subscription-periods/${other.id}`)).status).toBe(403);
     expect((await manager.post(`/api/subscription-periods/${other.id}/opening`).send()).status).toBe(403);
     expect((await manager.put(`/api/amaps/${braga}/producers/${bioGoods}`).send({})).status).toBe(403);
+  });
+
+  it("only a manager of the period's AMAP calculates and reads its amounts and balances (US5)", async () => {
+    const own = await periods.createPeriod(porto, { start: '2027-01-01', end: '2027-06-30' });
+    const other = await periods.createPeriod(braga, { start: '2027-01-01', end: '2027-06-30' });
+    const manager = await signIn('gestao@porto.example');
+    // allowed: the draft period then gives 409 PERIOD_NOT_OPEN (the US5 tests check the rest)
+    const ownRes = await manager.post(`/api/subscription-periods/${own.id}/account-statements`).send();
+    expect(ownRes.status).toBe(409);
+    expect(ownRes.body.error.code).toBe('PERIOD_NOT_OPEN');
+    expect((await manager.post(`/api/subscription-periods/${other.id}/account-statements`).send()).status).toBe(403);
+    expect((await manager.get(`/api/subscription-periods/${own.id}/account-statements`)).status).toBe(200);
+    expect((await manager.get(`/api/subscription-periods/${other.id}/account-statements`)).status).toBe(403);
+    // what each person owes or is owed is not read by a farm, a co-producer or FAIR
+    for (const email of ['sofia@biogoods.example', 'luisa@example.org', 'admin@fair.example']) {
+      const someone = await signIn(email);
+      expect((await someone.post(`/api/subscription-periods/${own.id}/account-statements`).send()).status).toBe(403);
+      expect((await someone.get(`/api/subscription-periods/${own.id}/account-statements`)).status).toBe(403);
+    }
+    expect((await request(app).post(`/api/subscription-periods/${own.id}/account-statements`).send()).status).toBe(401);
   });
 
   it("a farm's people change only their own farm's catalogue and offers (US1, US3)", async () => {

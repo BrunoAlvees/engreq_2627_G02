@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { createApp } from './app.js';
 import { AccessService } from './domain/access.js';
+import { AccountStatementService } from './domain/accountStatement.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { PhotoService } from './domain/photo.js';
@@ -9,6 +10,8 @@ import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
 import { SupplyService } from './domain/supply.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { emailSenderFromEnv } from './notifications/smtpEmailSender.js';
+import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
+import { InMemorySubscriptionSource } from './repositories/inMemorySubscriptionSource.js';
 import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
 import { PrismaPeriodOfferRepository } from './repositories/prismaPeriodOfferRepository.js';
@@ -50,6 +53,14 @@ const access = new AccessService(accessRepository, catalogueRepository, periodRe
 // US1: photos of products and baskets, in PostgreSQL.
 const photos = new PhotoService(new PrismaPhotoRepository(db));
 
-createApp({ catalogue, periods, periodOffers, supplies, access, photos }).listen(port, () => {
+// US5: periods come from PostgreSQL; subscriptions and statements stay in memory until US4 is in main
+// (story file us5-amounts-and-balances.md, A1 and A6), so there are no subscriptions to calculate yet.
+const accounts = new AccountStatementService(
+  periodRepository,
+  new InMemorySubscriptionSource(),
+  new InMemoryAccountStatementRepository(),
+);
+
+createApp({ catalogue, periods, periodOffers, supplies, access, photos, accounts }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

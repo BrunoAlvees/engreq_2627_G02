@@ -1,0 +1,10 @@
+/* US5 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.accounts-pick { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.accounts-pick .ui-field { flex: 1; min-width: 220px; }
+.accounts-hint { color: var(--muted); margin: 0 0 14px; }
+.accounts-stack { display: grid; gap: 24px; }
+.accounts-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.accounts-total td { font-weight: 600; background: var(--cream-50); }
+.accounts-toast { position: fixed; right: 24px; bottom: 24px; z-index: 10; max-width: min(440px, calc(100vw - 48px)); border-radius: var(--radius); }
+.accounts-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
+.accounts-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }

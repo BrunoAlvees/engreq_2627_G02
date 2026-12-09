@@ -8,11 +8,12 @@ import { sessionToken } from './cookies.js';
 // Task T6: who may call what. All the rules are here, in one table, so the report's activity diagrams (authorisations)
 // and the code say the same thing. Rules (TP1 NFR-04):
 // - without a session only the health check and login work (401 UNAUTHENTICATED);
-// - reading needs a session; Sprint 1 does not hide data between signed-in people yet (backlog: NFR-04 in full);
+// - reading needs a session; Sprint 1 does not hide data between signed-in people yet (backlog: NFR-04 in full),
+//   except what each person owes or is owed (US5): only the AMAP's managers read it;
 // - creating AMAPs and farms: the FAIR administrator;
 // - a farm's catalogue (US1) and offers (US3): its FarmMembers whose FarmRoles allow it; uploading a photo: any farm
 //   with CATALOGUE (or FAIR);
-// - an AMAP's periods, delivery dates, opening (US2) and producers (P6): its AMAPManagers;
+// - an AMAP's periods, delivery dates, opening (US2), producers (P6) and amounts and balances (US5): its AMAPManagers;
 // - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR.
 // Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
 // must add its rule here.
@@ -81,7 +82,7 @@ export function accessPolicy(deps: {
   });
 
   // 2. What they may change.
-  const rule = (method: 'post' | 'put' | 'patch' | 'delete', path: string, check: Rule) =>
+  const rule = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, check: Rule) =>
     router[method](path, async (req: Request, _res: Response, next: NextFunction) => {
       if (!(await check(req.actor as Actor, req))) throw forbidden();
       req.authorised = true;
@@ -112,6 +113,9 @@ export function accessPolicy(deps: {
   rule('delete', '/subscription-periods/:id/delivery-dates/:dateId', managesPeriodAmap);
   rule('post', '/subscription-periods/:id/opening', managesPeriodAmap);
   rule('put', '/amaps/:amapId/producers/:producerId', managesAmap);
+  // US5: calculating and reading the amounts to pay and to receive of a period (personal financial data).
+  rule('post', '/subscription-periods/:id/account-statements', managesPeriodAmap);
+  rule('get', '/subscription-periods/:id/account-statements', managesPeriodAmap);
 
   // 3. Changes without a rule are refused (login is public).
   router.use((req: Request, _res: Response, next: NextFunction) => {
