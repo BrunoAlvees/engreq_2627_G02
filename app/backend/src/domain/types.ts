@@ -40,6 +40,8 @@ export interface Producer {
   // The farm's contact address for notifications (proposal P6, 09/12); null when not given yet.
   // When the farm's people exist (FarmMember, task T6), they are notified too.
   email: string | null;
+  // The farm's photo or logo (Bruno, 09/12), shown on the FAIR screen; optional, like the email.
+  photoUrl: string | null;
 }
 
 export interface ProductFamily {

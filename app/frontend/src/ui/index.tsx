@@ -1,6 +1,6 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useState } from 'react'
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
 import { BarChart3, Building2, CalendarDays, ClipboardList, Euro, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingBasket, Truck } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import { ShellSession } from './shellSession.ts'
@@ -114,6 +114,45 @@ export function AppShell(props: {
         )}
       </aside>
       <main className="ui-main">{props.children}</main>
+    </div>
+  )
+}
+
+// A form or detail in a window over the page (Bruno, 09/12: forms open one at a time, not stacked on the page).
+// Escape, the × button or a click outside closes it; the page behind does not scroll; focus goes to the first field.
+// Full screen on a phone.
+export function Modal(props: { title: string; hint?: string; closeLabel: string; onClose: () => void; children: ReactNode }) {
+  const titleId = useId()
+  const onClose = useRef(props.onClose)
+  useEffect(() => {
+    onClose.current = props.onClose
+  })
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose.current()
+    }
+    document.addEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    box.current?.querySelector<HTMLElement>('input, select, textarea')?.focus()
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+    }
+  }, [])
+  return (
+    <div className="ui-modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <section ref={box} className="ui-card ui-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="ui-modal-head">
+          <div>
+            <h2 id={titleId}>{props.title}</h2>
+            {props.hint && <p className="ui-modal-hint">{props.hint}</p>}
+          </div>
+          <button type="button" className="ui-modal-close" aria-label={props.closeLabel} onClick={props.onClose}>×</button>
+        </div>
+        {props.children}
+      </section>
     </div>
   )
 }

@@ -50,6 +50,16 @@ Not reviewed by another member yet (D9).
 - Each screen only offers the person's own farms or AMAPs and opens them directly when there is one; FAIR's forms to
   add AMAPs and farms only show to FAIR. A co-producer sees a placeholder page until US4.
 
+### FAIR screen redesign (Bruno, 09/12)
+
+- AMAPs and farms as cards: each AMAP shows its active farms, its number of periods and the last period's status;
+  each farm shows its photo (or initial), its contact email and the AMAPs it supplies (inactive ones marked).
+- "Nova AMAP" and "Nova quinta" in the page header open a modal; "Editar" on a farm opens it with name, email and photo.
+- New attribute `Producer.photoUrl` (optional; an uploaded photo or an http(s) address, as product photos). It is an
+  attribute, not a class or association, so the domain model diagram does not change. Migration
+  `20261210100000_producer_photo`; `PATCH /api/producers/{id}` accepts it (same access rule as the email). Test in
+  `tests/supply.test.ts`.
+
 ## Not done (backlog)
 
 - Screens for a farm's "Gestão" person to create FarmRoles and the farm's people (A3, next step).
@@ -69,6 +79,8 @@ Not reviewed by another member yet (D9).
   `src/ui/index.tsx` and `ui.css` (sign-out); `Catalogue.tsx`, `PeriodOffer.tsx`, `SubscriptionPeriods.tsx` and their
   texts (own farms/AMAPs only, 401/403 messages), `catalogue/api.ts` (`amapsOf`).
 - `app/.gitignore` (`accounts.json`), `app/README.md` (accounts).
+
+- 09/12 (Bruno, FAIR screen): `app/frontend/src/admin/` (`Admin.tsx`, `admin.css`, `messages.ts`); `subscriptionPeriods/api.ts`; backend `domain/types.ts`, `domain/catalogue.ts`, `repositories/prismaCatalogueRepository.ts`, `prisma/schema.prisma`, migration `20261210100000_producer_photo`, `tests/supply.test.ts`
 
 ## Verification
 

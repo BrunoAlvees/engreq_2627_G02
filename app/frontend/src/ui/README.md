@@ -10,6 +10,7 @@ if a mockup and the domain model disagree, the domain model wins and the extra g
 
 | Piece | Use |
 |---|---|
+| `Modal` | A form or detail in a window over the page (title, optional hint, × button, Escape, click outside); full screen on a phone (09/12) |
 | `AppShell` | Page with the sidebar of a role (`producer`, `manager`, `coproducer`, `admin`); menu items in `NAV`. The sidebar stays the height of the window, starts collapsed to its icons and opens with its button (choice kept in the browser, 09/12); on a phone it is the bar at the top |
 | `PageHeader` | Eyebrow (e.g. "Área do produtor"), title and action buttons |
 | `Button` | `primary`, `secondary`, `link` |
