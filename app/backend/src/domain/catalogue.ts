@@ -5,6 +5,7 @@ import {
   DomainError,
   type Money,
   type Offer,
+  type PackagingType,
   type Producer,
   type Product,
   type ProductFamily,
@@ -20,12 +21,16 @@ export interface CatalogueRepository {
   addProducer(p: Producer): Promise<Producer>;
   findProducer(id: string): Promise<Producer | undefined>;
   listProducers(): Promise<Producer[]>;
+  updateProducer(p: Producer): Promise<Producer>;
   addFamily(f: ProductFamily): Promise<ProductFamily>;
   findFamily(id: string): Promise<ProductFamily | undefined>;
   listFamilies(): Promise<ProductFamily[]>;
   addType(t: ProductType): Promise<ProductType>;
   findType(id: string): Promise<ProductType | undefined>;
   listTypes(): Promise<ProductType[]>;
+  addPackagingType(t: PackagingType): Promise<PackagingType>;
+  findPackagingType(id: string): Promise<PackagingType | undefined>;
+  listPackagingTypes(): Promise<PackagingType[]>;
   addProduct(p: Product): Promise<Product>;
   updateProduct(p: Product): Promise<Product>;
   findProduct(id: string): Promise<Product | undefined>;
@@ -38,6 +43,14 @@ export interface CatalogueRepository {
   updateBasket(b: Basket): Promise<Basket>;
   findBasket(id: string): Promise<Basket | undefined>;
   listBaskets(producerId: string): Promise<Basket[]>;
+  deleteProduct(id: string): Promise<void>;
+  deleteSimpleOffer(id: string): Promise<void>;
+  deleteBasket(id: string): Promise<void>;
+}
+
+// Which offers are used in a producer's period offers (US3): those cannot be deleted. Given by the US3 repository.
+export interface OfferUsage {
+  list(producerId: string): Promise<{ lines: { offerKind: 'simple' | 'composite'; offerId: string }[] }[]>;
 }
 
 export interface ProductInput {
@@ -50,6 +63,7 @@ export interface ProductInput {
 export interface SimpleOfferInput {
   productId?: unknown;
   packaging?: unknown;
+  packagingType?: unknown;
   referencePrice?: unknown;
 }
 export interface BasketInput {
@@ -68,13 +82,33 @@ function text(value: unknown, field: string): string {
   return value.trim();
 }
 
+// Optional contact email (proposal P6): absent or null means "no email yet". A plain shape check only; whether the
+// address exists is only known when an email is sent.
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function optionalEmail(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.trim().length > 254 || !EMAIL_SHAPE.test(value.trim())) {
+    throw invalid('INVALID_EMAIL', 'email must be an email address, or null');
+  }
+  return value.trim();
+}
+
+// The farm's photo is optional (null or empty removes it).
+function optionalPhotoUrl(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  return photoUrl(value);
+}
+
+// A photo is either one uploaded to the platform (/api/photos/<id>, see domain/photo.ts) or an http(s) address.
+const UPLOADED_PHOTO = /^\/api\/photos\/[0-9a-f-]{36}$/;
 function photoUrl(value: unknown): string {
   const url = text(value, 'photoUrl');
+  if (UPLOADED_PHOTO.test(url)) return url;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('protocol');
   } catch {
-    throw invalid('INVALID_FIELD', 'photoUrl must be an http(s) URL');
+    throw invalid('INVALID_FIELD', 'photoUrl must be an uploaded photo or an http(s) URL');
   }
   return url;
 }
@@ -109,6 +143,7 @@ function quantity(value: unknown, field: string): Quantity {
   return { amount, unit: unitOf(unit, `${field}.unit`) };
 }
 
+
 function unitOf(value: unknown, field: string): Unit {
   if (typeof value !== 'string' || !(UNITS as readonly string[]).includes(value)) {
     throw invalid('INVALID_UNIT', `${field} must be one of ${UNITS.join(', ')}`);
@@ -124,11 +159,30 @@ export interface CatalogueView {
 }
 
 export class CatalogueService {
-  constructor(private readonly repo: CatalogueRepository) {}
+  constructor(
+    private readonly repo: CatalogueRepository,
+    private readonly usage?: OfferUsage,
+  ) {}
 
   // ---- reference data -------------------------------------------------------------------------
-  async createProducer(input: { name?: unknown }): Promise<Producer> {
-    return this.repo.addProducer({ id: randomUUID(), name: text(input.name, 'name') });
+  async createProducer(input: { name?: unknown; email?: unknown; photoUrl?: unknown }): Promise<Producer> {
+    return this.repo.addProducer({
+      id: randomUUID(),
+      name: text(input.name, 'name'),
+      email: optionalEmail(input.email),
+      photoUrl: optionalPhotoUrl(input.photoUrl),
+    });
+  }
+  // Changes the farm's name or contact email; a field that is not sent keeps its value (proposal P6: producers
+  // created before the email existed get one this way).
+  async updateProducer(id: string, input: { name?: unknown; email?: unknown; photoUrl?: unknown }): Promise<Producer> {
+    const current = await this.requireProducer(id);
+    return this.repo.updateProducer({
+      id,
+      name: input.name === undefined ? current.name : text(input.name, 'name'),
+      email: input.email === undefined ? current.email : optionalEmail(input.email),
+      photoUrl: input.photoUrl === undefined ? current.photoUrl : optionalPhotoUrl(input.photoUrl),
+    });
   }
   listProducers() {
     return this.repo.listProducers();
@@ -157,6 +211,27 @@ export class CatalogueService {
   }
   listTypes() {
     return this.repo.listTypes();
+  }
+
+  // Packaging types (Bruno, 09/12): shared by all farms; a name already used (in any case) is refused.
+  async createPackagingType(input: { name?: unknown }): Promise<PackagingType> {
+    const name = text(input.name, 'name');
+    const all = await this.repo.listPackagingTypes();
+    if (all.some((t) => t.name.toLocaleLowerCase('pt') === name.toLocaleLowerCase('pt'))) {
+      throw new DomainError(409, 'PACKAGING_TYPE_EXISTS', `there is already a packaging type called ${name}`);
+    }
+    return this.repo.addPackagingType({ id: randomUUID(), name });
+  }
+  listPackagingTypes() {
+    return this.repo.listPackagingTypes();
+  }
+
+  private async packagingTypeOf(value: unknown): Promise<string | null> {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string' || !(await this.repo.findPackagingType(value))) {
+      throw invalid('INVALID_PACKAGING', 'packagingType must be the id of a packaging type, or null');
+    }
+    return value;
   }
   async getType(id: string): Promise<ProductType> {
     const type = await this.repo.findType(id);
@@ -209,13 +284,14 @@ export class CatalogueService {
     await this.requireProducer(producerId);
     const productId = text(input.productId, 'productId');
     const packaging = quantity(input.packaging, 'packaging');
+    const packagingType = await this.packagingTypeOf(input.packagingType);
     const referencePrice = money(input.referencePrice, 'referencePrice');
     const product = await this.repo.findProduct(productId);
     // domain model D5: a producer can only sell its own products
     if (!product || product.producerId !== producerId) {
       throw invalid('UNKNOWN_PRODUCT', 'productId is not a product of this producer');
     }
-    return { producerId, productId, packaging, referencePrice };
+    return { producerId, productId, packaging, packagingType, referencePrice };
   }
 
   async createSimpleOffer(producerId: string, input: SimpleOfferInput): Promise<SimpleOffer> {
@@ -290,6 +366,37 @@ export class CatalogueService {
     const basket = await this.repo.findBasket(id);
     if (!basket || basket.producerId !== producerId) throw notFound('Basket');
     return basket;
+  }
+
+  // ---- deleting (Bruno, 09/12) -----------------------------------------------------------------------
+  // Something still in use cannot disappear (assumption A8): a product sold in a simple offer or in a basket, or an
+  // offer in a period offer (US3), gives 409; the producer changes or removes what uses it first.
+  async deleteProduct(producerId: string, id: string): Promise<void> {
+    await this.getProduct(producerId, id);
+    const [offers, baskets] = await Promise.all([this.repo.listSimpleOffers(producerId), this.repo.listBaskets(producerId)]);
+    if (offers.some((o) => o.productId === id) || baskets.some((b) => b.composition.some((l) => l.productId === id))) {
+      throw new DomainError(409, 'PRODUCT_IN_USE', 'the product is sold in a simple offer or a basket');
+    }
+    await this.repo.deleteProduct(id);
+  }
+
+  async deleteSimpleOffer(producerId: string, id: string): Promise<void> {
+    await this.getSimpleOffer(producerId, id);
+    await this.refuseIfInPeriodOffer(producerId, 'simple', id);
+    await this.repo.deleteSimpleOffer(id);
+  }
+
+  async deleteBasket(producerId: string, id: string): Promise<void> {
+    await this.getBasket(producerId, id);
+    await this.refuseIfInPeriodOffer(producerId, 'composite', id);
+    await this.repo.deleteBasket(id);
+  }
+
+  private async refuseIfInPeriodOffer(producerId: string, kind: 'simple' | 'composite', id: string) {
+    const periodOffers = (await this.usage?.list(producerId)) ?? [];
+    if (periodOffers.some((po) => po.lines.some((l) => l.offerKind === kind && l.offerId === id))) {
+      throw new DomainError(409, 'OFFER_IN_USE', 'the offer is part of a period offer');
+    }
   }
 
   // The catalogue as the producer sees it: its products (also those only used in baskets) and its offers.

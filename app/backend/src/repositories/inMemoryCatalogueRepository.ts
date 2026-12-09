@@ -1,11 +1,12 @@
 import type { CatalogueRepository } from '../domain/catalogue.js';
-import type { Basket, Producer, Product, ProductFamily, ProductType, SimpleOffer } from '../domain/types.js';
+import { BUILT_IN_PACKAGING_TYPES, type Basket, type PackagingType, type Producer, type Product, type ProductFamily, type ProductType, type SimpleOffer } from '../domain/types.js';
 
 // In-memory storage used by the automated tests (no database needed).
 export class InMemoryCatalogueRepository implements CatalogueRepository {
   private producers: Producer[] = [];
   private families: ProductFamily[] = [];
   private types: ProductType[] = [];
+  private packagingTypes: PackagingType[] = BUILT_IN_PACKAGING_TYPES.map((t) => ({ ...t })); // as the migration does
   private products: Product[] = [];
   private offers: SimpleOffer[] = [];
   private baskets: Basket[] = [];
@@ -19,6 +20,10 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
   }
   async listProducers() {
     return [...this.producers];
+  }
+  async updateProducer(p: Producer) {
+    this.producers = this.producers.map((x) => (x.id === p.id ? p : x));
+    return p;
   }
   async addFamily(f: ProductFamily) {
     this.families.push(f);
@@ -36,6 +41,16 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
   }
   async findType(id: string) {
     return this.types.find((t) => t.id === id);
+  }
+  async addPackagingType(t: PackagingType) {
+    this.packagingTypes.push(t);
+    return t;
+  }
+  async findPackagingType(id: string) {
+    return this.packagingTypes.find((t) => t.id === id);
+  }
+  async listPackagingTypes() {
+    return [...this.packagingTypes];
   }
   async listTypes() {
     return [...this.types];
@@ -81,5 +96,14 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
   }
   async listBaskets(producerId: string) {
     return this.baskets.filter((b) => b.producerId === producerId);
+  }
+  async deleteProduct(id: string) {
+    this.products = this.products.filter((p) => p.id !== id);
+  }
+  async deleteSimpleOffer(id: string) {
+    this.offers = this.offers.filter((o) => o.id !== id);
+  }
+  async deleteBasket(id: string) {
+    this.baskets = this.baskets.filter((b) => b.id !== id);
   }
 }

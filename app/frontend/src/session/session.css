@@ -1,0 +1,5 @@
+/* Sign-in screen (task T6): only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px 16px; background: var(--cream-50); }
+.login .ui-card { width: min(420px, 100%); }
+.login-brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-title); font-size: 28px; font-weight: 700; color: var(--green-900); }
+.login-hint { color: var(--muted); margin: 0; }

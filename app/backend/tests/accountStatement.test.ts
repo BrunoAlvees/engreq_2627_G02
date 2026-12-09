@@ -13,12 +13,13 @@ import type { SubscriptionPeriodStatus } from '../src/domain/subscriptionPeriod.
 import { InMemoryAccountStatementRepository } from '../src/repositories/inMemoryAccountStatementRepository.js';
 import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemorySubscriptionPeriodRepository.js';
 import { InMemorySubscriptionSource } from '../src/repositories/inMemorySubscriptionSource.js';
+import { openAccess } from './openAccess.js';
 
 // US5: "As an AMAP Manager I want to trigger the calculation of the amounts to be paid by the Co-producers and of
 // the amounts to be received by the Producers (...) balances carried over from previous periods".
 // Each test is named after the acceptance criterion (AC) it covers: see
 // _bmad-output/implementation-artifacts/us5-amounts-and-balances.md
-// "Only the AMAP Manager" waits for authentication (T6), as in US2.
+// Who may calculate (only a manager of the period's AMAP) is tested in tests/access.test.ts (T6).
 
 const eur = (cents: number) => ({ cents, currency: 'EUR' as const });
 const line = (subscribedQuantity: number, cents: number, deliveredQuantity: number | null = null): SubscriptionLine => ({
@@ -58,7 +59,7 @@ beforeEach(async () => {
   source = new InMemorySubscriptionSource();
   await periodRepo.addAmap({ id: 'amap-porto', name: 'AMAP Porto' });
   const accounts = new AccountStatementService(periodRepo, source, new InMemoryAccountStatementRepository());
-  app = createApp({ accounts });
+  app = createApp({ accounts, authenticator: openAccess });
 });
 
 describe('AC1 trigger: the manager calculates an open period and gets one statement per co-producer and producer', () => {

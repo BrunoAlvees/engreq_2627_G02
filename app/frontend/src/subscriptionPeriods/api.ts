@@ -13,6 +13,18 @@ export interface DeliveryDate {
   periodId: string
   date: string // YYYY-MM-DD
 }
+// A farm (domain class Producer) with its contact email, used to notify it (proposal P6).
+export interface Producer {
+  id: string
+  name: string
+  email: string | null
+  photoUrl?: string | null // photo or logo of the farm (FAIR screen, 09/12)
+}
+// A producer that supplies the AMAP; only active ones are notified and can make an offer (proposal P6).
+export interface AmapSupplier {
+  producer: Producer
+  active: boolean
+}
 export type PeriodStatus = 'DRAFT' | 'OPEN'
 export interface SubscriptionPeriod {
   id: string
@@ -27,6 +39,7 @@ export interface NotificationResult {
   producerName: string
   channel: 'EMAIL'
   status: 'SENT' | 'FAILED'
+  reason?: 'NO_EMAIL_ADDRESS' | 'SEND_ERROR' // only when FAILED (proposal P6)
 }
 export interface PeriodOpening {
   period: SubscriptionPeriod
@@ -41,7 +54,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? `Request failed (${res.status})`)
+  // 502-504: the server is restarting (a new version is being installed) or cannot be reached (Bruno, 09/12).
+  const fallback = res.status >= 502 && res.status <= 504 ? 'UNAVAILABLE' : 'UNKNOWN'
+  if (!res.ok) throw new ApiError(data?.error?.code ?? fallback, data?.error?.message ?? `Request failed (${res.status})`)
   return data as T
 }
 
@@ -60,6 +75,20 @@ export const api = {
   updatePeriod: (periodId: string, start: string, end: string) =>
     call<SubscriptionPeriod>('PATCH', `/subscription-periods/${periodId}`, { start, end }),
   deletePeriod: (periodId: string) => call<void>('DELETE', `/subscription-periods/${periodId}`),
+  // Producers of the AMAP (proposal P6, finding F1 of the persona walkthrough).
+  producers: () => call<Producer[]>('GET', '/producers'),
+  suppliers: (amapId: string) => call<AmapSupplier[]>('GET', `/amaps/${amapId}/producers`),
+  setSupplier: (amapId: string, producerId: string, active: boolean) =>
+    call<unknown>('PUT', `/amaps/${amapId}/producers/${producerId}`, { active }),
+  setProducerEmail: (producerId: string, email: string | null) =>
+    call<Producer>('PATCH', `/producers/${producerId}`, { email }),
+  // FAIR screen (09/12): create a farm, or change its name, email and photo.
+  createProducer: (farm: { name: string; email: string | null; photoUrl: string | null }) =>
+    call<Producer>('POST', '/producers', farm),
+  updateProducer: (producerId: string, farm: { name: string; email: string | null; photoUrl: string | null }) =>
+    call<Producer>('PATCH', `/producers/${producerId}`, farm),
+  amapsOf: (producerId: string) =>
+    call<{ amap: AMAP; active: boolean }[]>('GET', `/producers/${producerId}/amaps`),
   // Whether producers can be notified yet: false until US2 step 5b (code review D1).
   notificationStatus: () => call<{ ready: boolean }>('GET', '/notifications/status'),
 }

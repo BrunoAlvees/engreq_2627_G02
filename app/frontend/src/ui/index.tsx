@@ -1,27 +1,34 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
-import { BarChart3, CalendarDays, ClipboardList, Euro, ShoppingBasket, Truck } from 'lucide-react'
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
+import { BarChart3, Building2, CalendarDays, ClipboardList, Euro, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingBasket, Truck } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
+import { ShellSession } from './shellSession.ts'
 import './ui.css'
 
-export type Role = 'producer' | 'manager' | 'coproducer'
+export type Role = 'producer' | 'manager' | 'coproducer' | 'admin'
 
 // Labels in Portuguese and English (TP1 NFR-13); the sidebar follows the language chosen on the screen.
-export interface NavItem { id: string; label: Record<Lang, string>; icon?: ReactNode }
+// `path`: the address of the screen (see App.tsx). An item without a path is a screen not built yet: it is shown
+// disabled, marked "soon", so the menu never has a button that does nothing.
+export interface NavItem { id: string; label: Record<Lang, string>; icon?: ReactNode; path?: string }
 
 // Menus per role, following the mockups (D05 producer, D07/D14 management, M05 co-producer).
 // Add an item only when a user story needs the screen.
 export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }> = {
   producer: { area: { pt: 'Área do produtor', en: 'Producer area' }, items: [
-    { id: 'catalogue', label: { pt: 'Cabaz e catálogo', en: 'Basket and catalogue' }, icon: <ShoppingBasket size={20} /> },
-    { id: 'offer', label: { pt: 'Oferta do período', en: 'Period offer' }, icon: <CalendarDays size={20} /> },
+    { id: 'catalogue', label: { pt: 'Cabaz e catálogo', en: 'Basket and catalogue' }, path: '/', icon: <ShoppingBasket size={20} /> },
+    { id: 'offer', label: { pt: 'Oferta do período', en: 'Period offer' }, path: '/offer', icon: <CalendarDays size={20} /> },
     { id: 'deliveries', label: { pt: 'Entregas', en: 'Deliveries' }, icon: <Truck size={20} /> },
   ] },
   manager: { area: { pt: 'Gestão da AMAP', en: 'AMAP management' }, items: [
-    { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, icon: <CalendarDays size={20} /> },
-    { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, icon: <Euro size={20} /> },
+    { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, path: '/periods', icon: <CalendarDays size={20} /> },
+    { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, path: '/accounts', icon: <Euro size={20} /> },
     { id: 'kpis', label: { pt: 'Indicadores', en: 'Indicators' }, icon: <BarChart3 size={20} /> },
+  ] },
+  // FAIR administrator (task T6): AMAPs and farms on the platform.
+  admin: { area: { pt: 'Administração FAIR', en: 'FAIR administration' }, items: [
+    { id: 'admin', label: { pt: 'AMAP e quintas', en: 'AMAPs and farms' }, path: '/admin', icon: <Building2 size={20} /> },
   ] },
   coproducer: { area: { pt: 'Área do coprodutor', en: 'Co-producer area' }, items: [
     { id: 'subscribe', label: { pt: 'Subscrever', en: 'Subscribe' }, icon: <ShoppingBasket size={20} /> },
@@ -29,30 +36,123 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
   ] },
 }
 
+const SOON: Record<Lang, string> = { pt: 'em breve', en: 'soon' }
+const SIGN_OUT: Record<Lang, string> = { pt: 'Sair', en: 'Sign out' }
+const EXPAND: Record<Lang, string> = { pt: 'Abrir o menu', en: 'Open the menu' }
+const COLLAPSE: Record<Lang, string> = { pt: 'Recolher o menu', en: 'Collapse the menu' }
+
+// The menu starts collapsed to its icons and opens only when wanted (Bruno, 09/12); the choice is kept in the
+// browser. It stays the height of the window while the page scrolls. On a phone it is the bar at the top.
+const SIDEBAR_KEY = 'fairamap.sidebar'
+function useSidebarOpen(): [boolean, () => void] {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === 'open'
+    } catch {
+      return false
+    }
+  })
+  const toggle = () =>
+    setOpen((o) => {
+      try {
+        localStorage.setItem(SIDEBAR_KEY, o ? 'closed' : 'open')
+      } catch {
+        // private mode: the choice lasts until the page is closed
+      }
+      return !o
+    })
+  return [open, toggle]
+}
+
+// Without onNavigate, a menu item opens its screen's address (path); the /ui style guide passes its own.
 export function AppShell(props: {
-  role: Role; active: string; onNavigate: (id: string) => void
+  role: Role; active: string; onNavigate?: (id: string) => void
   user: { name: string; detail: string }; children: ReactNode
 }) {
   const { lang } = useLanguage()
+  const session = useContext(ShellSession)
+  const navigate = (item: NavItem) => {
+    if (props.onNavigate) props.onNavigate(item.id)
+    else if (item.path && item.id !== props.active) window.location.assign(item.path)
+  }
   const initials = props.user.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  const [open, toggle] = useSidebarOpen()
   return (
-    <div className="ui-shell">
+    <div className={`ui-shell ${open ? '' : 'is-collapsed'}`}>
       <aside className="ui-sidebar">
-        <div className="ui-brand"><img className="ui-brand-logo" src="/logo.png" alt="" width={44} height={44} />FAIR-AMAP</div>
-        <nav className="ui-nav" aria-label={lang === 'pt' ? 'Menu principal' : 'Main menu'}>
-          {NAV[props.role].items.map((item) => (
-            <button key={item.id} className={item.id === props.active ? 'is-active' : undefined}
-              onClick={() => props.onNavigate(item.id)}>
-              <span aria-hidden>{item.icon}</span>{item.label[lang]}
-            </button>
-          ))}
-        </nav>
-        <div className="ui-user">
-          <span className="ui-avatar">{initials}</span>
-          <div>{props.user.name}<small>{props.user.detail}</small></div>
+        <div className="ui-brand">
+          <img className="ui-brand-logo" src="/logo.png" alt="" width={44} height={44} />
+          <span className="ui-label">FAIR-AMAP</span>
         </div>
+        <button className="ui-sidebar-toggle" onClick={toggle} aria-expanded={open}
+          aria-label={open ? COLLAPSE[lang] : EXPAND[lang]} title={open ? COLLAPSE[lang] : EXPAND[lang]}>
+          {open ? <PanelLeftClose size={20} aria-hidden /> : <PanelLeftOpen size={20} aria-hidden />}
+        </button>
+        <nav className="ui-nav" aria-label={lang === 'pt' ? 'Menu principal' : 'Main menu'}>
+          {NAV[props.role].items.map((item) => {
+            const soon = !props.onNavigate && !item.path
+            // collapsed, the name is the tooltip and the accessible name of the icon button
+            const title = soon ? `${item.label[lang]} (${SOON[lang]})` : item.label[lang]
+            return (
+              <button key={item.id} className={item.id === props.active ? 'is-active' : undefined}
+                aria-current={item.id === props.active ? 'page' : undefined} title={open ? undefined : title}
+                disabled={soon} onClick={() => navigate(item)}>
+                <span aria-hidden>{item.icon}</span><span className="ui-label">{item.label[lang]}</span>
+                {soon && <small className="ui-nav-soon ui-label">{SOON[lang]}</small>}
+              </button>
+            )
+          })}
+        </nav>
+        <div className="ui-user" title={open ? undefined : `${props.user.name} · ${props.user.detail}`}>
+          <span className="ui-avatar">{initials}</span>
+          <div className="ui-label">{props.user.name}<small>{props.user.detail}</small></div>
+        </div>
+        {session && (
+          <button className="ui-signout" onClick={session.signOut} title={open ? undefined : SIGN_OUT[lang]}>
+            <LogOut size={18} aria-hidden className="ui-signout-icon" /><span className="ui-label">{SIGN_OUT[lang]}</span>
+          </button>
+        )}
       </aside>
       <main className="ui-main">{props.children}</main>
+    </div>
+  )
+}
+
+// A form or detail in a window over the page (Bruno, 09/12: forms open one at a time, not stacked on the page).
+// Escape, the × button or a click outside closes it; the page behind does not scroll; focus goes to the first field.
+// Full screen on a phone.
+export function Modal(props: { title: string; hint?: string; closeLabel: string; onClose: () => void; children: ReactNode }) {
+  const titleId = useId()
+  const onClose = useRef(props.onClose)
+  useEffect(() => {
+    onClose.current = props.onClose
+  })
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose.current()
+    }
+    document.addEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    box.current?.querySelector<HTMLElement>('input, select, textarea')?.focus()
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+    }
+  }, [])
+  return (
+    <div className="ui-modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <section ref={box} className="ui-card ui-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="ui-modal-head">
+          <div>
+            <h2 id={titleId}>{props.title}</h2>
+            {props.hint && <p className="ui-modal-hint">{props.hint}</p>}
+          </div>
+          <button type="button" className="ui-modal-close" aria-label={props.closeLabel} onClick={props.onClose}>×</button>
+        </div>
+        {props.children}
+      </section>
     </div>
   )
 }

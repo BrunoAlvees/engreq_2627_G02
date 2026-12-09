@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { CalendarDate, DateRange } from './calendarDate.js';
 import { DomainError, invalid, notFound } from './errors.js';
-import { type EmailSender, type NotificationResult, periodOpenedEmail, type ProducerDirectory } from './notification.js';
+import {
+  addressesOf,
+  type EmailSender,
+  type NotificationResult,
+  periodOpenedEmail,
+  type ProducerDirectory,
+} from './notification.js';
 
 // US2: "As an AMAP Manager I want to define a subscription period (...) with start and end dates".
 // Names follow the domain model (docs/tp2/diagrams/domainModel/DomainModelTP2EN.md).
@@ -70,6 +76,12 @@ const notDraft = () =>
 const notificationsNotReady = () =>
   new DomainError(409, 'NOTIFICATIONS_NOT_READY', 'the producers cannot be notified yet (US2 step 5b), so the period cannot be opened');
 
+// Decision Q-US2-3 (Liane, 09/12): the periods of one AMAP follow each other and never share a day, so that
+// "the previous period" (US5 balances) and the period of a delivery (US7 KPIs) are always one. Back-to-back
+// periods (one ends 31/03, the next starts 01/04) are allowed; other AMAPs are not affected (NFR-22).
+const periodOverlap = (other: SubscriptionPeriod) =>
+  new DomainError(409, 'PERIOD_OVERLAP', `the AMAP already has a period from ${other.dates.start.toDisplay()} to ${other.dates.end.toDisplay()} on some of these days`);
+
 export const duplicateDeliveryDate = (date: CalendarDate) =>
   new DomainError(409, 'DUPLICATE_DELIVERY_DATE', `the period already has a delivery on ${date.toDisplay()}`);
 
@@ -101,6 +113,7 @@ export class SubscriptionPeriodService {
   async createPeriod(amapId: string, input: SubscriptionPeriodInput): Promise<SubscriptionPeriod> {
     await this.amap(amapId);
     const dates = DateRange.of(CalendarDate.parse(input.start, 'start'), CalendarDate.parse(input.end, 'end'));
+    await this.refuseOverlap(amapId, dates);
     return this.repo.addPeriod({ id: randomUUID(), amapId, dates, status: 'DRAFT', deliveryDates: [] });
   }
 
@@ -116,6 +129,7 @@ export class SubscriptionPeriodService {
     if (outside) {
       throw invalid('DATE_OUTSIDE_PERIOD', `the delivery date ${outside.date.toDisplay()} would be outside the period ${dates.start.toDisplay()} to ${dates.end.toDisplay()}`);
     }
+    await this.refuseOverlap(period.amapId, dates, id);
     if (!(await this.repo.updatePeriodDates(id, dates))) throw notDraft();
     return this.getPeriod(id);
   }
@@ -159,7 +173,7 @@ export class SubscriptionPeriodService {
     if (!(await this.repo.removeDeliveryDate(periodId, deliveryDateId))) throw notFound('Delivery date');
   }
 
-  // Code review D1: false while the producer list is the temporary one (before step 5b); the screen disables opening.
+  // Code review D1: false while the producers cannot be read; the screen then disables opening.
   notificationsReady(): boolean {
     return this.producers.ready;
   }
@@ -179,18 +193,29 @@ export class SubscriptionPeriodService {
     if (!(await this.repo.openPeriod(id))) throw alreadyOpen();
     const opened: SubscriptionPeriod = { ...period, status: 'OPEN' };
 
-    const notifications: NotificationResult[] = [];
-    for (const producer of producers) {
-      const result = { producerId: producer.id, producerName: producer.name, channel: 'EMAIL' as const };
-      try {
-        await this.email.send(periodOpenedEmail(producer, amap.name, opened));
-        notifications.push({ ...result, status: 'SENT' });
-      } catch (err) {
-        console.error(`Email to producer ${producer.id} failed`, err);
-        notifications.push({ ...result, status: 'FAILED' });
-      }
-    }
+    // The emails go out at the same time (one per farm), so the answer does not wait for them one after another.
+    const notifications: NotificationResult[] = await Promise.all(
+      producers.map(async (producer): Promise<NotificationResult> => {
+        const result = { producerId: producer.id, producerName: producer.name, channel: 'EMAIL' as const };
+        // A farm with no contact email yet is reported, not skipped silently (proposal P6).
+        const addresses = addressesOf(producer);
+        if (addresses.length === 0) return { ...result, status: 'FAILED', reason: 'NO_EMAIL_ADDRESS' };
+        try {
+          await this.email.send(periodOpenedEmail({ ...producer, email: addresses.join(', ') }, amap.name, opened));
+          return { ...result, status: 'SENT' };
+        } catch (err) {
+          console.error(`Email to producer ${producer.id} failed`, err);
+          return { ...result, status: 'FAILED', reason: 'SEND_ERROR' };
+        }
+      }),
+    );
     return { period: opened, notifications };
+  }
+
+  // Q-US2-3: no two periods of the same AMAP share a day (the period being changed is left out).
+  private async refuseOverlap(amapId: string, dates: DateRange, exceptId?: string): Promise<void> {
+    const other = (await this.repo.listPeriods(amapId)).find((p) => p.id !== exceptId && p.dates.overlaps(dates));
+    if (other) throw periodOverlap(other);
   }
 
   private async draftPeriod(id: string): Promise<SubscriptionPeriod> {

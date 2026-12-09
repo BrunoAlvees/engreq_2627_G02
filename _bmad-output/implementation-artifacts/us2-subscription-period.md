@@ -1,9 +1,11 @@
 # US2: Subscription period, delivery dates and producer notification
 
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
-**Status:** in progress: steps 2 to 5a and 6 done (API and screens), merged into `main` on 07/12 with Bruno's approval;
-code review by Liane on branch `us2-review-fixes`; step 5b waits for Bruno's answer (producer email, Notification)
-**Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (João, to do).
+**Status:** done for Bruno's test (09/12): steps 2 to 6 done. Step 5b completed by Bruno on 09/12: producers (P6), the
+farm's people also emailed (T6), and real email by SMTP through Resend (branch `us2-email-us1-packaging`; the
+`email-sender` branch was never pushed). Still open: whether to store each Notification (Bruno), and the report
+material (step 7)
+**Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (done 09/12 by Bruno, see `t6-authentication.md`).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
 from `main` (Liane, 07/12) and does not touch Producer until US1 is merged; only step 5 (notification) needs it.
@@ -40,7 +42,7 @@ Differences with the SRS, where the brief wins: in TP1 each delivery date belong
 pick-up point and a time slot; in US2 the AMAP Manager sets the period's delivery dates. The SRS notifies
 "the active members" when a cycle opens; US2 notifies the producers.
 
-## Proposals (Liane, 07/12, from the SRS): for the group to confirm or change
+## Proposals (Liane, 07/12, from the SRS): decided by Liane as US2 owner on 09/12 (P6 by Bruno)
 
 | # | Proposal | Why |
 |---|---|---|
@@ -49,7 +51,7 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 | P3 | No "duration" field: the length is the result of the start and end dates; the screen may offer a shortcut ("6 months") that fills in the end date | Answers Q-US2-2. Storing both would allow values that disagree; the SRS CYCLE has no length field |
 | P4 | Only **producers** are notified when the period opens, not co-producers | The brief says producers; at this point only producers have something to do (create their offer, US3); co-producers are told later, when there are offers |
 | P5 | Once a period is **open**, its delivery dates cannot be changed (Sprint 1) | Answers Q-US2-4 for now. The SRS "date change" notification goes to the backlog |
-| P6 | A producer can belong to several AMAPs (Producer–AMAP many-to-many) | NFR-24. Changes US1's Producer: agree with Leonor before step 5b |
+| P6 | A producer can belong to several AMAPs (Producer–AMAP many-to-many) | NFR-24. Changes US1's Producer: agree with Leonor before step 5b. **Decided by Bruno, 09/12:** domain model association Producer "supplies" AMAP (`Supply`), `active` per link; the farm's contact email on Producer, optional; the farm's people (FarmMember, T6) to be notified too once they exist. Liane and Leonor to be told |
 | P7 | A period cannot be opened without at least one delivery date | The opening email gives the delivery dates (AC4); a period with no dates gives the producers nothing to offer on (US3) |
 
 ## Acceptance criteria
@@ -68,12 +70,12 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 
 | # | Question | Who | Status |
 |---|---|---|---|
-| Q-US2-1 | When does "the process start"? | Group | Proposal P1 |
-| Q-US2-2 | Is the duration a field or the result of the dates? | Group | Proposal P3 |
-| Q-US2-3 | Can two periods of the same AMAP overlap? | Group / client | Open: no rule implemented |
-| Q-US2-4 | Can delivery dates change after the period opens? | Group | Proposal P5 |
-| Q-US2-5 | Can two deliveries fall on the same date (e.g. different pick-up points)? | Group | Open: AC3 refuses it for now |
-| Q-US2-6 | **Subscription deadline** (FR-17): does it enter US4 (subscriptions) or Sprint 2? Without it, co-producers can subscribe at any time, even in the middle of the period. If it enters US4, the field lives in the period and US2 can have it as optional | **Jakub (US4)** and the group | Open: out of US2 (not in the brief's text) |
+| Q-US2-1 | When does "the process start"? | Liane | Decided 09/12: P1 |
+| Q-US2-2 | Is the duration a field or the result of the dates? | Liane | Decided 09/12: P3 |
+| Q-US2-3 | Can two periods of the same AMAP overlap? | Liane | Decided 09/12: **no**. The periods of one AMAP follow each other (e.g. four quarters cover the year); back-to-back periods (31/03 then 01/04) are allowed. Why: US5 carries the balance from "the previous period" and US7 counts each delivery in one period; producers with different rhythms choose their own dates inside one period (domain model D8). Create or change → 409 `PERIOD_OVERLAP`; other AMAPs are not affected (NFR-22) |
+| Q-US2-4 | Can delivery dates change after the period opens? | Liane | Decided 09/12: P5 |
+| Q-US2-5 | Can two deliveries fall on the same date (e.g. different pick-up points)? | Liane | Decided 09/12: no (AC3); several producers deliver on the same DeliveryDate through their offers (US3). Several pick-up points stay in the backlog (FR-24) |
+| Q-US2-6 | **Subscription deadline** (FR-17): does it enter US4 (subscriptions) or Sprint 2? Without it, co-producers can subscribe at any time, even in the middle of the period. If it enters US4, the field lives in the period and US2 can have it as optional | **Jakub (US4)** | Passed to the US4 owner on 09/12: out of US2 (not in the brief's text) |
 | Q-US2-7 | Which producers are notified? | Group | SRS Table 40: active members only (AC4) |
 
 ## Technical notes
@@ -91,7 +93,7 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
   `DomainError` in `domain/types.ts`: when both are in `main`, keep one class.
 - **Email in development:** a free local mail catcher in docker-compose (e.g. Mailpit), so no real
   email is sent; the sender is behind an interface so a real service can replace it later.
-- **Authentication:** depends on T6 (João). Until it exists, AC5 has no test; the check is added when T6 lands.
+- **Authentication:** T6 done (09/12). AC5 is tested in `tests/access.test.ts` ("an AMAP manager runs their own AMAP's periods and producers, not another AMAP's"); the rules are in `src/access/policy.ts`.
 
 ## Steps (one at a time, each reviewed before the next)
 
@@ -101,11 +103,24 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 4. ~~API: delivery dates (AC2, AC3, AC7) with tests~~ (07/12; AC7 tested with the period put in OPEN directly, until step 5 adds the action)
 5. Opening and notification to producers by email (AC4, AC7)
    - ~~**5a**: open action, email text, producers and email behind two ports (`ProducerDirectory`, `EmailSender`), tested with fakes~~ (07/12)
-   - **5b** (blocked): read the producers from US1's `Producer` (needs US1 in main and P6 agreed with Leonor:
-     Producer–AMAP many-to-many, producer email, "active") and send real email (needs the group to choose the
-     email technology, decision D5; proposal: Nodemailer + Mailpit as a local mail catcher in docker-compose,
-     both free/MIT). Until then the server uses `NoProducersYet` (nobody notified, warning in the log) and
-     `ConsoleEmailSender` (prints the email): `src/notifications/temporaryAdapters.ts`
+   - **5b**, producers ~~(P6)~~ (09/12, Bruno, branch `p6-producer-amap`, merged into `main` on 09/12): `Supply` (Producer "supplies" AMAP,
+     `active` per link) with `PUT /api/amaps/{amapId}/producers/{producerId}`, `GET /api/amaps/{amapId}/producers`,
+     `GET /api/producers/{producerId}/amaps`; optional `email` on Producer (`POST` and new `PATCH /api/producers/{id}`);
+     `SupplyProducerDirectory` replaces `NoProducersYet`, so periods can be opened again (review D1 no longer blocks).
+     A supplier with no email is reported as `FAILED` with `reason: NO_EMAIL_ADDRESS`; a send error has
+     `reason: SEND_ERROR`. US3 now refuses an offer from a producer that is not an active supplier of the period's
+     AMAP (403 `NOT_AN_AMAP_SUPPLIER`). Checked by hand on a throwaway PostgreSQL (migrations, links, opening, 403).
+     ~~Screens to link producers to an AMAP and to give a farm its email~~ (Bruno, 09/12, `AmapProducers.tsx`, F1/F2). **Still to do:**
+     ~~when T6 adds FarmMember, also email the farm's people~~ (done 09/12, see below).
+   - ~~**5b**, real email~~ (09/12, Bruno; the `email-sender` branch was never pushed, so it was written again):
+     `SmtpEmailSender` (`src/notifications/smtpEmailSender.ts`, nodemailer) sends by SMTP through Resend from
+     `noreply@b-host.me` (domain verified 09/12). The server chooses it from the environment (`SMTP_HOST`,
+     `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`; set in `app/.env.prod` on hpserver, see
+     `infra/deploy/README.md`); without `SMTP_HOST` it prints the email (`ConsoleEmailSender`, development and tests).
+     Timeouts of 10 to 20 s, so an unreachable SMTP server gives `SEND_ERROR` instead of a hanging request.
+   - ~~**5b**, the farm's people~~ (09/12, Bruno): `SupplyProducerDirectory` adds the emails of the farm's people
+     (FarmMember, T6) to the farm's contact email; one email per farm, addresses without repeats; a farm with no
+     contact email but with people is notified.
    - **Open decision:** the SRS records every notification (NOTIFICATION entity), but the TP2 domain model has no
      Notification class ("behaviour belongs to the activity diagrams"). For now the opening answer reports each
      result and nothing is stored. Storing it means adding Notification to the domain model (Bruno)
@@ -141,12 +156,18 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 | — | AMAP (support until T6): created with a name, blank name → 422 |
 
 | AC2 | Add a date: 201 + `Location`, shown in the period; first and last day accepted; before or after the period → 422; missing or impossible date → 422; unknown period → 404; remove while draft → 204, then 404 |
-| AC3 | Same date twice in a period → 409; another period may use the same date |
+| AC3 | Same date twice in a period → 409; another AMAP's period may use the same date |
+| Q-US2-3 | Four back-to-back quarters → 201; a new period sharing the first day, the last day, inside or around another one of the same AMAP → 409 `PERIOD_OVERLAP`; another AMAP on the same days → 201; changing the end, or only the start, onto another period → 409; shrinking or growing without clashing → 200; an **open** period also blocks an overlapping new one → 409 |
 | AC6 | Delivery dates listed in calendar order, also inside the period list |
 | AC4 | Opening: 200, status OPEN, one email per producer of that AMAP only (fake producer list); email subject and text with the AMAP name, the period and the delivery dates as dd/mm/yyyy; a failing address → FAILED, the others SENT, the period stays open; no delivery dates → 422 (P7); unknown period → 404 |
 | AC7 | A second opening → 409 and no more emails; add or remove a date after opening → 409 |
 
 Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). `npm run build -w backend` compiles.
+
+Result (09/12, Q-US2-3, branch `us2-period-overlap`): `npm test` → **144 tests passing** after rebasing on `main` with T6 (6 new, 2 of them from the code review in [us2-period-overlap-review.md](us2-period-overlap-review.md)); backend and frontend build.
+New error text `err_PERIOD_OVERLAP` in PT and EN on the periods screen. Known limit: the overlap check reads the
+AMAP's periods and then writes (check-then-act, like the review defer on concurrent opening): two managers creating
+overlapping periods at the same instant could both pass; one manager per AMAP makes this unlikely (revisit with T6).
 
 ## Verification
 
@@ -225,7 +246,30 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
   `us2-review-fixes`; 78 tests passing (47 US1, 1 health, 30 US2). Until step 5b, **periods cannot be opened**
   (409 `NOTIFICATIONS_NOT_READY`, button disabled with an explanation).
 
+### Screen changes (Bruno, 09/12, after testing the screen)
+
+- The new-period form and the period-dates form open in a modal (`Modal` in `src/ui`); the AMAP choice only shows
+  when the person manages more than one AMAP. Quick lengths (3 months, 6 months, 1 year) fill in the end date.
+- **Several delivery dates at once**: weekday, "every 1/2/3/4 weeks" and first delivery, with a preview; offered
+  when the period is created and in the period card ("Várias datas…"). Dates already there are skipped.
+- **Domain model kept**: the repetition is not stored and there is no new class. Each date is added through the
+  existing `POST .../delivery-dates` as one DeliveryDate, so the rules (inside the period, no duplicates, only
+  while DRAFT) stay in the domain. The helper is `subscriptionPeriods/recurrence.ts` (frontend only).
+- Fixed: the "all producers are already in this AMAP" hint overlapped the last row of the producers table.
+- Opening (found in production): the page looked unchanged while the emails were being sent. The button now
+  says "A abrir e a enviar os emails…" and is disabled, and the emails go out at the same time (one per farm).
+- Liane (US2 owner) not consulted yet.
+
 ## Files changed
+
+- 09/12 (Bruno), real email and the farm's people: `src/notifications/smtpEmailSender.ts` (new),
+  `consoleEmailSender.ts` (was `temporaryAdapters.ts`), `supplyProducerDirectory.ts`, `domain/notification.ts`
+  (`addressesOf`), `domain/subscriptionPeriod.ts`, `server.ts`, `app.ts`, `scripts/createAccounts.ts`;
+  `tests/email.test.ts` (new), `tests/subscriptionPeriod.test.ts`; `backend/package.json` and `package-lock.json`
+  (nodemailer); `docker-compose.prod.yml`, `backend/.env.example`, `app/.gitignore` (`.env.prod`),
+  `infra/deploy/README.md`; frontend `subscriptionPeriods/messages.ts` (who gets the email). Checked by hand with a
+  local SMTP server: opening a period as the manager sent one email per farm, to the farm and its people
+  (screen: "2 de 2 produtores notificados por email"). 154 tests passing.
 
 - `app/backend/src/domain/calendarDate.ts` (`CalendarDate`, `DateRange`), `app/backend/src/domain/errors.ts`
 - `app/backend/src/domain/subscriptionPeriod.ts` (AMAP, SubscriptionPeriod, service)
@@ -234,8 +278,23 @@ Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). 
 - `app/backend/src/routes/subscriptionPeriods.ts`, `app/backend/src/app.ts`, `app/backend/src/server.ts`
 - `app/backend/prisma/schema.prisma`, `app/backend/prisma/migrations/20261207120000_us2_subscription_period/`, `20261207130000_us2_delivery_dates/`, `migration_lock.toml`
 - `app/backend/tests/subscriptionPeriod.test.ts`
+- Step 5b, P6 (Bruno, 09/12): `app/backend/prisma/schema.prisma` and `migrations/20261209130000_p6_producer_supply/`;
+  `src/domain/supply.ts`, `src/repositories/inMemorySupplyRepository.ts`, `prismaSupplyRepository.ts`,
+  `src/routes/supplies.ts`, `src/notifications/supplyProducerDirectory.ts`; changed: `src/domain/notification.ts`,
+  `subscriptionPeriod.ts`, `types.ts` and `catalogue.ts` (Producer email), `periodOffer.ts` (supplier check),
+  `routes/catalogue.ts` (PATCH producer), the catalogue repositories, `notifications/temporaryAdapters.ts`
+  (`NoProducersYet` removed), `app.ts`, `server.ts`; tests `tests/supply.test.ts` (13 new) and the setup of
+  `tests/periodOffer.test.ts`; frontend texts in `subscriptionPeriods/` and `periodOffers/messages.ts`
+- Findings F1 and F2 of the persona walkthrough (Bruno, 09/12, `docs/tp2/PersonaTestSprint1EN.md`): new
+  `app/frontend/src/subscriptionPeriods/AmapProducers.tsx` (section "Produtores da AMAP" on `/periods`: add a
+  producer to the AMAP with an optional email, change the farm's email, deactivate/reactivate; the opening box
+  warns when no producer is active); `api.ts`, `messages.ts` (PT/EN), `subscriptionPeriods.css`,
+  `SubscriptionPeriods.tsx`; side menu: `src/ui/index.tsx` and `ui.css` (items open their screen, items not built
+  are disabled and marked "em breve"), `onNavigate` no-op removed from the three screens. Checked in the browser;
+  no frontend tests exist yet
 - `app/frontend/src/App.tsx`, `app/frontend/src/subscriptionPeriods/` (`api.ts`, `SubscriptionPeriods.tsx`, `subscriptionPeriods.css`)
 - `app/frontend/src/i18n/` (`language.ts`, `LanguageProvider.tsx`), `app/frontend/src/main.tsx`, `app/frontend/src/subscriptionPeriods/messages.ts`
 - `app/frontend/index.html` (title, tab icon); `public/favicon.svg` removed; `app/frontend/src/ui/`, `src/index.css`, `package.json`, `app/package-lock.json`
   taken from main (Bruno's base components; only the logo changed in `ui/index.tsx` and `ui/ui.css`);
   `public/logo.png` (mockup logo); `src/layout/` removed
+- 09/12 (Bruno): `subscriptionPeriods/SubscriptionPeriods.tsx`, `RepeatedDates.tsx`, `recurrence.ts`, `messages.ts`, `subscriptionPeriods.css`; `ui/index.tsx`, `ui/ui.css`, `ui/README.md` (`Modal`)

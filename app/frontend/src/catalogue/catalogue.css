@@ -1,27 +1,62 @@
-/* US1 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
-.cat-hint { color: var(--muted); margin: 0; }
+/* US1 screen (redesign 09/12): only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.cat-hint { color: var(--muted); margin: 0; font-size: 14px; }
+.cat-intro { color: var(--muted); margin: -8px 0 20px; }
 .cat-inline { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 .cat-inline .ui-field { flex: 1; min-width: 160px; }
+.cat-farm { max-width: 360px; margin-bottom: 20px; }
 
-.cat-composition { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px 16px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+/* The catalogue list fills the page; the form opens in a modal window over it (full screen on a phone). */
+.cat-layout { display: block; }
+.cat-list { min-width: 0; }
+.cat-overlay { position: fixed; inset: 0; z-index: 20; background: rgba(31, 51, 20, 0.45); overflow-y: auto; display: flex; justify-content: center; align-items: flex-start; padding: 48px 16px; box-sizing: border-box; }
+.cat-panel { width: 100%; max-width: 540px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 12px 40px rgba(31, 51, 20, 0.25); }
+
+.cat-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.cat-list-head h2, .cat-panel-head h2 { font-size: 24px; }
+.cat-empty { padding: 16px 0; }
+.cat-rows { list-style: none; margin: 0; padding: 0; }
+.cat-rows li { display: flex; align-items: center; gap: 16px; padding: 14px 8px; border-top: 1px solid var(--line); border-radius: 12px; }
+.cat-rows li.is-open { background: var(--cream-50); }
+.cat-rows img, .cat-tile { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; flex-shrink: 0; background: var(--green-100); }
+.cat-tile { display: flex; align-items: center; justify-content: center; font-family: var(--font-title); font-size: 22px; font-weight: 700; color: var(--green-900); }
+.cat-row-text { flex: 1; min-width: 0; }
+.cat-row-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cat-row-text small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.cat-row-price { font-weight: 600; white-space: nowrap; min-width: 64px; text-align: right; }
+.cat-rows .ui-btn-link { min-height: 44px; padding: 0 8px; }
+
+.cat-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cat-panel-head .cat-hint { margin-top: 4px; }
+.cat-close { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--line); background: var(--white); color: var(--green-900); font-size: 20px; cursor: pointer; }
+.cat-links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: -6px; }
+.cat-preview { background: var(--cream-100); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+
+.cat-composition { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .cat-composition legend { font-size: 14px; font-weight: 600; padding: 0 6px; }
-.cat-line { display: grid; grid-template-columns: 1fr 120px 70px; gap: 12px; align-items: center; }
+.cat-composition .ui-btn-link { align-self: flex-start; padding-left: 0; }
+.cat-line { display: grid; grid-template-columns: minmax(0, 1fr) 80px 44px 44px; gap: 8px; align-items: center; }
 .cat-unit { color: var(--muted); }
+.cat-remove-line { width: 44px; height: 44px; border: 0; background: none; color: var(--red-700); font-size: 20px; cursor: pointer; }
 
-.cat-offer { display: flex; gap: 12px; align-items: center; }
-.cat-offer img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; background: var(--cream-100); flex-shrink: 0; }
-.cat-offer small { display: block; color: var(--muted); }
-.cat-lines { margin: 0; padding-left: 18px; font-size: 14px; }
+/* Photo field (09/12). */
+.cat-photo-row { display: flex; gap: 12px; align-items: center; }
+.cat-photo-row img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; background: var(--cream-100); flex-shrink: 0; }
+.cat-photo-row input { flex: 1; min-width: 0; }
 
-/* Error message fixed at the bottom of the screen, so it is seen wherever the action was. */
-.cat-toast { position: fixed; right: 24px; bottom: 24px; z-index: 10; max-width: min(440px, calc(100vw - 48px)); box-shadow: 0 6px 24px rgba(31, 51, 20, 0.15); border-radius: var(--radius); }
+.cat-form-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding-top: 4px; }
+.cat-delete { margin-left: auto; color: var(--red-700); }
+
+/* Messages fixed at the bottom of the screen, so they are seen wherever the action was. */
+.cat-toast { position: fixed; right: 24px; bottom: 24px; z-index: 30; max-width: min(440px, calc(100vw - 48px)); box-shadow: 0 6px 24px rgba(31, 51, 20, 0.15); border-radius: var(--radius); }
 .cat-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
 .cat-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }
 
-/* Phone width: the sidebar's menu row and the two-column grid (380 px minimum) are wider than the screen
-   (src/ui/ui.css; to fix there). */
+/* Phone: the open form comes first and takes the whole width. */
 @media (max-width: 860px) {
-  .ui-sidebar { min-width: 0; }
-  .ui-grid-2 { grid-template-columns: minmax(0, 1fr); }
-  .cat-line { grid-template-columns: 1fr 100px 60px; }
+  .cat-overlay { padding: 0; }
+  .cat-panel { max-width: none; min-height: 100%; border-radius: 0; border: 0; }
+  .cat-rows li { gap: 12px; padding: 12px 0; }
+  .cat-rows img, .cat-tile { width: 48px; height: 48px; }
+  .cat-row-price { min-width: 0; }
+  .cat-line { grid-template-columns: minmax(0, 1fr) 70px 36px 44px; }
 }

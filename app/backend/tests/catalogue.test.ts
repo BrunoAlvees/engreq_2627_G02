@@ -1,6 +1,9 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { CatalogueService } from '../src/domain/catalogue.js';
+import { InMemoryCatalogueRepository } from '../src/repositories/inMemoryCatalogueRepository.js';
+import { openAccess } from './openAccess.js';
 
 // US1: "As a Producer I want to define the catalogue of products I produce, with name, short
 // description, photo, reference price and delivery units. A product may be simple or composite."
@@ -32,7 +35,7 @@ async function newSimpleOffer(pid: string, productId: string, packaging = { amou
 }
 
 beforeEach(async () => {
-  app = createApp();
+  app = createApp({ authenticator: openAccess });
   producerId = await newProducer();
   const family = await post('/api/product-families', { name: 'Vegetables' });
   typeId = (await post('/api/product-types', { name: 'Tubers', familyId: family.body.id })).body.id;
@@ -485,5 +488,171 @@ describe('AC9 editing: a producer edits its products, simple offers and baskets'
     for (const path of ['products', 'simple-offers', 'baskets']) {
       expect((await request(app).put(`/api/producers/${producerId}/${path}/nope`).send({})).status).toBe(404);
     }
+  });
+});
+
+// ---- 09/12 (Bruno): packaging type, photo upload, deleting ------------------------------------------------------
+
+describe('AC10 packaging type: a simple offer may say how it is packed (bag, box...), its content stays a quantity', () => {
+  it('stores "a 5 kg bag of potatoes" and lists it', async () => {
+    const productId = await newProduct(producerId);
+    const res = await post(`/api/producers/${producerId}/simple-offers`, {
+      productId,
+      packaging: { amount: 5, unit: 'KG' },
+      packagingType: 'BAG',
+      referencePrice: { cents: 450 },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ packaging: { amount: 5, unit: 'KG' }, packagingType: 'BAG' });
+    const catalogue = await request(app).get(`/api/producers/${producerId}/catalogue`);
+    expect(catalogue.body.simple[0].packagingType).toBe('BAG');
+  });
+
+  it('is optional (sold loose) and refuses an unknown type', async () => {
+    const productId = await newProduct(producerId);
+    const loose = await post(`/api/producers/${producerId}/simple-offers`, {
+      productId,
+      packaging: { amount: 1, unit: 'KG' },
+      referencePrice: { cents: 180 },
+    });
+    expect(loose.body.packagingType).toBeNull();
+    const wrong = await post(`/api/producers/${producerId}/simple-offers`, {
+      productId,
+      packaging: { amount: 1, unit: 'KG' },
+      packagingType: 'CRATE',
+      referencePrice: { cents: 180 },
+    });
+    expect(wrong.status).toBe(422);
+    expect(wrong.body.error.code).toBe('INVALID_PACKAGING');
+  });
+});
+
+describe('AC13 packaging types: a list shared by all farms, which producers can add to (Bruno, 09/12)', () => {
+  it('starts with bag, box, tray, jar, bottle and net', async () => {
+    const res = await request(app).get('/api/packaging-types');
+    expect(res.status).toBe(200);
+    expect(res.body.map((t: { id: string }) => t.id).sort()).toEqual(['BAG', 'BOTTLE', 'BOX', 'JAR', 'NET', 'TRAY']);
+  });
+
+  it('a new packaging type is created (201) and can be used in an offer', async () => {
+    const res = await post('/api/packaging-types', { name: 'Cesto de vime' });
+    expect(res.status).toBe(201);
+    expect(res.headers.location).toBe(`/api/packaging-types/${res.body.id}`);
+    expect(res.body.name).toBe('Cesto de vime');
+    const offer = await post(`/api/producers/${producerId}/simple-offers`, {
+      productId: await newProduct(producerId),
+      packaging: { amount: 2, unit: 'KG' },
+      packagingType: res.body.id,
+      referencePrice: { cents: 600 },
+    });
+    expect(offer.status).toBe(201);
+    expect(offer.body.packagingType).toBe(res.body.id);
+    expect((await request(app).get('/api/packaging-types')).body).toHaveLength(7);
+  });
+
+  it('refuses a name already used, in any case (409), and a blank name (422)', async () => {
+    const same = await post('/api/packaging-types', { name: 'SACO' });
+    expect(same.status).toBe(409);
+    expect(same.body.error.code).toBe('PACKAGING_TYPE_EXISTS');
+    expect((await post('/api/packaging-types', { name: '  ' })).status).toBe(422);
+  });
+});
+
+// The smallest valid PNG (1 x 1 pixel).
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+const upload = (body: Buffer, type: string) => request(app).post('/api/photos').set('Content-Type', type).send(body);
+
+describe('AC11 photo upload: the producer sends a photo and uses it in a product or basket', () => {
+  it('stores a photo, gives it back, and a product can use it', async () => {
+    const res = await upload(PNG, 'image/png');
+    expect(res.status).toBe(201);
+    expect(res.body.url).toMatch(/^\/api\/photos\/[0-9a-f-]{36}$/);
+    expect(res.headers.location).toBe(res.body.url);
+    const image = await request(app).get(res.body.url);
+    expect(image.status).toBe(200);
+    expect(image.headers['content-type']).toBe('image/png');
+    expect(Buffer.from(image.body).equals(PNG)).toBe(true);
+    const product = await post(`/api/producers/${producerId}/products`, {
+      name: 'Eggs',
+      description: 'Free-range',
+      photoUrl: res.body.url,
+      typeId,
+      unit: 'DOZEN',
+    });
+    expect(product.status).toBe(201);
+  });
+
+  it('refuses what is not a JPEG, PNG or WebP image, an empty body, and photos over 2 MB', async () => {
+    expect((await upload(Buffer.from('<svg/>'), 'image/svg+xml')).body.error.code).toBe('INVALID_PHOTO');
+    expect((await upload(Buffer.from('<html>'), 'image/png')).body.error.code).toBe('INVALID_PHOTO');
+    expect((await upload(Buffer.alloc(0), 'image/png')).status).toBe(422);
+    const big = Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]);
+    const res = await upload(big, 'image/png');
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('PHOTO_TOO_LARGE');
+  });
+
+  it('refuses a photo address that is neither an uploaded photo nor http(s), and an unknown photo is 404', async () => {
+    const res = await post(`/api/producers/${producerId}/products`, {
+      name: 'Eggs',
+      description: 'Free-range',
+      photoUrl: '/api/photos/../../etc/passwd',
+      typeId,
+      unit: 'DOZEN',
+    });
+    expect(res.status).toBe(422);
+    expect((await request(app).get('/api/photos/00000000-0000-0000-0000-000000000000')).status).toBe(404);
+  });
+});
+
+describe('AC12 deleting: a producer deletes its own items, but not what is still in use', () => {
+  it('deletes a simple offer, a basket and then the product they used (204)', async () => {
+    const productId = await newProduct(producerId);
+    const offerId = await newSimpleOffer(producerId, productId);
+    const basket = await post(`/api/producers/${producerId}/baskets`, {
+      name: 'Farm basket',
+      description: 'd',
+      photoUrl: PHOTO,
+      referencePrice: { cents: 1600 },
+      composition: [{ productId, quantity: { amount: 2, unit: 'KG' } }],
+    });
+    expect((await request(app).delete(`/api/producers/${producerId}/products/${productId}`)).status).toBe(409);
+    expect((await request(app).delete(`/api/producers/${producerId}/simple-offers/${offerId}`)).status).toBe(204);
+    expect((await request(app).delete(`/api/producers/${producerId}/baskets/${basket.body.id}`)).status).toBe(204);
+    expect((await request(app).delete(`/api/producers/${producerId}/products/${productId}`)).status).toBe(204);
+    const catalogue = await request(app).get(`/api/producers/${producerId}/catalogue`);
+    expect(catalogue.body).toEqual({ products: [], simple: [], composite: [] });
+  });
+
+  it('gives 409 PRODUCT_IN_USE for a product still sold, and 404 for another producer\'s item', async () => {
+    const productId = await newProduct(producerId);
+    await newSimpleOffer(producerId, productId);
+    const res = await request(app).delete(`/api/producers/${producerId}/products/${productId}`);
+    expect(res.body.error.code).toBe('PRODUCT_IN_USE');
+    const other = await newProducer('Quinta da Serrinha');
+    expect((await request(app).delete(`/api/producers/${other}/products/${productId}`)).status).toBe(404);
+  });
+
+  it('refuses to delete an offer that is part of a period offer (US3): 409 OFFER_IN_USE', async () => {
+    const repo = new InMemoryCatalogueRepository();
+    let used = '';
+    const service = new CatalogueService(repo, {
+      list: async () => [{ lines: [{ offerKind: 'simple', offerId: used }] }],
+    });
+    const producer = await service.createProducer({ name: 'BioGoods' });
+    const family = await service.createFamily({ name: 'Vegetables' });
+    const type = await service.createType({ name: 'Tubers', familyId: family.id });
+    const product = await service.createProduct(producer.id, {
+      name: 'Potato', description: 'd', photoUrl: PHOTO, typeId: type.id, unit: 'KG',
+    });
+    const offer = await service.createSimpleOffer(producer.id, {
+      productId: product.id, packaging: { amount: 1, unit: 'KG' }, referencePrice: { cents: 180 },
+    });
+    used = offer.id;
+    await expect(service.deleteSimpleOffer(producer.id, offer.id)).rejects.toMatchObject({ status: 409, code: 'OFFER_IN_USE' });
+    expect(await repo.findSimpleOffer(offer.id)).toBeDefined();
   });
 });

@@ -1,0 +1,64 @@
+/* US3 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css.
+   Redesign 09/12 (Bruno): one row per catalogue item with its dates as buttons, a summary bar at the bottom. */
+.offer-hint { color: var(--muted); margin: 0 0 14px; }
+.offer-inline { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+.offer-inline .ui-field { flex: 1; min-width: 180px; }
+.offer-context { display: flex; flex-direction: column; gap: 12px; }
+.offer-for { margin: 0; color: var(--muted); font-weight: 600; }
+.offer-period { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.offer-period strong { font-family: var(--font-title); font-size: 24px; color: var(--green-900); }
+.offer-period span { color: var(--muted); }
+
+.offer-section { display: flex; flex-direction: column; gap: 14px; }
+.offer-section-head h2 { margin: 0 0 4px; font-size: 24px; }
+.offer-section-head .offer-hint { margin: 0; }
+.offer-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.offer-item { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; border-left: 5px solid transparent; }
+.offer-item.is-chosen { border-left-color: var(--green-700); }
+.offer-item-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.offer-thumb { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--green-100); display: flex; align-items: center; justify-content: center; font-family: var(--font-title); font-weight: 700; font-size: 22px; color: var(--green-900); }
+.offer-item-text { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 4px; }
+.offer-item-text strong { font-size: 17px; }
+.offer-item-text small { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.offer-count { font-size: 14px; color: var(--muted); }
+.offer-count.is-on { color: var(--green-700); font-weight: 700; }
+.offer-item-head .ui-btn-link { min-height: 44px; }
+.offer-dates { display: flex; flex-wrap: wrap; gap: 8px; }
+.offer-date { min-width: 64px; min-height: 52px; padding: 6px 10px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--white); color: var(--green-900); font: inherit; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.offer-date small { font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.offer-date.is-on { background: var(--green-700); border-color: var(--green-700); color: var(--white); }
+.offer-date.is-on small { color: var(--green-100); }
+.offer-date:focus-visible { outline: 3px solid var(--green-500); outline-offset: 2px; }
+
+.offer-option { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
+.offer-option .ui-field { min-width: 160px; }
+.offer-option .ui-field:first-child { flex: 1; }
+.offer-instalments { align-self: center; min-width: 120px; color: var(--muted); }
+
+/* Summary and save, always in sight at the bottom of the screen. */
+.offer-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 20px; box-shadow: 0 -6px 24px rgba(31, 51, 20, 0.1); margin-bottom: 16px; }
+
+/* Error message fixed at the bottom of the screen, so it is seen wherever the action was. */
+.offer-toast { position: fixed; right: 24px; bottom: 24px; z-index: 30; max-width: min(440px, calc(100vw - 48px)); box-shadow: 0 6px 24px rgba(31, 51, 20, 0.15); border-radius: var(--radius); }
+.offer-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
+.offer-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }
+
+/* Phone width: same fix as the US2 screen (the sidebar menu widens the page). */
+@media (max-width: 860px) {
+  .ui-sidebar { min-width: 0; }
+  .offer-bar { border-radius: 0; margin: 0 -16px; }
+  .offer-bar .ui-btn { flex: 1; }
+}
+.offer-pick { margin: 0; }
+.offer-group { display: flex; flex-direction: column; gap: 10px; }
+.offer-group + .offer-group { margin-top: 10px; }
+.offer-group h3 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+.offer-group h3 small { font-family: var(--font-body, inherit); font-size: 13px; font-weight: 700; color: var(--muted); background: var(--cream-100); border-radius: 999px; padding: 2px 9px; }
+.offer-pay { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.offer-pay-option { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1.5px solid var(--line); border-radius: var(--radius); cursor: pointer; background: var(--white); }
+.offer-pay-option.is-on { border-color: var(--green-700); background: var(--green-100); }
+.offer-pay-option input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--green-700); flex-shrink: 0; }
+.offer-pay-option span { display: flex; flex-direction: column; gap: 4px; }
+.offer-pay-option small { color: var(--muted); font-size: 14px; }
+.offer-monthly { display: flex; gap: 12px; align-items: flex-end; margin-top: 16px; }
+.offer-monthly .ui-field { max-width: 180px; }

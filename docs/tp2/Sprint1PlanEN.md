@@ -53,6 +53,59 @@ quantity × reference price.
 | K5 | Expected vs received revenue per period | Σ subscribed value vs Σ Payments received (US5) for the producer's PeriodOffer | Producer | Backlog (Could) |
 | K6 | Share of each product family in the subscribed value | Σ subscribed value per ProductFamily ÷ Σ subscribed value | Producer, AMAP Manager | Backlog (Could) |
 
+### 2.2 What the app must solve, and how we decide what to work on (09/12)
+
+Written by the Scrum Master on 09/12, after a reflection on TP1: there we produced many documents and open
+decisions, and at the defence we had no answer on KPIs. The brief does not ask for seven separate features. It
+asks that an AMAP can run **one whole subscription cycle** on the platform, and that "at the end of each sprint
+each team must be able to satisfy the requirements specified" (brief, 1.2). The value is in the chain:
+
+> producer publishes the catalogue (US1) → manager opens the period and the producers are told (US2) → producer
+> makes the offer (US3) → co-producers subscribe (US4) → manager calculates what is paid and received (US5) →
+> producer records the deliveries (US6) → manager reads the KPIs (US7)
+
+**Work criterion.** Before any task, until the Sprint Review on 13/12, answer four questions:
+
+1. Which sentence of the brief (US1 to US7) or which SRS NFR does it satisfy? None → backlog.
+2. Is it needed for the demo below (the whole cycle)? No → Sprint 2.
+3. Which person on the client side gains, and what do they see on the screen?
+4. Is there a simpler way to meet the acceptance criteria? Yes → do that one.
+
+Open decisions, proposals and review findings that fail questions 1 or 2 go to the backlog with one line, not to
+more analysis.
+
+**Sprint Review demo (13/12): one cycle of AMAP Porto.** This script is the acceptance test of Sprint 1: each step
+is done on the screen, by the persona named, with the data below. The people and the data come from the TP1
+interviews ([29/09](../tp1/elicitation/interviews/29-09-2026/LevantamentoInfo29_09EN.md) BioGoods,
+[06/10](../tp1/elicitation/interviews/06-10-2026/LevantamentoInfo06_10EN.md) co-producer,
+[10/11](../tp1/elicitation/interviews/10-11-2026/Entrevista10_11EN.md) AMAP management and FAIR).
+
+| # | US | Persona (source) | Does on the screen | Passes when the persona sees |
+|---|---|---|---|---|
+| 1 | — | FAIR administrator (10/11) | AMAP Porto exists on the platform (in Sprint 1 it is created on the screen; registration with documents is backlog, FR-01) | AMAP Porto in the list of AMAPs |
+| 2 | US1 | Sofia Araújo, BioGoods (29/09) | Catalogue: products potato, onion, pumpkin, eggs; simple offers "eggs, dozen" and "potato 1 kg"; basket "farm basket" (about 4 kg: 2 kg potato, 1 kg onion, 1 kg pumpkin) with a reference price | Her products, offers and the basket with its composition |
+| 3 | US1 | Daniel, Quinta da Serrinha (06/10) | Catalogue: olive oil, simple offer "olive oil, 0.75 L" | His own catalogue only |
+| 4 | US2 | AMAP Porto manager (10/11) | Both farms supply AMAP Porto, with a contact email; period 01/01/2027 to 30/06/2027; delivery dates Tuesday 12/01, 26/01 and 09/02/2027 (fortnightly, 29/09); opens the period | Period open; "2 of 2 producers notified by email"; each farm receives the email |
+| 5 | US3 | Sofia Araújo | Offer: farm basket on the 3 dates, eggs on 12/01 and 09/02; payment monthly in 6 instalments (29/09) | Her offer with dates and payment options |
+| 6 | US3 | Daniel | Offer: olive oil on 26/01 only; payment in full before the first delivery (06/10) | His offer |
+| 7 | US4 | Luisa Marques, co-producer (06/10) | Subscribes: 1 farm basket on each date, 1 dozen eggs on 12/01, 1 olive oil; 6 monthly instalments for BioGoods, in full before for Serrinha | What she subscribed and will pay, by producer |
+| 8 | US4 | Second co-producer (invented for the demo) | Subscribes: 1 farm basket on 12/01 and 26/01 only | Their subscription |
+| 9 | US6 | Sofia Araújo | Delivery of 12/01: eggs, 0 instead of 1 for Luisa (missing, 06/10); baskets as subscribed | The delivered quantities next to the subscribed ones |
+| 10 | US5 | AMAP Porto manager | Starts the calculation for the period | What each co-producer pays and each producer receives, with the balance carried over (Q3) |
+| 11 | US7 | AMAP Porto manager | Reads K1 and K2 | Value delivered per producer per delivery and per period; average value subscribed per co-producer |
+
+The demo fails at the first step a persona cannot do on the screen. Out of the demo on purpose (backlog, with the
+TP1 source): basket composition per date (US3 review D2), exclusions and substitutions per co-producer (29/09),
+collection confirmation by the co-producer (10/11), the field workers' harvest list (defence recommendation 6, K3,
+Sprint 2), login and roles beyond choosing the persona on the screen (T6), and the delivery place, time and mode
+(FR-24; Bruno, 09/12): in Sprint 1 a period only has the AMAP's delivery dates, with no place. Interviews: Quinta
+da Serrinha delivers only occasionally and by hand ([06/10](../tp1/elicitation/interviews/06-10-2026/Complemento06_10EN.md)),
+some producers deliver along a route of several points, and an AMAP usually has one delivery point but may have
+more ([29/09](../tp1/elicitation/interviews/29-09-2026/LevantamentoInfo29_09EN.md)). Options, simplest first:
+(1) the producer's delivery mode and place as text in its PeriodOffer (an attribute, no change to the domain model
+diagram); (2) the AMAP's delivery place and time, set by the management; (3) a producer's own dates or places outside
+the AMAP's, which changes the domain model and the US2/US3 rules: ask the client first.
+
 ## 3. Tasks
 
 ### 3.1 Preparation
@@ -64,7 +117,7 @@ quantity × reference price.
 | T3 | TP2 domain model: glossary classes with the same names, basket broken down into products, static model (recommendations 1–4) | —         | Bruno        | 05/12 | Done (validated with the lecturer on 02/12)                        |
 | T4 | Component diagram                                                                                                             | D5, D6     | Liane        | 08/12 | To do                                                              |
 | T5 | Set up the code project (structure, database, automated tests)                                                                | D5, D9     | Bruno        | 05/12 | Done (03/12, [app/](../../app/README.md))                           |
-| T6 | Authentication and roles (Producer, Co-producer, AMAP Manager), needed for the authorisations in the diagrams                 | T5         | João        | 06/12 | To do                                                              |
+| T6 | Authentication and roles (Producer, Co-producer, AMAP Manager), needed for the authorisations in the diagrams                 | T5         | Bruno (09/12; moved from João to Liane on 09/12, who had not started, then done by Bruno) | 06/12 | Done in branch `t6-authentication` (09/12): sign-in, roles, access rules, account script; see [t6-authentication.md](../../_bmad-output/implementation-artifacts/t6-authentication.md) |
 
 ### 3.2 User story implementation
 
@@ -97,7 +150,7 @@ Shared Word file; PDF in `docs/tp2/sprint1_report/`.
 | R8  | 8 Non-functional requirements and how they were addressed                                                    | D7, R4, implementation | Jakub (asks each US owner)                                                                       | 12/12 | To do                                                          |
 | R9  | 9 Use of AI (from [ai-usage-log.md](ai-usage-log.md))                                                         | —                     | Liane                                                                                            | 12/12 | To do                                                          |
 | R10 | 10 Conclusion: retrospective, final status of each US, Sprint 2 plan                                         | Sprint Review          | Scrum Master                                                                                     | 13/12 | To do                                                          |
-| R11 | 11 Appendices: Daily Scrum logs (Scrum Master), endpoint list (Liane, proposed 07/12, to confirm with Bruno) | —                     | Scrum Master, Liane                                                                              | 13/12 | To do                                                          |
+| R11 | 11 Appendices: Daily Scrum logs and endpoint list (endpoint list back with the Scrum Master on 09/12)         | —                     | Scrum Master                                                                                     | 13/12 | To do                                                          |
 | R12 | Delete every "[Guidance – delete before submission]" note and export the final PDF                          | R1–R11                | Liane                                                                                            | 13/12 | To do                                                          |
 
 ### 3.4 Throughout the sprint
@@ -127,9 +180,9 @@ Liane's proposal, accepted at Sprint Planning on 02/12 (D2). It builds on what e
 | Member | User stories | Other tasks                                                                                                                                     | Why                                                                                                                                                                                                                                                                                                                                                                              |
 | ------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bruno  | US5          | Domain model (T3) and section 5, code project (T5)                                                                                              | Wrote the requirements and the domain model in TP1 and installed BMAD; US5 (calculation with balances) is the most technical. T3 and T5 block everyone; section 5 is already drafted with the model                                                                                                                                                                              |
-| João  | US6, US7     | Authentication and roles (T6), early in the sprint                                                                                              | Wrote use cases RF05–RF08, the reports and the data model in TP1; US6 and US7 start late, so he does T6 first                                                                                                                                                                                                                                                                   |
+| João  | US6, US7     | —                                                                                                                                              | Wrote use cases RF05–RF08, the reports and the data model in TP1; US6 and US7 start late. T6 moved to Liane on 09/12 so he can focus on two US                                                                                                                                                                                         |
 | Leonor | US1, US3     | —                                                                                                                                              | Wrote the SRS interfaces (section 6); catalogue and offer follow each other and are the most UI-heavy screens                                                                                                                                                                                                                                                                    |
 | Jakub  | US4          | Product backlog and story map (T2, section 3), NFRs (section 8)                                                                                 | Wrote the backlog and the glossary in TP1, and collected everyone's hours for SRS 10.3; section 8 needs input from every US owner                                                                                                                                                                                                                                                |
-| Liane  | US2          | Report coordination (R12), component diagram and technologies (T4, section 4), AI (R9), endpoint list appendix (R11), Sprint Review slides (C4) | Built the report structure, the introduction and this plan; US2 is done early and blocks no one; the component diagram is ready by 08/12 so section 8 can refer to it. R11 (endpoint list) and C4 (slides) moved from the Scrum Master on 07/12, proposal to confirm with Bruno: he has the heaviest load (US5, T3, T5, Scrum Master), and both fit with coordinating the report |
+| Liane  | US2          | Report coordination (R12), component diagram and technologies (T4, section 4), AI (R9), Sprint Review slides (C4) | Built the report structure, the introduction and this plan; US2 is done early and blocks no one; the component diagram is ready by 08/12 so section 8 can refer to it. C4 (slides) moved from the Scrum Master on 07/12, proposal to confirm with Bruno: he has the heaviest load (US5, T3, T5, Scrum Master), and it fits with coordinating the report. On 09/12 R11 (endpoint list) went back to the Scrum Master and T6 moved from João to Liane, agreed with both |
 
 The Scrum Master (D1: Bruno, decided in class on 02/12) keeps the Daily Scrum log, section 2, the conclusion and leads the Sprint Review. Due dates are proposed so that each US is ready before the ones that depend on it.

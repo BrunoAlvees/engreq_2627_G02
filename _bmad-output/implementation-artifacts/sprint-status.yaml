@@ -12,7 +12,7 @@
 # Timestamps use MM-DD-YYYY HH:MM.
 
 generated: 12-05-2026 19:00
-last_updated: 12-08-2026 17:05
+last_updated: 12-09-2026 18:00
 project: FAIR-AMAP
 project_key: NOKEY
 tracking_system: file-system
@@ -21,8 +21,8 @@ story_location: "_bmad-output/implementation-artifacts"
 development_status:
   epic-1: in-progress
   1-1-us1-product-catalogue: done            # Leonor; reviewed by Bruno (bmad-code-review), merged into main 07/12, 48 tests
-  1-2-us2-subscription-period: in-progress   # Liane, due 07/12; merged into main 07/12 (approved by Bruno), review by Liane on branch us2-review-fixes; steps 2-5a and 6 of 7 done (69 tests with US1); 5b waits for Bruno's answer on the producer email and Notification; AC5 needs T6
-  1-3-us3-producer-offer: backlog            # Leonor, due 09/12; blocked by US1 (review) and US2; story drafted on branch us1-product-catalogue
+  1-2-us2-subscription-period: in-progress   # Liane, due 07/12; merged into main 07/12 (approved by Bruno); 5b producers done on branch p6-producer-amap (Bruno, 09/12, P6, 116 tests), real email on branch email-sender (not merged), Notification still to decide; AC5 needs T6
+  1-3-us3-producer-offer: review             # Leonor, due 09/12; merged into main 09/12 with the 5 review patches (approved by Bruno); review decisions D1-D3 open; P6 supplier check on branch p6-producer-amap
   1-4-us4-co-producer-subscription: backlog  # Jakub, due 10/12; needs US3
   1-5-us5-amounts-and-balances: review       # Bruno, due 11/12; done 08/12 on branch us5-amounts-and-balances by the hpserver agent (23 tests); subscriptions and persistence wait for US4; not reviewed by Bruno yet
   1-6-us6-delivery-registration: backlog     # Joao, due 11/12; needs US4

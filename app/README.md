@@ -16,6 +16,24 @@ copy backend\.env.example backend\.env
 npm run db:up
 ```
 
+## Accounts (sign-in, task T6)
+
+Every screen needs a signed-in person. There is no sign-up in Sprint 1: accounts are created with a script from a JSON
+file **that is never committed** (the repository is public). Copy `backend/accounts.example.json` to
+`backend/accounts.json` (ignored by git), put real names and emails, then:
+
+```
+npm run db:up
+npm run prisma:migrate -w backend
+npm run accounts:create -w backend -- accounts.json
+```
+
+Each new person gets the file's `"password"` (one for everyone, or per person) or else a random password, printed
+once. Running it again only adds missing roles.
+A farm's first person gets the farm's FarmRole "Gestão" (every permission). On the server:
+`docker compose -f docker-compose.prod.yml exec -T backend node dist/scripts/createAccounts.js < accounts.json`.
+Who may do what is in `backend/src/access/policy.ts`; a new route that changes data needs a rule there.
+
 ## Every day
 
 | Command (inside `app/`) | What it does |

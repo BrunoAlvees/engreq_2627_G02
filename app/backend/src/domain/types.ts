@@ -6,6 +6,23 @@
 export const UNITS = ['KG', 'G', 'L', 'ML', 'UNIT', 'DOZEN', 'BUNCH'] as const;
 export type Unit = (typeof UNITS)[number];
 
+// How a simple offer is packed (Bruno, 09/12: "a bag of potatoes"). Optional: null = sold loose. The content stays a
+// Quantity in a unit (a 5 kg bag), so the harvest list and the KPIs can still add up kilos.
+// Shared by all farms, like product families and types; producers can add new ones (Bruno, 09/12). The first six
+// have fixed ids so the screens can translate them; a new one is shown with the name it was given.
+export interface PackagingType {
+  id: string;
+  name: string;
+}
+export const BUILT_IN_PACKAGING_TYPES: PackagingType[] = [
+  { id: 'BAG', name: 'saco' },
+  { id: 'BOX', name: 'caixa' },
+  { id: 'TRAY', name: 'cuvete' },
+  { id: 'JAR', name: 'frasco' },
+  { id: 'BOTTLE', name: 'garrafa' },
+  { id: 'NET', name: 'rede' },
+];
+
 export interface Quantity {
   amount: number; // > 0, at most 3 decimals, below 1 000 000 000 (database column DECIMAL(12,3))
   unit: Unit;
@@ -20,6 +37,11 @@ export interface Money {
 export interface Producer {
   id: string;
   name: string; // a Producer is a farm (organisation), not a person (domain model D6)
+  // The farm's contact address for notifications (proposal P6, 09/12); null when not given yet.
+  // When the farm's people exist (FarmMember, task T6), they are notified too.
+  email: string | null;
+  // The farm's photo or logo (Bruno, 09/12), shown on the FAIR screen; optional, like the email.
+  photoUrl: string | null;
 }
 
 export interface ProductFamily {
@@ -52,6 +74,7 @@ export interface SimpleOffer {
   producerId: string;
   productId: string;
   packaging: Quantity;
+  packagingType: string | null; // id of a PackagingType (bag, box, jar...), or null when sold loose
   referencePrice: Money;
 }
 
@@ -81,7 +104,7 @@ export type Offer = ({ kind: 'simple' } & SimpleOffer) | ({ kind: 'composite' } 
 
 export class DomainError extends Error {
   constructor(
-    public readonly status: 403 | 404 | 409 | 422, // 403 and 409 used by US2 (subscription periods)
+    public readonly status: 401 | 403 | 404 | 409 | 422, // 403 and 409 used by US2 (subscription periods), 401 by T6
     public readonly code: string,
     message: string,
   ) {

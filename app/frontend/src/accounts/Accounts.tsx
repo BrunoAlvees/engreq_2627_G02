@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { locale, useLanguage, useT } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { type AMAP, api, periodName, type SubscriptionPeriod } from '../subscriptionPeriods/api.ts'
+import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, formatMoney } from '../ui'
 import { type AccountStatement, accountsApi, type PeriodStatements } from './api.ts'
@@ -11,13 +12,18 @@ import './accounts.css'
 // US5: the AMAP Manager triggers the calculation of the amounts to pay (co-producers) and to receive (producers)
 // of a subscription period, with the balances carried over from the previous period.
 // Built with the base components in src/ui; look of the TP1 mockups D08 (payments table) and D12 (per co-producer).
-// Content from the domain model (AccountStatement). The AMAP and period are chosen on the page until T6.
+// Content from the domain model (AccountStatement). T6: only the AMAPs the signed-in person manages.
 export default function Accounts() {
   const { lang } = useLanguage()
   const t = useT(messages)
+  const me = useSession()
   const params = new URLSearchParams(location.search)
-  const [amaps, setAmaps] = useState<AMAP[]>([])
-  const [amapId, setAmapId] = useState(() => params.get('amap') ?? '')
+  const [allAmaps, setAmaps] = useState<AMAP[]>([])
+  const amaps = allAmaps.filter((a) => me.managedAmaps.some((m) => m.id === a.id))
+  // ?amap=<id> opens an AMAP directly; a manager of one AMAP goes straight to it.
+  const [amapId, setAmapId] = useState(
+    () => params.get('amap') ?? (me.managedAmaps.length === 1 ? me.managedAmaps[0].id : ''),
+  )
   const [periods, setPeriods] = useState<SubscriptionPeriod[]>([])
   const [periodId, setPeriodId] = useState(() => params.get('period') ?? '')
   const [loaded, setLoaded] = useState<PeriodStatements>()
@@ -116,7 +122,7 @@ export default function Accounts() {
   const calculatedAt = data?.calculatedAt ? new Date(data.calculatedAt) : undefined
 
   return (
-    <AppShell role="manager" active="accounts" onNavigate={() => {}} user={{ name: t('manager'), detail: amapName || '—' }}>
+    <AppShell role="manager" active="accounts" user={{ name: t('manager'), detail: amapName || '—' }}>
       <PageHeader
         eyebrow={`${t('kicker')}${amapName ? ` · ${amapName}` : ''}`}
         title={t('title')}
@@ -143,7 +149,6 @@ export default function Accounts() {
 
       <div className="accounts-stack">
         <Card>
-          <p className="accounts-hint">{t('temporary')}</p>
           <div className="accounts-pick">
             <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriodId('') }}>
               <option value="">{t('chooseAmap')}</option>

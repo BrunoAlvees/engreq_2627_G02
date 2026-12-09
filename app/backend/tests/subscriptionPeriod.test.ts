@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import type { EmailMessage, ProducerContact } from '../src/domain/notification.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
 import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemorySubscriptionPeriodRepository.js';
+import { openAccess } from './openAccess.js';
 
 // US2: "As an AMAP Manager I want to define a subscription period (...) with start and end dates (...)".
 // Each test is named after the acceptance criterion (AC) it covers: see
@@ -47,7 +48,7 @@ beforeEach(async () => {
     },
   };
   service = new SubscriptionPeriodService(new InMemorySubscriptionPeriodRepository(), producers, email);
-  app = createApp({ periods: service });
+  app = createApp({ periods: service, authenticator: openAccess });
   amapId = (await post('/api/amaps', { name: 'AMAP Porto' })).body.id;
 });
 
@@ -175,9 +176,11 @@ describe('AC2 delivery dates: the manager adds delivery dates inside a draft per
 });
 
 describe('AC3 no duplicates: the same delivery date cannot be added twice to the same period', () => {
-  it('refuses the second time (409), but another period may use the same date', async () => {
+  it('refuses the second time (409), but another AMAP period may use the same date', async () => {
     const first = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
-    const second = (await newPeriod(amapId, '2027-01-01', '2027-03-31')).body.id;
+    // Another AMAP: periods of the same AMAP cannot overlap (Q-US2-3).
+    const other = (await post('/api/amaps', { name: 'AMAP Lisboa' })).body.id;
+    const second = (await newPeriod(other, '2027-01-01', '2027-03-31')).body.id;
     expect((await addDate(first, '2027-01-05')).status).toBe(201);
 
     const again = await addDate(first, '2027-01-05');
@@ -241,6 +244,72 @@ describe('AC5 change (review D2): the manager corrects or deletes a draft period
   });
 });
 
+describe('Q-US2-3 no overlap (Liane, 09/12): the periods of one AMAP never share a day', () => {
+  it('accepts back-to-back periods covering the year (31/03 then 01/04)', async () => {
+    for (const [start, end] of [
+      ['2027-01-01', '2027-03-31'],
+      ['2027-04-01', '2027-06-30'],
+      ['2027-07-01', '2027-09-30'],
+      ['2027-10-01', '2027-12-31'],
+    ]) {
+      expect((await newPeriod(amapId, start, end)).status).toBe(201);
+    }
+  });
+
+  it('refuses a new period that shares a day with another one of the same AMAP (409), inside or around it', async () => {
+    await newPeriod(amapId, '2027-01-01', '2027-03-31');
+    for (const [start, end] of [
+      ['2027-03-31', '2027-06-30'], // shares the last day
+      ['2026-12-01', '2027-01-01'], // shares the first day
+      ['2027-02-01', '2027-02-28'], // inside
+      ['2026-12-01', '2027-04-30'], // around
+    ]) {
+      const res = await newPeriod(amapId, start, end);
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('PERIOD_OVERLAP');
+    }
+    expect((await request(app).get(`/api/amaps/${amapId}/subscription-periods`)).body).toHaveLength(1);
+  });
+
+  it('another AMAP may have a period on the same days (NFR-22)', async () => {
+    await newPeriod(amapId, '2027-01-01', '2027-03-31');
+    const other = (await post('/api/amaps', { name: 'AMAP Lisboa' })).body.id;
+    expect((await newPeriod(other, '2027-01-01', '2027-03-31')).status).toBe(201);
+  });
+
+  it('a change of the end onto another period is refused (409); a period may shrink or grow without clashing with itself', async () => {
+    const first = (await newPeriod(amapId, '2027-01-01', '2027-03-31')).body.id;
+    await newPeriod(amapId, '2027-04-01', '2027-06-30');
+    const patch = (body: unknown) => request(app).patch(`/api/subscription-periods/${first}`).send(body as object);
+
+    const res = await patch({ end: '2027-04-15' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_OVERLAP');
+    expect((await patch({ end: '2027-03-15' })).status).toBe(200);
+    expect((await patch({ start: '2026-12-01', end: '2027-03-31' })).status).toBe(200);
+  });
+
+  it('a change of only the start back onto an earlier period is refused (409)', async () => {
+    await newPeriod(amapId, '2027-01-01', '2027-03-31');
+    const second = (await newPeriod(amapId, '2027-04-01', '2027-06-30')).body.id;
+
+    const res = await request(app).patch(`/api/subscription-periods/${second}`).send({ start: '2027-03-15' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_OVERLAP');
+  });
+
+  it('an open period also blocks an overlapping new period (409); the next period after it is accepted', async () => {
+    const current = (await newPeriod(amapId, '2027-01-01', '2027-03-31')).body.id;
+    await addDate(current, '2027-01-05');
+    expect((await open(current)).status).toBe(200);
+
+    const res = await newPeriod(amapId, '2027-03-01', '2027-06-30');
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_OVERLAP');
+    expect((await newPeriod(amapId, '2027-04-01', '2027-06-30')).status).toBe(201);
+  });
+});
+
 describe('AC6 delivery dates in the period: listed by date', () => {
   it('lists the dates in calendar order, whatever order they were added in', async () => {
     const periodId = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
@@ -274,6 +343,16 @@ describe('AC4 notification: opening the period emails the active producers of th
       { producerId: 'p2', producerName: 'Quinta da Serrinha', channel: 'EMAIL', status: 'SENT' },
     ]);
     expect(sent.map((m) => m.to)).toEqual(['biogoods@example.org', 'serrinha@example.org']);
+  });
+
+  it("P6/T6: the farm's people get the same email as the farm, without repeated addresses", async () => {
+    producersByAmap[amapId] = [
+      { id: 'p1', name: 'BioGoods', email: 'biogoods@example.org', memberEmails: ['sofia@example.org', 'BioGoods@example.org'] },
+      { id: 'p2', name: 'Quinta da Serrinha', email: null, memberEmails: ['daniel@example.org'] },
+    ];
+    const res = await open(periodId);
+    expect(res.body.notifications.map((n: { status: string }) => n.status)).toEqual(['SENT', 'SENT']);
+    expect(sent.map((m) => m.to)).toEqual(['biogoods@example.org, sofia@example.org', 'daniel@example.org']);
     expect((await request(app).get(`/api/subscription-periods/${periodId}`)).body.status).toBe('OPEN');
   });
 
