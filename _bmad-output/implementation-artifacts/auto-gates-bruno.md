@@ -21,6 +21,19 @@ Branch: `us5-amounts-and-balances`. Bruno answers by WhatsApp; the answer is rec
   (each payment counts for the subscription's producer). Recorded as confirmed in the story file; the assumption on who
   receives the money (domain model open question 1) written in report section 7.5 (09/12). No code change.
 
+### P-2: merge of `origin/main` (US3) into this branch has code conflicts
+
+- **Task:** sync before T-C (demo data) · **Opened:** 09/12/2026 · **Status:** aberta
+- **Already done:** nothing changed; `git merge --no-edit origin/main` (US3 merge `11c2c80`) was aborted.
+- **What is missing:** besides `sprint-status.yaml` and `ai-usage-log.md` (allowed), the merge conflicts in
+  `app/backend/src/app.ts`, `app/backend/src/server.ts` and `app/frontend/src/App.tsx`. All three are additive: US3 and
+  US5 both add their service/router/screen in the same lines (US3 also renames `periodRepo` to `periodRepository` and
+  shares the in-memory catalogue/period repositories). The resolution keeps both sides: `createApp` takes
+  `periodOffers` and `accounts`, US5 reuses US3's shared `periodRepository`; `server.ts` wires both; `App.tsx` routes
+  `/offer` (US3) and `/accounts` (US5). No US3 logic changes.
+- **What Bruno has to answer:** "P-2 ok" (the agent resolves the three files as above, runs `npm test` and
+  `npm run build`, then continues with T-C), or resolve the merge himself and push the branch.
+
 ## Registo de execuções
 
 | Date | Task | Result |
