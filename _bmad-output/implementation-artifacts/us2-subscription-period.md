@@ -2,8 +2,7 @@
 
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
 **Status:** in progress: steps 2 to 5a and 6 done (API and screens), merged into `main` on 07/12 with Bruno's approval;
-code review by Liane on branch `us2-review-fixes`; step 5b: producers done on branch `p6-producer-amap` (Bruno, 09/12,
-proposal P6), real email still to merge (branch `email-sender`), Notification still for Bruno to decide
+code review by Liane on branch `us2-review-fixes`; step 5b: producers done by Bruno (P6, 09/12, merged into `main`), real email still to merge (branch `email-sender`), Notification still for Bruno to decide
 **Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (done 09/12 by Bruno, see `t6-authentication.md`).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
@@ -41,7 +40,7 @@ Differences with the SRS, where the brief wins: in TP1 each delivery date belong
 pick-up point and a time slot; in US2 the AMAP Manager sets the period's delivery dates. The SRS notifies
 "the active members" when a cycle opens; US2 notifies the producers.
 
-## Proposals (Liane, 07/12, from the SRS): for the group to confirm or change
+## Proposals (Liane, 07/12, from the SRS): decided by Liane as US2 owner on 09/12 (P6 by Bruno)
 
 | # | Proposal | Why |
 |---|---|---|
@@ -69,12 +68,12 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 
 | # | Question | Who | Status |
 |---|---|---|---|
-| Q-US2-1 | When does "the process start"? | Group | Proposal P1 |
-| Q-US2-2 | Is the duration a field or the result of the dates? | Group | Proposal P3 |
-| Q-US2-3 | Can two periods of the same AMAP overlap? | Group / client | Open: no rule implemented |
-| Q-US2-4 | Can delivery dates change after the period opens? | Group | Proposal P5 |
-| Q-US2-5 | Can two deliveries fall on the same date (e.g. different pick-up points)? | Group | Open: AC3 refuses it for now |
-| Q-US2-6 | **Subscription deadline** (FR-17): does it enter US4 (subscriptions) or Sprint 2? Without it, co-producers can subscribe at any time, even in the middle of the period. If it enters US4, the field lives in the period and US2 can have it as optional | **Jakub (US4)** and the group | Open: out of US2 (not in the brief's text) |
+| Q-US2-1 | When does "the process start"? | Liane | Decided 09/12: P1 |
+| Q-US2-2 | Is the duration a field or the result of the dates? | Liane | Decided 09/12: P3 |
+| Q-US2-3 | Can two periods of the same AMAP overlap? | Liane | Decided 09/12: **no**. The periods of one AMAP follow each other (e.g. four quarters cover the year); back-to-back periods (31/03 then 01/04) are allowed. Why: US5 carries the balance from "the previous period" and US7 counts each delivery in one period; producers with different rhythms choose their own dates inside one period (domain model D8). Create or change → 409 `PERIOD_OVERLAP`; other AMAPs are not affected (NFR-22) |
+| Q-US2-4 | Can delivery dates change after the period opens? | Liane | Decided 09/12: P5 |
+| Q-US2-5 | Can two deliveries fall on the same date (e.g. different pick-up points)? | Liane | Decided 09/12: no (AC3); several producers deliver on the same DeliveryDate through their offers (US3). Several pick-up points stay in the backlog (FR-24) |
+| Q-US2-6 | **Subscription deadline** (FR-17): does it enter US4 (subscriptions) or Sprint 2? Without it, co-producers can subscribe at any time, even in the middle of the period. If it enters US4, the field lives in the period and US2 can have it as optional | **Jakub (US4)** | Passed to the US4 owner on 09/12: out of US2 (not in the brief's text) |
 | Q-US2-7 | Which producers are notified? | Group | SRS Table 40: active members only (AC4) |
 
 ## Technical notes
@@ -102,14 +101,14 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 4. ~~API: delivery dates (AC2, AC3, AC7) with tests~~ (07/12; AC7 tested with the period put in OPEN directly, until step 5 adds the action)
 5. Opening and notification to producers by email (AC4, AC7)
    - ~~**5a**: open action, email text, producers and email behind two ports (`ProducerDirectory`, `EmailSender`), tested with fakes~~ (07/12)
-   - **5b**, producers ~~(P6)~~ (09/12, Bruno, branch `p6-producer-amap`): `Supply` (Producer "supplies" AMAP,
+   - **5b**, producers ~~(P6)~~ (09/12, Bruno, branch `p6-producer-amap`, merged into `main` on 09/12): `Supply` (Producer "supplies" AMAP,
      `active` per link) with `PUT /api/amaps/{amapId}/producers/{producerId}`, `GET /api/amaps/{amapId}/producers`,
      `GET /api/producers/{producerId}/amaps`; optional `email` on Producer (`POST` and new `PATCH /api/producers/{id}`);
      `SupplyProducerDirectory` replaces `NoProducersYet`, so periods can be opened again (review D1 no longer blocks).
      A supplier with no email is reported as `FAILED` with `reason: NO_EMAIL_ADDRESS`; a send error has
      `reason: SEND_ERROR`. US3 now refuses an offer from a producer that is not an active supplier of the period's
      AMAP (403 `NOT_AN_AMAP_SUPPLIER`). Checked by hand on a throwaway PostgreSQL (migrations, links, opening, 403).
-     **Still to do:** screens to link producers to an AMAP and to give a farm its email (today only through the API);
+     ~~Screens to link producers to an AMAP and to give a farm its email~~ (Bruno, 09/12, `AmapProducers.tsx`, F1/F2). **Still to do:**
      when T6 adds FarmMember, also email the farm's people (in `SupplyProducerDirectory`).
    - **5b**, real email (to do): SMTP through Resend from `noreply@b-host.me` (domain verified 09/12), code on
      branch `email-sender`, not merged yet. Until then the server prints the email (`ConsoleEmailSender`,
@@ -149,12 +148,18 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
 | — | AMAP (support until T6): created with a name, blank name → 422 |
 
 | AC2 | Add a date: 201 + `Location`, shown in the period; first and last day accepted; before or after the period → 422; missing or impossible date → 422; unknown period → 404; remove while draft → 204, then 404 |
-| AC3 | Same date twice in a period → 409; another period may use the same date |
+| AC3 | Same date twice in a period → 409; another AMAP's period may use the same date |
+| Q-US2-3 | Four back-to-back quarters → 201; a new period sharing the first day, the last day, inside or around another one of the same AMAP → 409 `PERIOD_OVERLAP`; another AMAP on the same days → 201; changing the end, or only the start, onto another period → 409; shrinking or growing without clashing → 200; an **open** period also blocks an overlapping new one → 409 |
 | AC6 | Delivery dates listed in calendar order, also inside the period list |
 | AC4 | Opening: 200, status OPEN, one email per producer of that AMAP only (fake producer list); email subject and text with the AMAP name, the period and the delivery dates as dd/mm/yyyy; a failing address → FAILED, the others SENT, the period stays open; no delivery dates → 422 (P7); unknown period → 404 |
 | AC7 | A second opening → 409 and no more emails; add or remove a date after opening → 409 |
 
 Result (07/12, step 5a): `npm test` → **22 tests passing** (21 US2 + health). `npm run build -w backend` compiles.
+
+Result (09/12, Q-US2-3, branch `us2-period-overlap`): `npm test` → **144 tests passing** after rebasing on `main` with T6 (6 new, 2 of them from the code review in [us2-period-overlap-review.md](us2-period-overlap-review.md)); backend and frontend build.
+New error text `err_PERIOD_OVERLAP` in PT and EN on the periods screen. Known limit: the overlap check reads the
+AMAP's periods and then writes (check-then-act, like the review defer on concurrent opening): two managers creating
+overlapping periods at the same instant could both pass; one manager per AMAP makes this unlikely (revisit with T6).
 
 ## Verification
 
