@@ -4,27 +4,38 @@ import { createApp } from './app.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
-import { ConsoleEmailSender, NoProducersYet } from './notifications/temporaryAdapters.js';
+import { SupplyService } from './domain/supply.js';
+import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
+import { ConsoleEmailSender } from './notifications/temporaryAdapters.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
 import { PrismaPeriodOfferRepository } from './repositories/prismaPeriodOfferRepository.js';
 import { PrismaSubscriptionPeriodRepository } from './repositories/prismaSubscriptionPeriodRepository.js';
+import { PrismaSupplyRepository } from './repositories/prismaSupplyRepository.js';
 
 // Production wiring: data is stored in PostgreSQL (DATABASE_URL in .env).
 const db = new PrismaClient();
 const catalogueRepository = new PrismaCatalogueRepository(db);
 const periodRepository = new PrismaSubscriptionPeriodRepository(db);
+const supplyRepository = new PrismaSupplyRepository(db);
 const catalogue = new CatalogueService(catalogueRepository);
-// Producers and email are temporary until step 5b of US2 (see notifications/temporaryAdapters.ts).
+// US2 step 5b: the producers to notify are the AMAP's active suppliers (P6). The email is still printed until the
+// real sender is merged (see notifications/temporaryAdapters.ts).
 const periods = new SubscriptionPeriodService(
   periodRepository,
-  new NoProducersYet(),
+  new SupplyProducerDirectory(supplyRepository, catalogueRepository),
   new ConsoleEmailSender(),
 );
+const supplies = new SupplyService(supplyRepository, catalogueRepository, periodRepository);
 
 const port = Number(process.env.PORT ?? 3000);
 // US3 reads the catalogue (US1) and the periods (US2) through their repositories.
-const periodOffers = new PeriodOfferService(new PrismaPeriodOfferRepository(db), catalogueRepository, periodRepository);
+const periodOffers = new PeriodOfferService(
+  new PrismaPeriodOfferRepository(db),
+  catalogueRepository,
+  periodRepository,
+  supplyRepository,
+);
 
-createApp({ catalogue, periods, periodOffers }).listen(port, () => {
+createApp({ catalogue, periods, periodOffers, supplies }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

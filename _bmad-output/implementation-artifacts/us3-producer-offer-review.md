@@ -93,6 +93,8 @@ What is good:
 - [x] **[Defer] Any producer can offer in any AMAP's period; no authorisation** [`periodOffer.ts` `create`; A8, A9]
   - **Why deferred:** needs authentication and roles (T6, João) and the producer-to-AMAP link (P6 of US2, to be agreed by Leonor and Liane before step 5b).
   - **To do then:** when step 5b lists an AMAP's producers, US3 should refuse a producer that is not in the period's AMAP.
+  - **Done for P6 (09/12, Bruno, branch `p6-producer-amap`):** creating or changing an offer needs an active `Supply`
+    of the period's AMAP, else 403 `NOT_AN_AMAP_SUPPLIER`. The login part (only the farm's people) still waits for T6.
 - [x] **[Defer] Deleting a catalogue item used in an offer would break the CHECK** [`migration.sql` of US3, `PeriodOfferLine_simpleOfferId_fkey`, `_basketId_fkey`]
   - **The problem:** the foreign keys are `ON DELETE SET NULL`, but the CHECK requires exactly one of the two to be set.
   - **Why deferred:** US1 has no delete for a SimpleOffer or a Basket, so this cannot happen today.

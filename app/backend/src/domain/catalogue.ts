@@ -20,6 +20,7 @@ export interface CatalogueRepository {
   addProducer(p: Producer): Promise<Producer>;
   findProducer(id: string): Promise<Producer | undefined>;
   listProducers(): Promise<Producer[]>;
+  updateProducer(p: Producer): Promise<Producer>;
   addFamily(f: ProductFamily): Promise<ProductFamily>;
   findFamily(id: string): Promise<ProductFamily | undefined>;
   listFamilies(): Promise<ProductFamily[]>;
@@ -65,6 +66,17 @@ const notFound = (what: string) => new DomainError(404, 'NOT_FOUND', `${what} no
 
 function text(value: unknown, field: string): string {
   if (typeof value !== 'string' || value.trim() === '') throw invalid('INVALID_FIELD', `${field} is required`);
+  return value.trim();
+}
+
+// Optional contact email (proposal P6): absent or null means "no email yet". A plain shape check only; whether the
+// address exists is only known when an email is sent.
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function optionalEmail(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.trim().length > 254 || !EMAIL_SHAPE.test(value.trim())) {
+    throw invalid('INVALID_EMAIL', 'email must be an email address, or null');
+  }
   return value.trim();
 }
 
@@ -127,8 +139,18 @@ export class CatalogueService {
   constructor(private readonly repo: CatalogueRepository) {}
 
   // ---- reference data -------------------------------------------------------------------------
-  async createProducer(input: { name?: unknown }): Promise<Producer> {
-    return this.repo.addProducer({ id: randomUUID(), name: text(input.name, 'name') });
+  async createProducer(input: { name?: unknown; email?: unknown }): Promise<Producer> {
+    return this.repo.addProducer({ id: randomUUID(), name: text(input.name, 'name'), email: optionalEmail(input.email) });
+  }
+  // Changes the farm's name or contact email; a field that is not sent keeps its value (proposal P6: producers
+  // created before the email existed get one this way).
+  async updateProducer(id: string, input: { name?: unknown; email?: unknown }): Promise<Producer> {
+    const current = await this.requireProducer(id);
+    return this.repo.updateProducer({
+      id,
+      name: input.name === undefined ? current.name : text(input.name, 'name'),
+      email: input.email === undefined ? current.email : optionalEmail(input.email),
+    });
   }
   listProducers() {
     return this.repo.listProducers();

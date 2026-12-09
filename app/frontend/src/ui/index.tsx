@@ -8,18 +8,20 @@ import './ui.css'
 export type Role = 'producer' | 'manager' | 'coproducer'
 
 // Labels in Portuguese and English (TP1 NFR-13); the sidebar follows the language chosen on the screen.
-export interface NavItem { id: string; label: Record<Lang, string>; icon?: ReactNode }
+// `path`: the address of the screen (see App.tsx). An item without a path is a screen not built yet: it is shown
+// disabled, marked "soon", so the menu never has a button that does nothing.
+export interface NavItem { id: string; label: Record<Lang, string>; icon?: ReactNode; path?: string }
 
 // Menus per role, following the mockups (D05 producer, D07/D14 management, M05 co-producer).
 // Add an item only when a user story needs the screen.
 export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }> = {
   producer: { area: { pt: 'Área do produtor', en: 'Producer area' }, items: [
-    { id: 'catalogue', label: { pt: 'Cabaz e catálogo', en: 'Basket and catalogue' }, icon: <ShoppingBasket size={20} /> },
-    { id: 'offer', label: { pt: 'Oferta do período', en: 'Period offer' }, icon: <CalendarDays size={20} /> },
+    { id: 'catalogue', label: { pt: 'Cabaz e catálogo', en: 'Basket and catalogue' }, path: '/', icon: <ShoppingBasket size={20} /> },
+    { id: 'offer', label: { pt: 'Oferta do período', en: 'Period offer' }, path: '/offer', icon: <CalendarDays size={20} /> },
     { id: 'deliveries', label: { pt: 'Entregas', en: 'Deliveries' }, icon: <Truck size={20} /> },
   ] },
   manager: { area: { pt: 'Gestão da AMAP', en: 'AMAP management' }, items: [
-    { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, icon: <CalendarDays size={20} /> },
+    { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, path: '/periods', icon: <CalendarDays size={20} /> },
     { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, icon: <Euro size={20} /> },
     { id: 'kpis', label: { pt: 'Indicadores', en: 'Indicators' }, icon: <BarChart3 size={20} /> },
   ] },
@@ -29,11 +31,18 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
   ] },
 }
 
+const SOON: Record<Lang, string> = { pt: 'em breve', en: 'soon' }
+
+// Without onNavigate, a menu item opens its screen's address (path); the /ui style guide passes its own.
 export function AppShell(props: {
-  role: Role; active: string; onNavigate: (id: string) => void
+  role: Role; active: string; onNavigate?: (id: string) => void
   user: { name: string; detail: string }; children: ReactNode
 }) {
   const { lang } = useLanguage()
+  const navigate = (item: NavItem) => {
+    if (props.onNavigate) props.onNavigate(item.id)
+    else if (item.path && item.id !== props.active) window.location.assign(item.path)
+  }
   const initials = props.user.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   return (
     <div className="ui-shell">
@@ -42,8 +51,10 @@ export function AppShell(props: {
         <nav className="ui-nav" aria-label={lang === 'pt' ? 'Menu principal' : 'Main menu'}>
           {NAV[props.role].items.map((item) => (
             <button key={item.id} className={item.id === props.active ? 'is-active' : undefined}
-              onClick={() => props.onNavigate(item.id)}>
+              aria-current={item.id === props.active ? 'page' : undefined}
+              disabled={!props.onNavigate && !item.path} onClick={() => navigate(item)}>
               <span aria-hidden>{item.icon}</span>{item.label[lang]}
+              {!props.onNavigate && !item.path && <small className="ui-nav-soon">{SOON[lang]}</small>}
             </button>
           ))}
         </nav>

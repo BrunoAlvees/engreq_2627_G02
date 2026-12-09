@@ -4,9 +4,11 @@ import { createApp } from '../src/app.js';
 import { CatalogueService } from '../src/domain/catalogue.js';
 import { PeriodOfferService } from '../src/domain/periodOffer.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
+import { SupplyService } from '../src/domain/supply.js';
 import { InMemoryCatalogueRepository } from '../src/repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from '../src/repositories/inMemoryPeriodOfferRepository.js';
 import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemorySubscriptionPeriodRepository.js';
+import { InMemorySupplyRepository } from '../src/repositories/inMemorySupplyRepository.js';
 
 // US3: "As a Producer I want to create the offer of products in the subscription period defined by the AMAP
 // management: choose the delivery dates, choose from my catalogue which products I deliver and on which dates,
@@ -73,13 +75,15 @@ const offerBody = (overrides: object = {}) => ({
 beforeEach(async () => {
   const catalogueRepository = new InMemoryCatalogueRepository();
   const periodRepository = new InMemorySubscriptionPeriodRepository();
+  const supplyRepository = new InMemorySupplyRepository();
   const directory = { ready: true, activeProducersOf: async () => [] };
   const email = { send: async () => {} };
-  offerService = new PeriodOfferService(new InMemoryPeriodOfferRepository(), catalogueRepository, periodRepository);
+  offerService = new PeriodOfferService(new InMemoryPeriodOfferRepository(), catalogueRepository, periodRepository, supplyRepository);
   app = createApp({
     catalogue: new CatalogueService(catalogueRepository),
     periods: new SubscriptionPeriodService(periodRepository, directory, email),
     periodOffers: offerService,
+    supplies: new SupplyService(supplyRepository, catalogueRepository, periodRepository),
   });
 
   producerId = (await post('/api/producers', { name: 'BioGoods' })).body.id;
@@ -88,6 +92,8 @@ beforeEach(async () => {
   typeId = (await post('/api/product-types', { name: 'Tubers', familyId: family })).body.id;
   ({ offer: potatoOffer, basketId: basket } = await catalogueFor(producerId, 'A'));
   amapId = (await post('/api/amaps', { name: 'AMAP Porto' })).body.id;
+  // Both producers supply the AMAP (proposal P6): only active suppliers can offer in its periods.
+  for (const pid of [producerId, otherProducerId]) await put(`/api/amaps/${amapId}/producers/${pid}`, {});
   ({ period: periodId, ids: dateIds } = await openPeriod(['2027-01-12', '2027-02-09', '2027-03-09']));
 });
 

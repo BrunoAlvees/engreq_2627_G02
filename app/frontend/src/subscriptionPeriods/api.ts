@@ -13,6 +13,17 @@ export interface DeliveryDate {
   periodId: string
   date: string // YYYY-MM-DD
 }
+// A farm (domain class Producer) with its contact email, used to notify it (proposal P6).
+export interface Producer {
+  id: string
+  name: string
+  email: string | null
+}
+// A producer that supplies the AMAP; only active ones are notified and can make an offer (proposal P6).
+export interface AmapSupplier {
+  producer: Producer
+  active: boolean
+}
 export type PeriodStatus = 'DRAFT' | 'OPEN'
 export interface SubscriptionPeriod {
   id: string
@@ -27,6 +38,7 @@ export interface NotificationResult {
   producerName: string
   channel: 'EMAIL'
   status: 'SENT' | 'FAILED'
+  reason?: 'NO_EMAIL_ADDRESS' | 'SEND_ERROR' // only when FAILED (proposal P6)
 }
 export interface PeriodOpening {
   period: SubscriptionPeriod
@@ -60,6 +72,13 @@ export const api = {
   updatePeriod: (periodId: string, start: string, end: string) =>
     call<SubscriptionPeriod>('PATCH', `/subscription-periods/${periodId}`, { start, end }),
   deletePeriod: (periodId: string) => call<void>('DELETE', `/subscription-periods/${periodId}`),
+  // Producers of the AMAP (proposal P6, finding F1 of the persona walkthrough).
+  producers: () => call<Producer[]>('GET', '/producers'),
+  suppliers: (amapId: string) => call<AmapSupplier[]>('GET', `/amaps/${amapId}/producers`),
+  setSupplier: (amapId: string, producerId: string, active: boolean) =>
+    call<unknown>('PUT', `/amaps/${amapId}/producers/${producerId}`, { active }),
+  setProducerEmail: (producerId: string, email: string | null) =>
+    call<Producer>('PATCH', `/producers/${producerId}`, { email }),
   // Whether producers can be notified yet: false until US2 step 5b (code review D1).
   notificationStatus: () => call<{ ready: boolean }>('GET', '/notifications/status'),
 }
