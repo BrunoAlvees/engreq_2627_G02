@@ -1,35 +1,42 @@
 # 6.6 Product Catalogue Management (activity diagram draft)
 
-**Owner:** Leonor · **Status:** draft. Authorisation depends on task T6 (authentication and roles, João); until then the producer is chosen on the screen.
+**Owner:** Leonor · **Status:** draft, updated 09/12 with sign-in and access rules (task T6) and the edit, delete and photo features Bruno added to US1.
 
-Producer creates and edits the products in the catalogue (US1). **Sprint 1:** editing is available through the API only; the edit screen is MVI1 (code review 07/12). **Authorised:** the farm's producer (later, people with the matching FarmRole, domain model D6). **Notifications:** none in this process.
+The producer creates, edits and deletes the products, simple offers and baskets of the catalogue (US1).
+
+- **Authorised:** a person signed in who works on the farm with the **CATALOGUE** permission of its FarmRole (domain model D6; rule in `access/policy.ts`). Without a session: 401; without the permission: 403 `FORBIDDEN`. A producer only reaches its own catalogue (404 for another farm's items).
+- **Notifications:** none in this process.
+- **Edit** is available through the API and, since 09/12, on the screen ("Editar" on each row). **Delete** asks for a second click and is refused (409) while the item is still part of a basket, a simple offer or a period offer (US3).
 
 ```mermaid
 flowchart TD
-    subgraph P["Producer (authorised: owner of the catalogue)"]
-        A([Start]) --> B[Choose what to do]
+    subgraph P["Producer (signed in, farm member with CATALOGUE permission)"]
+        A([Start]) --> B[Open Basket and catalogue, choose what to do]
         B -->|New product| C[Fill in name, short description, photo, type, base unit]
-        B -->|New simple offer| D[Choose a product, packaging amount and unit, reference price]
+        B -->|New simple offer| D[Choose a product, packaging type, amount and unit, reference price]
         B -->|New basket| E[Fill in name, description, photo, price; choose products and quantities]
-        B -->|"Edit (API only in Sprint 1; screen in MVI1)"| F[Open a product, offer or basket and change it]
+        B -->|Edit| F[Open a product, offer or basket and change it]
+        B -->|Delete| G[Choose an item and confirm with a second click]
     end
     subgraph S["System"]
-        C --> V1{Valid?<br/>mandatory fields,<br/>photo URL, known type}
-        D --> V2{Valid?<br/>price in cents &gt; 0,<br/>quantity &gt; 0, known unit,<br/>product of this producer}
-        E --> V3{Valid?<br/>at least one line,<br/>no repeated product,<br/>products of this producer,<br/>line in the product's unit}
-        F --> V4{Item belongs to<br/>this producer<br/>and is valid?}
-        V1 -->|yes| OK[Save in the producer's catalogue]
-        V2 -->|yes| OK
-        V3 -->|yes| OK
-        V4 -->|yes| OK
+        C --> V0{Signed in,<br/>CATALOGUE permission?}
+        D --> V0
+        E --> V0
+        F --> V0
+        G --> V0
+        V0 -->|no| R0[Reject: 401 or 403]
+        V0 -->|yes| V1{Valid?<br/>mandatory fields,<br/>photo uploaded or URL, known type,<br/>price in cents &gt; 0, quantity &gt; 0, known unit,<br/>basket: at least one line, no repeated product,<br/>products of this farm, line in the product's unit}
         V1 -->|no| ERR[Reject: 422 with the reason]
-        V2 -->|no| ERR
-        V3 -->|no| ERR
-        V4 -->|no, other producer| NF[Reject: 404]
-        V4 -->|no, invalid| ERR
+        V1 -->|yes| V2{Item belongs to this farm?}
+        V2 -->|no| NF[Reject: 404]
+        V2 -->|yes| V3{Delete: still used<br/>in an offer, basket<br/>or period offer?}
+        V3 -->|yes| IN[Reject: 409 in use]
+        V3 -->|no| OK[Save, or delete, in the farm's catalogue]
     end
-    OK --> L[Catalogue shows the products and the simple and composite offers]
+    R0 --> B
     ERR --> B
     NF --> B
+    IN --> B
+    OK --> L[Catalogue shows the products and the simple and composite offers]
     L --> Z([End])
 ```
