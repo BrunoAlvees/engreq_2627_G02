@@ -6,6 +6,11 @@
 export const UNITS = ['KG', 'G', 'L', 'ML', 'UNIT', 'DOZEN', 'BUNCH'] as const;
 export type Unit = (typeof UNITS)[number];
 
+// How a simple offer is packed (Bruno, 09/12: "a bag of potatoes"). Optional: null = sold loose. The content stays a
+// Quantity in a unit (a 5 kg bag), so the harvest list and the KPIs can still add up kilos.
+export const PACKAGING_TYPES = ['BAG', 'BOX', 'TRAY', 'JAR', 'BOTTLE', 'NET'] as const;
+export type PackagingType = (typeof PACKAGING_TYPES)[number];
+
 export interface Quantity {
   amount: number; // > 0, at most 3 decimals, below 1 000 000 000 (database column DECIMAL(12,3))
   unit: Unit;
@@ -55,6 +60,7 @@ export interface SimpleOffer {
   producerId: string;
   productId: string;
   packaging: Quantity;
+  packagingType: PackagingType | null; // bag, box, jar... or null when sold loose
   referencePrice: Money;
 }
 

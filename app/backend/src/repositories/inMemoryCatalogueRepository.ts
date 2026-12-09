@@ -86,4 +86,13 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
   async listBaskets(producerId: string) {
     return this.baskets.filter((b) => b.producerId === producerId);
   }
+  async deleteProduct(id: string) {
+    this.products = this.products.filter((p) => p.id !== id);
+  }
+  async deleteSimpleOffer(id: string) {
+    this.offers = this.offers.filter((o) => o.id !== id);
+  }
+  async deleteBasket(id: string) {
+    this.baskets = this.baskets.filter((b) => b.id !== id);
+  }
 }
