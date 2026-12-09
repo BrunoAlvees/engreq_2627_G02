@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Admin from './admin/Admin.tsx'
 import Catalogue from './catalogue/Catalogue.tsx'
 import { useT } from './i18n/language.ts'
 import LanguageSwitch from './i18n/LanguageSwitch.tsx'
@@ -12,22 +13,23 @@ import { AppShell, Card, PageHeader } from './ui'
 import { ShellSession } from './ui/shellSession.ts'
 
 // Task T6: nothing is shown before sign-in. Then the address picks the screen, if the person's roles allow it:
-// /periods → US2 (AMAP Manager, or FAIR administrator to add AMAPs), /offer → US3 (a farm's people with OFFER),
-// / → US1 (a farm's people with CATALOGUE, or FAIR administrator to add farms). Otherwise the person's first screen.
-type Screen = 'periods' | 'offer' | 'catalogue' | 'coproducer'
+// /admin → FAIR administrator (AMAPs and farms), /periods → US2 (AMAP Manager), /offer → US3 (a farm's people with
+// OFFER), / → US1 (a farm's people with CATALOGUE). Otherwise the person's first screen.
+type Screen = 'admin' | 'periods' | 'offer' | 'catalogue' | 'coproducer'
 
 function screensOf(me: Me): Screen[] {
   const screens: Screen[] = []
-  if (me.managedAmaps.length > 0 || me.fairAdministrator) screens.push('periods')
-  if (farmsWith(me, 'CATALOGUE').length > 0 || me.fairAdministrator) screens.push('catalogue')
+  if (me.fairAdministrator) screens.push('admin')
+  if (me.managedAmaps.length > 0) screens.push('periods')
+  if (farmsWith(me, 'CATALOGUE').length > 0) screens.push('catalogue')
   if (farmsWith(me, 'OFFER').length > 0) screens.push('offer')
   if (me.coProducerOf.length > 0) screens.push('coproducer')
   return screens
 }
 
-const PATHS: Record<Screen, string> = { periods: '/periods', offer: '/offer', catalogue: '/', coproducer: '/coproducer' }
+const PATHS: Record<Screen, string> = { admin: '/admin', periods: '/periods', offer: '/offer', catalogue: '/', coproducer: '/coproducer' }
 const requested = (path: string): Screen =>
-  path.startsWith('/periods') ? 'periods' : path.startsWith('/offer') ? 'offer' : path.startsWith('/coproducer') ? 'coproducer' : 'catalogue'
+  path.startsWith('/admin') ? 'admin' : path.startsWith('/periods') ? 'periods' : path.startsWith('/offer') ? 'offer' : path.startsWith('/coproducer') ? 'coproducer' : 'catalogue'
 
 function App() {
   // undefined: still asking the API; null: not signed in.
@@ -51,6 +53,7 @@ function App() {
   return (
     <SessionContext.Provider value={me}>
       <ShellSession.Provider value={{ signOut }}>
+        {screen === 'admin' && <Admin />}
         {screen === 'periods' && <SubscriptionPeriods />}
         {screen === 'offer' && <PeriodOffer />}
         {screen === 'catalogue' && <Catalogue />}

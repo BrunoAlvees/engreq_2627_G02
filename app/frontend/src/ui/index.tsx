@@ -1,12 +1,12 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext } from 'react'
-import { BarChart3, CalendarDays, ClipboardList, Euro, ShoppingBasket, Truck } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, ClipboardList, Euro, ShoppingBasket, Truck } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import { ShellSession } from './shellSession.ts'
 import './ui.css'
 
-export type Role = 'producer' | 'manager' | 'coproducer'
+export type Role = 'producer' | 'manager' | 'coproducer' | 'admin'
 
 // Labels in Portuguese and English (TP1 NFR-13); the sidebar follows the language chosen on the screen.
 // `path`: the address of the screen (see App.tsx). An item without a path is a screen not built yet: it is shown
@@ -25,6 +25,10 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
     { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, path: '/periods', icon: <CalendarDays size={20} /> },
     { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, icon: <Euro size={20} /> },
     { id: 'kpis', label: { pt: 'Indicadores', en: 'Indicators' }, icon: <BarChart3 size={20} /> },
+  ] },
+  // FAIR administrator (task T6): AMAPs and farms on the platform.
+  admin: { area: { pt: 'Administração FAIR', en: 'FAIR administration' }, items: [
+    { id: 'admin', label: { pt: 'AMAP e quintas', en: 'AMAPs and farms' }, path: '/admin', icon: <Building2 size={20} /> },
   ] },
   coproducer: { area: { pt: 'Área do coprodutor', en: 'Co-producer area' }, items: [
     { id: 'subscribe', label: { pt: 'Subscrever', en: 'Subscribe' }, icon: <ShoppingBasket size={20} /> },

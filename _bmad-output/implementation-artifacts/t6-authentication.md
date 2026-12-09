@@ -45,6 +45,8 @@ Not reviewed by another member yet (D9).
 ## Screens
 
 - Sign-in screen (PT/EN) before anything else; "Sair" in the side menu.
+- The FAIR administrator opens on `/admin` ("Administração FAIR"): the AMAPs and farms on the platform, with forms to
+  create them (added 09/12 after Bruno signed in as admin on the live site and landed on the catalogue).
 - Each screen only offers the person's own farms or AMAPs and opens them directly when there is one; FAIR's forms to
   add AMAPs and farms only show to FAIR. A co-producer sees a placeholder page until US4.
 

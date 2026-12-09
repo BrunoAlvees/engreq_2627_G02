@@ -1,0 +1,5 @@
+/* FAIR administration screen (task T6): only layout on top of the base components (src/ui). */
+.admin-hint { color: var(--muted); margin: 0 0 14px; }
+.admin-inline { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 16px; }
+.admin-inline .ui-field { flex: 1; min-width: 180px; }
+.admin-saved { color: var(--green-500); margin: 8px 0 0; }
