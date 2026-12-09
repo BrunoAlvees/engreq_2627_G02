@@ -97,7 +97,14 @@ interviews ([29/09](../tp1/elicitation/interviews/29-09-2026/LevantamentoInfo29_
 The demo fails at the first step a persona cannot do on the screen. Out of the demo on purpose (backlog, with the
 TP1 source): basket composition per date (US3 review D2), exclusions and substitutions per co-producer (29/09),
 collection confirmation by the co-producer (10/11), the field workers' harvest list (defence recommendation 6, K3,
-Sprint 2), login and roles beyond choosing the persona on the screen (T6).
+Sprint 2), login and roles beyond choosing the persona on the screen (T6), and the delivery place, time and mode
+(FR-24; Bruno, 09/12): in Sprint 1 a period only has the AMAP's delivery dates, with no place. Interviews: Quinta
+da Serrinha delivers only occasionally and by hand ([06/10](../tp1/elicitation/interviews/06-10-2026/Complemento06_10EN.md)),
+some producers deliver along a route of several points, and an AMAP usually has one delivery point but may have
+more ([29/09](../tp1/elicitation/interviews/29-09-2026/LevantamentoInfo29_09EN.md)). Options, simplest first:
+(1) the producer's delivery mode and place as text in its PeriodOffer (an attribute, no change to the domain model
+diagram); (2) the AMAP's delivery place and time, set by the management; (3) a producer's own dates or places outside
+the AMAP's, which changes the domain model and the US2/US3 rules: ask the client first.
 
 ## 3. Tasks
 
