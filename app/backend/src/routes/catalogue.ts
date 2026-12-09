@@ -42,6 +42,10 @@ export function catalogueRouter(service: CatalogueService): Router {
   router.put('/producers/:producerId/products/:id', async (req, res) =>
     res.json(await service.updateProduct(req.params.producerId, req.params.id, req.body ?? {})),
   );
+  router.delete('/producers/:producerId/products/:id', async (req, res) => {
+    await service.deleteProduct(req.params.producerId, req.params.id);
+    res.status(204).end();
+  });
 
   router.post('/producers/:producerId/simple-offers', async (req, res) => {
     const { producerId } = req.params;
@@ -56,6 +60,10 @@ export function catalogueRouter(service: CatalogueService): Router {
   router.put('/producers/:producerId/simple-offers/:id', async (req, res) =>
     res.json(await service.updateSimpleOffer(req.params.producerId, req.params.id, req.body ?? {})),
   );
+  router.delete('/producers/:producerId/simple-offers/:id', async (req, res) => {
+    await service.deleteSimpleOffer(req.params.producerId, req.params.id);
+    res.status(204).end();
+  });
 
   router.post('/producers/:producerId/baskets', async (req, res) => {
     const { producerId } = req.params;
@@ -70,6 +78,10 @@ export function catalogueRouter(service: CatalogueService): Router {
   router.put('/producers/:producerId/baskets/:id', async (req, res) =>
     res.json(await service.updateBasket(req.params.producerId, req.params.id, req.body ?? {})),
   );
+  router.delete('/producers/:producerId/baskets/:id', async (req, res) => {
+    await service.deleteBasket(req.params.producerId, req.params.id);
+    res.status(204).end();
+  });
 
   // Products, simple offers and baskets of one producer, together.
   router.get('/producers/:producerId/catalogue', async (req, res) =>

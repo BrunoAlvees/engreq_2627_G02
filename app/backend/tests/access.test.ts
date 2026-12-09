@@ -172,7 +172,12 @@ describe('T6 who may change what', () => {
     expect(allowed((await sofia.post('/api/product-families').send({ name: 'Legumes' })).status)).toBe(true);
     expect((await sofia.post(`/api/producers/${serrinha}/products`).send({})).status).toBe(403);
     expect((await sofia.put(`/api/producers/${serrinha}/simple-offers/x`).send({})).status).toBe(403);
-    expect((await sofia.post(`/api/amaps/${porto}/subscription-periods`).send({})).status).toBe(403);
+    expect((await sofia.post(`/api/amaps/${porto}/subscription-periods`).send({})).status).toBe(403);    // 09/12: deleting catalogue items and uploading photos follow the same rule (CATALOGUE)
+    expect(allowed((await sofia.delete(`/api/producers/${bioGoods}/products/x`)).status)).toBe(true);
+    expect((await sofia.delete(`/api/producers/${serrinha}/baskets/x`)).status).toBe(403);
+    expect(allowed((await sofia.post('/api/photos').set('Content-Type', 'image/png').send(Buffer.from('x'))).status)).toBe(true);
+    const luisa = await signIn('luisa@example.org');
+    expect((await luisa.post('/api/photos').set('Content-Type', 'image/png').send(Buffer.from('x'))).status).toBe(403);
   });
 
   it("a FarmRole allows only its permissions: a 'Campo' role without CATALOGUE or OFFER cannot change them", async () => {

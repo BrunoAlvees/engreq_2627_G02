@@ -3,6 +3,7 @@ import { accessPolicy } from './access/policy.js';
 import { AccessService, type Authenticator } from './domain/access.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
+import { PhotoService } from './domain/photo.js';
 import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
 import { SupplyService } from './domain/supply.js';
 import { DomainError } from './domain/types.js';
@@ -11,11 +12,13 @@ import { ConsoleEmailSender } from './notifications/temporaryAdapters.js';
 import { InMemoryAccessRepository } from './repositories/inMemoryAccessRepository.js';
 import { InMemoryCatalogueRepository } from './repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from './repositories/inMemoryPeriodOfferRepository.js';
+import { InMemoryPhotoRepository } from './repositories/inMemoryPhotoRepository.js';
 import { InMemorySubscriptionPeriodRepository } from './repositories/inMemorySubscriptionPeriodRepository.js';
 import { InMemorySupplyRepository } from './repositories/inMemorySupplyRepository.js';
 import { catalogueRouter } from './routes/catalogue.js';
 import { healthRouter } from './routes/health.js';
 import { periodOfferRouter } from './routes/periodOffers.js';
+import { photoRouter } from './routes/photos.js';
 import { sessionRouter } from './routes/sessions.js';
 import { subscriptionPeriodRouter } from './routes/subscriptionPeriods.js';
 import { supplyRouter } from './routes/supplies.js';
@@ -28,6 +31,7 @@ export function createApp(
     periods?: SubscriptionPeriodService;
     periodOffers?: PeriodOfferService;
     supplies?: SupplyService;
+    photos?: PhotoService;
     // Task T6: sign-in and accounts. `authenticator` says who owns a session; it defaults to `access`. The tests of
     // the user stories pass one that lets everything through (tests/openAccess.ts); production uses AccessService.
     access?: AccessService;
@@ -39,7 +43,8 @@ export function createApp(
   const catalogueRepository = new InMemoryCatalogueRepository();
   const periodRepository = new InMemorySubscriptionPeriodRepository();
   const supplyRepository = new InMemorySupplyRepository();
-  const catalogue = options.catalogue ?? new CatalogueService(catalogueRepository);
+  const periodOfferRepository = new InMemoryPeriodOfferRepository();
+  const catalogue = options.catalogue ?? new CatalogueService(catalogueRepository, periodOfferRepository);
   const periods =
     options.periods ??
     new SubscriptionPeriodService(
@@ -49,9 +54,10 @@ export function createApp(
     );
   const periodOffers =
     options.periodOffers ??
-    new PeriodOfferService(new InMemoryPeriodOfferRepository(), catalogueRepository, periodRepository, supplyRepository);
+    new PeriodOfferService(periodOfferRepository, catalogueRepository, periodRepository, supplyRepository);
   const supplies = options.supplies ?? new SupplyService(supplyRepository, catalogueRepository, periodRepository);
   const access = options.access ?? new AccessService(new InMemoryAccessRepository(), catalogueRepository, periodRepository);
+  const photos = options.photos ?? new PhotoService(new InMemoryPhotoRepository());
   const app = express();
   app.use(express.json());
   // Every /api call goes through the access rules first (src/access/policy.ts).
@@ -59,6 +65,7 @@ export function createApp(
   app.use('/api', sessionRouter(access));
   app.use('/api/health', healthRouter);
   app.use('/api', catalogueRouter(catalogue));
+  app.use('/api', photoRouter(photos));
   app.use('/api', subscriptionPeriodRouter(periods));
   app.use('/api', periodOfferRouter(periodOffers));
   app.use('/api', supplyRouter(supplies));

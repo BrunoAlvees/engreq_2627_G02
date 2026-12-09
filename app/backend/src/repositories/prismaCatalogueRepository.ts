@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import type { CatalogueRepository } from '../domain/catalogue.js';
-import type { Basket, Producer, Product, ProductFamily, ProductType, SimpleOffer, Unit } from '../domain/types.js';
+import type { Basket, PackagingType, Producer, Product, ProductFamily, ProductType, SimpleOffer, Unit } from '../domain/types.js';
 
 // PostgreSQL storage (Prisma). Same contract as the in-memory repository used in the tests.
 type OfferRow = {
@@ -9,6 +9,7 @@ type OfferRow = {
   productId: string;
   packagingAmount: { toString(): string };
   packagingUnit: Unit;
+  packagingType: PackagingType | null;
   referencePriceCents: number;
 };
 
@@ -17,6 +18,7 @@ const toOffer = (r: OfferRow): SimpleOffer => ({
   producerId: r.producerId,
   productId: r.productId,
   packaging: { amount: Number(r.packagingAmount), unit: r.packagingUnit },
+  packagingType: r.packagingType,
   referencePrice: { cents: r.referencePriceCents, currency: 'EUR' },
 });
 
@@ -77,6 +79,7 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
         productId: o.productId,
         packagingAmount: o.packaging.amount,
         packagingUnit: o.packaging.unit,
+        packagingType: o.packagingType,
         referencePriceCents: o.referencePrice.cents,
       },
     });
@@ -89,6 +92,7 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
         productId: o.productId,
         packagingAmount: o.packaging.amount,
         packagingUnit: o.packaging.unit,
+        packagingType: o.packagingType,
         referencePriceCents: o.referencePrice.cents,
       },
     });
@@ -144,6 +148,16 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
       }),
     ]);
     return b;
+  }
+  // The service checks first that nothing uses what is deleted (409); basket lines go with their basket.
+  async deleteProduct(id: string) {
+    await this.db.product.delete({ where: { id } });
+  }
+  async deleteSimpleOffer(id: string) {
+    await this.db.simpleOffer.delete({ where: { id } });
+  }
+  async deleteBasket(id: string) {
+    await this.db.basket.delete({ where: { id } });
   }
   async findBasket(id: string) {
     return (await this.listBasketsWhere({ id }))[0];
