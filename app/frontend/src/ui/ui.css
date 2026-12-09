@@ -14,6 +14,8 @@
 .ui-user { margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--green-800); }
 .ui-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--cream-50); color: var(--green-900); display: grid; place-items: center; font-weight: 700; }
 .ui-user small { display: block; opacity: 0.8; }
+.ui-signout { align-self: flex-start; background: none; border: 0; color: var(--cream-50); opacity: 0.8; cursor: pointer; padding: 4px 14px; text-decoration: underline; font: inherit; }
+.ui-signout:hover { opacity: 1; }
 .ui-main { padding: 40px 44px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 
 .ui-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }

@@ -32,6 +32,8 @@ model Producer {
   simpleOffers SimpleOffer[]
   baskets      Basket[]
   periodOffers PeriodOffer[]
+  farmRoles    FarmRole[]
+  farmMembers  FarmMember[]
 }
 
 model ProductFamily {
@@ -108,6 +110,8 @@ model AMAP {
   name                String
   subscriptionPeriods SubscriptionPeriod[]
   supplies            Supply[]
+  managers            AMAPManager[]
+  coProducers         CoProducer[]
 }
 
 // ---- Proposal P6 (US2 step 5b): which producers supply which AMAP ------------------------------------
@@ -202,4 +206,86 @@ model PaymentOption {
   // order in which the producer sent the options (code review P1)
   position      Int         @default(0)
   periodOffer   PeriodOffer @relation(fields: [periodOfferId], references: [id], onDelete: Cascade)
+}
+
+// ---- Task T6: authentication and roles (Bruno, 09/12) ------------------------------------------------
+// Domain model: a Person acts as FAIRAdministrator, AMAPManager, CoProducer or FarmMember.
+
+model Person {
+  id                String             @id
+  name              String
+  email             String             @unique // login, lower case
+  passwordHash      String // scrypt
+  fairAdministrator FAIRAdministrator?
+  amapManagers      AMAPManager[]
+  coProducers       CoProducer[]
+  farmMembers       FarmMember[]
+  sessions          Session[]
+}
+
+model FAIRAdministrator {
+  personId String @id
+  person   Person @relation(fields: [personId], references: [id])
+}
+
+// An AMAPManager manages one AMAP; one person can manage several (one row each).
+model AMAPManager {
+  id       String @id
+  personId String
+  amapId   String
+  person   Person @relation(fields: [personId], references: [id])
+  amap     AMAP   @relation(fields: [amapId], references: [id])
+
+  @@unique([personId, amapId])
+}
+
+// A CoProducer is a member of one AMAP. Only the membership for now; US4 (subscriptions) builds on it.
+model CoProducer {
+  id       String @id
+  personId String
+  amapId   String
+  person   Person @relation(fields: [personId], references: [id])
+  amap     AMAP   @relation(fields: [amapId], references: [id])
+
+  @@unique([personId, amapId])
+}
+
+enum FarmPermission {
+  CATALOGUE
+  OFFER
+  DELIVERIES
+  MEMBERS
+}
+
+// Each farm defines its own FarmRoles (sets of permissions) and gives them to its FarmMembers (domain model D6).
+model FarmRole {
+  id          String           @id
+  producerId  String
+  name        String
+  permissions FarmPermission[]
+  producer    Producer         @relation(fields: [producerId], references: [id])
+  members     FarmMember[]
+
+  @@unique([producerId, name])
+}
+
+model FarmMember {
+  id         String     @id
+  personId   String
+  producerId String
+  person     Person     @relation(fields: [personId], references: [id])
+  producer   Producer   @relation(fields: [producerId], references: [id])
+  roles      FarmRole[]
+
+  @@unique([personId, producerId])
+}
+
+// id: SHA-256 of the token in the cookie (the token itself is never stored).
+model Session {
+  id        String   @id
+  personId  String
+  expiresAt DateTime
+  person    Person   @relation(fields: [personId], references: [id])
+
+  @@index([personId])
 }

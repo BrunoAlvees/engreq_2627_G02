@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { locale, useLanguage, useT } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
+import { farmsWith } from '../session/api.ts'
+import { useSession } from '../session/SessionContext.ts'
 import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, Tabs, TextField, formatMoney } from '../ui'
 import {
   api,
@@ -20,13 +22,18 @@ type Filter = 'all' | 'simple' | 'basket'
 
 // US1: the producer defines the catalogue (simple products and composite baskets).
 // Built with the base components in src/ui; look of the TP1 mockup D05. Texts in PT and EN (TP1 NFR-13).
-// The producer is chosen here only until authentication exists (task T6).
+// T6: only the farms where the signed-in person may change the catalogue (FAIR also sees all, to add farms).
 export default function Catalogue() {
   const { lang } = useLanguage()
   const t = useT(messages)
-  const [producers, setProducers] = useState<Producer[]>([])
-  // ?producer=<id> opens a producer's catalogue directly (until authentication exists, task T6).
-  const [producerId, setProducerId] = useState(() => new URLSearchParams(location.search).get('producer') ?? '')
+  const me = useSession()
+  const myFarms = farmsWith(me, 'CATALOGUE')
+  const [allProducers, setProducers] = useState<Producer[]>([])
+  const producers = me.fairAdministrator ? allProducers : allProducers.filter((p) => myFarms.some((f) => f.id === p.id))
+  // ?producer=<id> opens a producer's catalogue directly; a person of one farm goes straight to it.
+  const [producerId, setProducerId] = useState(
+    () => new URLSearchParams(location.search).get('producer') ?? (myFarms.length === 1 ? myFarms[0].id : ''),
+  )
   const [families, setFamilies] = useState<ProductFamily[]>([])
   const [types, setTypes] = useState<ProductType[]>([])
   const [products, setProducts] = useState<Product[]>([])
@@ -179,10 +186,12 @@ export default function Catalogue() {
                 </option>
               ))}
             </SelectField>
-            <form className="cat-inline" onSubmit={onProducer}>
-              <TextField label={t('newProducer')} name="name" required />
-              <Button variant="secondary">{t('add')}</Button>
-            </form>
+            {me.fairAdministrator && (
+              <form className="cat-inline" onSubmit={onProducer}>
+                <TextField label={t('newProducer')} name="name" required />
+                <Button variant="secondary">{t('add')}</Button>
+              </form>
+            )}
             <p className="cat-hint">{t('temporary')}</p>
           </div>
         </Card>

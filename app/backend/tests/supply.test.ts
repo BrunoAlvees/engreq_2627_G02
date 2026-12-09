@@ -11,6 +11,7 @@ import { InMemoryCatalogueRepository } from '../src/repositories/inMemoryCatalog
 import { InMemoryPeriodOfferRepository } from '../src/repositories/inMemoryPeriodOfferRepository.js';
 import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemorySubscriptionPeriodRepository.js';
 import { InMemorySupplyRepository } from '../src/repositories/inMemorySupplyRepository.js';
+import { openAccess } from './openAccess.js';
 
 // Proposal P6 (US2 step 5b, decided by Bruno on 09/12): Producer "supplies" AMAP, many-to-many, with `active` per
 // link; the farm's contact email is optional. The real producer directory is used here (in memory), with a fake
@@ -49,6 +50,7 @@ beforeEach(async () => {
     },
   };
   app = createApp({
+    authenticator: openAccess,
     catalogue: new CatalogueService(catalogueRepository),
     periods: new SubscriptionPeriodService(
       periodRepository,

@@ -2,3 +2,5 @@ node_modules/
 dist/
 .env
 coverage/
+# Accounts of the pilot, with real emails (backend/src/scripts/createAccounts.ts; example in accounts.example.json)
+accounts.json

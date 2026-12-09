@@ -9,9 +9,9 @@ const pt = {
   chooseProducer: 'Escolha um produtor…',
   newProducer: 'Nome do novo produtor',
   add: 'Adicionar',
-  temporary: 'Provisório, até existir início de sessão (T6).',
+  temporary: 'Só aparecem as quintas onde trabalha. As quintas novas são criadas pela FAIR.',
   chooseProducerTitle: 'Escolha um produtor',
-  chooseProducerText: 'Escolha um produtor acima (ou adicione um) para ver e definir o seu catálogo.',
+  chooseProducerText: 'Escolha um produtor acima para ver e definir o seu catálogo.',
   classification: 'Classificação',
   classificationHint: 'Famílias e tipos de produto, comuns a todos os produtores.',
   newFamily: 'Nova família de produto',
@@ -77,6 +77,8 @@ const pt = {
   err_DUPLICATE_LINE: 'O cabaz repete um produto.',
   err_EMPTY_COMPOSITION: 'O cabaz precisa de pelo menos um produto na composição.',
   err_NOT_FOUND: 'Não foi encontrado. Atualize a página.',
+  err_UNAUTHENTICATED: 'A sessão terminou. Recarregue a página e entre de novo.',
+  err_FORBIDDEN: 'Não tem permissão para fazer isto.',
   err_UNKNOWN: 'Ocorreu um erro. Tente novamente.',
 }
 
@@ -90,9 +92,9 @@ const en: Record<Key, string> = {
   chooseProducer: 'Choose a producer…',
   newProducer: 'New producer name',
   add: 'Add',
-  temporary: 'Temporary, until sign-in exists (T6).',
+  temporary: 'Only the farms you work in are shown. New farms are created by FAIR.',
   chooseProducerTitle: 'Choose a producer',
-  chooseProducerText: 'Choose a producer above (or add one) to see and define its catalogue.',
+  chooseProducerText: 'Choose a producer above to see and define its catalogue.',
   classification: 'Classification',
   classificationHint: 'Product families and types, shared by all producers.',
   newFamily: 'New product family',
@@ -157,6 +159,8 @@ const en: Record<Key, string> = {
   err_DUPLICATE_LINE: 'The basket repeats a product.',
   err_EMPTY_COMPOSITION: 'The basket needs at least one product in its composition.',
   err_NOT_FOUND: 'Not found. Reload the page.',
+  err_UNAUTHENTICATED: 'Your session has ended. Reload the page and sign in again.',
+  err_FORBIDDEN: 'You are not allowed to do this.',
   err_UNKNOWN: 'Something went wrong. Try again.',
 }
 

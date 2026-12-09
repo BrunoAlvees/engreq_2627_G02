@@ -1,12 +1,14 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { createApp } from './app.js';
+import { AccessService } from './domain/access.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
 import { SupplyService } from './domain/supply.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { ConsoleEmailSender } from './notifications/temporaryAdapters.js';
+import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
 import { PrismaPeriodOfferRepository } from './repositories/prismaPeriodOfferRepository.js';
 import { PrismaSubscriptionPeriodRepository } from './repositories/prismaSubscriptionPeriodRepository.js';
@@ -36,6 +38,9 @@ const periodOffers = new PeriodOfferService(
   supplyRepository,
 );
 
-createApp({ catalogue, periods, periodOffers, supplies }).listen(port, () => {
+// Task T6: people, roles and sessions in PostgreSQL. Accounts are created with src/scripts/createAccounts.ts.
+const access = new AccessService(new PrismaAccessRepository(db), catalogueRepository, periodRepository);
+
+createApp({ catalogue, periods, periodOffers, supplies, access }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

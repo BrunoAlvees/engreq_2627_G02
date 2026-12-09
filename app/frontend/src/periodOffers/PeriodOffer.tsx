@@ -7,6 +7,8 @@ import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, 
 import { api, ApiError, type PeriodOffer as Offer } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './periodOffer.css'
+import { farmsWith } from '../session/api.ts'
+import { useSession } from '../session/SessionContext.ts'
 
 // What the producer ticks: for each catalogue item ("simple:<id>" or "composite:<id>"), the delivery dates.
 type Selection = Record<string, string[]>
@@ -22,14 +24,15 @@ const emptyCatalogue: Catalogue = { products: [], simple: [], composite: [] }
 // US3: the producer creates its offer in a subscription period that the AMAP management opened (US2):
 // which catalogue items (US1) on which delivery dates, and how the co-producer can pay (in full or in instalments).
 // Built with the base components in src/ui; look of the TP1 mockups D06 and D05. Texts in PT and EN (NFR-13).
-// Producer, AMAP and period are chosen on the page until authentication exists (task T6).
+// T6: the producer is one of the signed-in person's farms (OFFER permission); the AMAPs are the ones it supplies.
 export default function PeriodOffer() {
   const { lang } = useLanguage()
   const t = useT(messages)
   const query = new URLSearchParams(location.search)
-  const [producers, setProducers] = useState<Producer[]>([])
+  const me = useSession()
+  const producers: Producer[] = farmsWith(me, 'OFFER').map((p) => ({ ...p, email: null }))
   const [amaps, setAmaps] = useState<AMAP[]>([])
-  const [producerId, setProducerId] = useState(query.get('producer') ?? '')
+  const [producerId, setProducerId] = useState(query.get('producer') ?? (producers.length === 1 ? producers[0].id : ''))
   const [amapId, setAmapId] = useState(query.get('amap') ?? '')
   const [periodId, setPeriodId] = useState(query.get('period') ?? '')
   const [periods, setPeriods] = useState<SubscriptionPeriod[]>([])
@@ -46,14 +49,15 @@ export default function PeriodOffer() {
   const producerName = producers.find((p) => p.id === producerId)?.name ?? ''
   const amapName = amaps.find((a) => a.id === amapId)?.name ?? ''
 
+  // The AMAPs this farm actively supplies (P6): only their periods can have its offer.
   useEffect(() => {
-    Promise.all([catalogueApi.producers(), periodsApi.amaps()])
-      .then(([p, a]) => {
-        setProducers(p)
-        setAmaps(a)
-      })
-      .catch(setError)
-  }, [])
+    setAmaps([])
+    if (producerId)
+      catalogueApi
+        .amapsOf(producerId)
+        .then((list) => setAmaps(list.filter((s) => s.active).map((s) => s.amap)))
+        .catch(setError)
+  }, [producerId])
 
   useEffect(() => {
     setPeriods([])

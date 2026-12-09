@@ -1,0 +1,9 @@
+{
+  "people": [
+    { "name": "Administração FAIR", "email": "admin@fair.example", "fairAdministrator": true },
+    { "name": "Gestão AMAP Porto", "email": "gestao@amapporto.example", "manages": ["AMAP Porto"] },
+    { "name": "Sofia Araújo", "email": "sofia@biogoods.example", "farms": ["BioGoods"] },
+    { "name": "Daniel", "email": "daniel@serrinha.example", "farms": ["Quinta da Serrinha"] },
+    { "name": "Luisa Marques", "email": "luisa@example.org", "coProducerOf": ["AMAP Porto"] }
+  ]
+}

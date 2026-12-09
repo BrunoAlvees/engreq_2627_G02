@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import type { EmailMessage, ProducerContact } from '../src/domain/notification.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
 import { InMemorySubscriptionPeriodRepository } from '../src/repositories/inMemorySubscriptionPeriodRepository.js';
+import { openAccess } from './openAccess.js';
 
 // US2: "As an AMAP Manager I want to define a subscription period (...) with start and end dates (...)".
 // Each test is named after the acceptance criterion (AC) it covers: see
@@ -47,7 +48,7 @@ beforeEach(async () => {
     },
   };
   service = new SubscriptionPeriodService(new InMemorySubscriptionPeriodRepository(), producers, email);
-  app = createApp({ periods: service });
+  app = createApp({ periods: service, authenticator: openAccess });
   amapId = (await post('/api/amaps', { name: 'AMAP Porto' })).body.id;
 });
 

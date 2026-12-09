@@ -4,7 +4,7 @@
 **Status:** in progress: steps 2 to 5a and 6 done (API and screens), merged into `main` on 07/12 with Bruno's approval;
 code review by Liane on branch `us2-review-fixes`; step 5b: producers done on branch `p6-producer-amap` (Bruno, 09/12,
 proposal P6), real email still to merge (branch `email-sender`), Notification still for Bruno to decide
-**Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (Liane since 09/12, to do).
+**Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (done 09/12 by Bruno, see `t6-authentication.md`).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
 from `main` (Liane, 07/12) and does not touch Producer until US1 is merged; only step 5 (notification) needs it.
@@ -92,7 +92,7 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
   `DomainError` in `domain/types.ts`: when both are in `main`, keep one class.
 - **Email in development:** a free local mail catcher in docker-compose (e.g. Mailpit), so no real
   email is sent; the sender is behind an interface so a real service can replace it later.
-- **Authentication:** depends on T6 (Liane since 09/12). Until it exists, AC5 has no test; the check is added when T6 lands.
+- **Authentication:** T6 done (09/12). AC5 is tested in `tests/access.test.ts` ("an AMAP manager runs their own AMAP's periods and producers, not another AMAP's"); the rules are in `src/access/policy.ts`.
 
 ## Steps (one at a time, each reviewed before the next)
 

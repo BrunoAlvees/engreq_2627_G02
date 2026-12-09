@@ -6,16 +6,22 @@ import AmapProducers from './AmapProducers.tsx'
 import { type AMAP, type AmapSupplier, api, ApiError, type PeriodOpening, periodName, type SubscriptionPeriod, weekday } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './subscriptionPeriods.css'
+import { useSession } from '../session/SessionContext.ts'
 
 // US2: the AMAP Manager defines a subscription period, its delivery dates, and opens it (producers are notified).
 // Built with the base components in src/ui; look of the TP1 mockups D14 (cycles) and D07 (calendar).
-// Texts in Portuguese and English (TP1 NFR-13). The AMAP is chosen on the page until authentication exists (T6).
+// Texts in Portuguese and English (TP1 NFR-13). T6: only the AMAPs the signed-in person manages (FAIR sees all).
 export default function SubscriptionPeriods() {
   const { lang } = useLanguage()
   const t = useT(messages)
-  const [amaps, setAmaps] = useState<AMAP[]>([])
-  // ?amap=<id> opens an AMAP directly (until authentication exists, task T6).
-  const [amapId, setAmapId] = useState(() => new URLSearchParams(location.search).get('amap') ?? '')
+  const me = useSession()
+  const [allAmaps, setAmaps] = useState<AMAP[]>([])
+  const amaps = me.fairAdministrator ? allAmaps : allAmaps.filter((a) => me.managedAmaps.some((m) => m.id === a.id))
+  const manages = (id: string) => me.managedAmaps.some((m) => m.id === id)
+  // ?amap=<id> opens an AMAP directly; a manager of one AMAP goes straight to it.
+  const [amapId, setAmapId] = useState(
+    () => new URLSearchParams(location.search).get('amap') ?? (me.managedAmaps.length === 1 ? me.managedAmaps[0].id : ''),
+  )
   const [periods, setPeriods] = useState<SubscriptionPeriod[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [creating, setCreating] = useState(false)
@@ -127,7 +133,7 @@ export default function SubscriptionPeriods() {
         actions={
           <>
             <LanguageSwitch />
-            {amapId && !creating && <Button onClick={() => setCreating(true)}>{t('newPeriod')}</Button>}
+            {amapId && manages(amapId) && !creating && <Button onClick={() => setCreating(true)}>{t('newPeriod')}</Button>}
           </>
         }
       />
@@ -153,10 +159,12 @@ export default function SubscriptionPeriods() {
               </option>
             ))}
           </SelectField>
-          <form className="periods-inline" onSubmit={onAmap}>
-            <TextField label={t('newAmapLabel')} name="name" placeholder={t('newAmap')} required />
-            <Button variant="secondary">{t('addAmap')}</Button>
-          </form>
+          {me.fairAdministrator && (
+            <form className="periods-inline" onSubmit={onAmap}>
+              <TextField label={t('newAmapLabel')} name="name" placeholder={t('newAmap')} required />
+              <Button variant="secondary">{t('addAmap')}</Button>
+            </form>
+          )}
         </div>
         <p className="periods-hint">{t('temporary')}</p>
       </Card>
@@ -167,7 +175,7 @@ export default function SubscriptionPeriods() {
         </Card>
       )}
 
-      {amapId && <AmapProducers amapId={amapId} onError={setError} onChange={setSuppliers} />}
+      {amapId && manages(amapId) && <AmapProducers amapId={amapId} onError={setError} onChange={setSuppliers} />}
 
       {amapId && creating && (
         <Card highlight title={t('newPeriodTitle')}>
