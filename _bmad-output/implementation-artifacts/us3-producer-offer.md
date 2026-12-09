@@ -44,6 +44,16 @@ Errors: 404 `NOT_FOUND`; 409 `OFFER_ALREADY_EXISTS`, `PERIOD_NOT_OPEN`; 422 `EMP
 
 `/offer` (producer area, menu "Oferta do período"), built with the base components in `src/ui`, texts in Portuguese and English with the PT/EN switch (TP1 NFR-13). The producer, the AMAP and an **open** period are chosen on the page (`?producer=&amap=&period=` opens one directly) until authentication exists (T6). A table lets the producer tick, for each catalogue item, the delivery dates; below, the payment options (method and instalments). If the producer already has an offer in that period, the screen shows it and saves changes. Mockups used for the look: D06 and D05.
 
+### Screen redesign (Bruno, 09/12, after testing in production)
+
+- The farm, the AMAP and the period are taken directly when there is only one; several open periods show as tabs.
+- Each catalogue item (baskets first) is a row with its photo, price and its delivery dates as buttons ("Todas" /
+  "Nenhuma"), instead of a table with one column per date (13 dates did not fit). A bar at the bottom sums up the
+  offer (items, deliveries, payment options) and saves it; the button says "A guardar…" while saving.
+- Same data and requests as before; no backend change. Leonor (US3 owner) not consulted yet.
+- The "Algo correu mal" seen in production came from the server restarting during a deploy (502). The screens now
+  say so ("O servidor está a reiniciar…", code `UNAVAILABLE`) instead of a generic error.
+
 ## Assumptions (not decided by the client or the group: confirm or change)
 
 | # | Assumption | Why it is open |

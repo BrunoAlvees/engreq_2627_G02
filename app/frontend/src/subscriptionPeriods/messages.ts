@@ -125,6 +125,7 @@ const pt = {
   err_UNAUTHENTICATED: 'A sessão terminou. Recarregue a página e entre de novo.',
   err_FORBIDDEN: 'Não tem permissão para fazer isto.',
   err_UNKNOWN: 'Ocorreu um erro. Tente novamente.',
+  err_UNAVAILABLE: 'O servidor está a reiniciar ou não responde. Tente daqui a um minuto.',
 }
 
 export type Key = keyof typeof pt
@@ -251,6 +252,7 @@ const en: Record<Key, string> = {
   err_UNAUTHENTICATED: 'Your session has ended. Reload the page and sign in again.',
   err_FORBIDDEN: 'You are not allowed to do this.',
   err_UNKNOWN: 'Something went wrong. Try again.',
+  err_UNAVAILABLE: 'The server is restarting or not answering. Try again in a minute.',
 }
 
 export const messages: Messages<Key> = { pt, en }
