@@ -29,6 +29,9 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
   async findProducer(id: string) {
     return (await this.db.producer.findUnique({ where: { id } })) ?? undefined;
   }
+  updateProducer(p: Producer) {
+    return this.db.producer.update({ where: { id: p.id }, data: { name: p.name, email: p.email } });
+  }
   listProducers() {
     return this.db.producer.findMany({ orderBy: { name: 'asc' } });
   }

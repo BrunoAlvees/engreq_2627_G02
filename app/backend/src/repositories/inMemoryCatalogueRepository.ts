@@ -20,6 +20,10 @@ export class InMemoryCatalogueRepository implements CatalogueRepository {
   async listProducers() {
     return [...this.producers];
   }
+  async updateProducer(p: Producer) {
+    this.producers = this.producers.map((x) => (x.id === p.id ? p : x));
+    return p;
+  }
   async addFamily(f: ProductFamily) {
     this.families.push(f);
     return f;

@@ -20,6 +20,9 @@ export interface Money {
 export interface Producer {
   id: string;
   name: string; // a Producer is a farm (organisation), not a person (domain model D6)
+  // The farm's contact address for notifications (proposal P6, 09/12); null when not given yet.
+  // When the farm's people exist (FarmMember, task T6), they are notified too.
+  email: string | null;
 }
 
 export interface ProductFamily {

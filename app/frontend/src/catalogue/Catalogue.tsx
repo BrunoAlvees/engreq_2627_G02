@@ -154,7 +154,7 @@ export default function Catalogue() {
   const offers = (showSimple ? data.simple.length : 0) + (showBaskets ? data.composite.length : 0)
 
   return (
-    <AppShell role="producer" active="catalogue" onNavigate={() => {}} user={{ name: producerName || t('producer'), detail: '' }}>
+    <AppShell role="producer" active="catalogue" user={{ name: producerName || t('producer'), detail: '' }}>
       <PageHeader eyebrow={t('eyebrow')} title={t('title')} actions={<LanguageSwitch />} />
 
       {error !== undefined && (

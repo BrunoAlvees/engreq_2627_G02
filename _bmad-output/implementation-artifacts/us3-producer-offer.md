@@ -56,7 +56,7 @@ Errors: 404 `NOT_FOUND`; 409 `OFFER_ALREADY_EXISTS`, `PERIOD_NOT_OPEN`; 422 `EMP
 | A6 | **No capacity** and no quantities per date in the offer. | The domain model has capacity in the Basket/AMAP only as a TP1 idea; the brief's US3 does not mention it |
 | A7 | There is **no delete**: the brief asks to create the offer; a change replaces its content. | To decide with the group |
 | A8 | The producer is chosen on the screen and in the address; **authorisation** (only the farm's people) waits for T6. | T6 (João) not done |
-| A9 | **P6** (a producer belongs to several AMAPs, Liane's US2 proposal): US3 does not link producers to AMAPs; the producer picks the AMAP and the period on the screen. | **Needs Leonor's agreement with Liane** before US2 step 5b |
+| A9 | **P6** (a producer belongs to several AMAPs, Liane's US2 proposal): US3 does not link producers to AMAPs; the producer picks the AMAP and the period on the screen. | **Decided by Bruno, 09/12** (branch `p6-producer-amap`): only an active supplier of the period's AMAP can create or change an offer (403 `NOT_AN_AMAP_SUPPLIER`). The offer screen still lists every open period: to filter it by the producer's AMAPs, use `GET /api/producers/{id}/amaps` |
 
 ## What was not verified
 

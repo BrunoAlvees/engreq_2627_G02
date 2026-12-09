@@ -138,7 +138,7 @@ export default function PeriodOffer() {
   const instalmentsText = (n: number) => (n === 1 ? t('inFull') : t('nInstalments', { n }))
 
   return (
-    <AppShell role="producer" active="offer" onNavigate={() => {}} user={{ name: producerName || t('producer'), detail: amapName }}>
+    <AppShell role="producer" active="offer" user={{ name: producerName || t('producer'), detail: amapName }}>
       <PageHeader eyebrow={t('eyebrow')} title={t('title')} actions={<LanguageSwitch />} />
 
       {error !== undefined && (

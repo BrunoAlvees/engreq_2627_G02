@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
 import type { SubscriptionPeriod, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
+import type { SupplyRepository } from './supply.js';
 
 // US3: "As a Producer I want to create the offer of products in the subscription period defined by the AMAP
 // management (...): choose the dates on which I deliver, choose from my catalogue which products I deliver and on
@@ -58,6 +59,10 @@ export interface PeriodOfferInput {
 
 export const offerAlreadyExists = () =>
   new DomainError(409, 'OFFER_ALREADY_EXISTS', 'this producer already has an offer in this subscription period');
+// Proposal P6 (09/12, code review of US3 "defer"): only a producer that actively supplies the period's AMAP can
+// offer in it. 403 because it is a rule about who may act; the login itself waits for T6.
+const notAnAmapSupplier = () =>
+  new DomainError(403, 'NOT_AN_AMAP_SUPPLIER', "this producer does not actively supply the subscription period's AMAP");
 const periodNotOpen = () =>
   new DomainError(409, 'PERIOD_NOT_OPEN', 'offers can only be created or changed while the subscription period is open');
 
@@ -66,12 +71,14 @@ export class PeriodOfferService {
     private readonly offers: PeriodOfferRepository,
     private readonly catalogue: CatalogueRepository,
     private readonly periods: SubscriptionPeriodRepository,
+    private readonly supplies: SupplyRepository,
   ) {}
 
   // AC1 to AC5: a producer creates its offer for an open period.
   async create(producerId: string, input: PeriodOfferInput): Promise<PeriodOffer> {
     await this.requireProducer(producerId);
     const period = await this.requirePeriod(input.periodId);
+    await this.requireActiveSupplier(producerId, period); // P6
     if (period.status !== 'OPEN') throw periodNotOpen(); // AC6
     if (await this.offers.findByProducerAndPeriod(producerId, period.id)) throw offerAlreadyExists(); // AC4
     const { lines, paymentOptions } = await this.parseContent(producerId, period, input);
@@ -88,6 +95,7 @@ export class PeriodOfferService {
       throw invalid('INVALID_FIELD', 'periodId cannot be changed: create a new offer for the other period');
     }
     const period = await this.requirePeriod(current.periodId);
+    await this.requireActiveSupplier(producerId, period); // P6: a farm that stopped supplying cannot change it either
     if (period.status !== 'OPEN') throw periodNotOpen();
     const { lines, paymentOptions } = await this.parseContent(producerId, period, input);
     return this.offers.update({ ...current, lines, paymentOptions });
@@ -109,6 +117,11 @@ export class PeriodOfferService {
 
   private async requireProducer(producerId: string) {
     if (!(await this.catalogue.findProducer(producerId))) throw notFound('Producer');
+  }
+
+  private async requireActiveSupplier(producerId: string, period: SubscriptionPeriod) {
+    const supply = await this.supplies.find(producerId, period.amapId);
+    if (!supply?.active) throw notAnAmapSupplier();
   }
 
   private async requirePeriod(periodId: unknown): Promise<SubscriptionPeriod> {
