@@ -1,4 +1,4 @@
-import type { DateRange } from '../domain/calendarDate.js';
+import type { CalendarDate, DateRange } from '../domain/calendarDate.js';
 import {
   type AMAP,
   type DeliveryDate,
@@ -72,6 +72,13 @@ export class InMemorySubscriptionPeriodRepository implements SubscriptionPeriodR
     const period = this.periods.find((p) => p.id === id);
     if (!period || period.status !== 'DRAFT') return false;
     period.status = 'OPEN';
+    return true;
+  }
+
+  async setSubscriptionDeadline(id: string, deadline: CalendarDate | null) {
+    const period = this.periods.find((p) => p.id === id);
+    if (!period) return false;
+    period.subscriptionDeadline = deadline;
     return true;
   }
 

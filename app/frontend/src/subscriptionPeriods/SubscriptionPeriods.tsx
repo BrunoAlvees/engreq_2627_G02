@@ -7,6 +7,7 @@ import { type AMAP, type AmapSupplier, api, ApiError, type PeriodOpening, period
 import { type Key, messages } from './messages.ts'
 import { endAfterMonths } from './recurrence.ts'
 import RepeatedDates from './RepeatedDates.tsx'
+import SubscriptionDeadline from '../subscriptions/SubscriptionDeadline.tsx'
 import './subscriptionPeriods.css'
 import { useSession } from '../session/SessionContext.ts'
 
@@ -375,6 +376,11 @@ export default function SubscriptionPeriods() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {selected.deliveryDates.length > 0 && (
+            <SubscriptionDeadline periodId={selected.id} firstDelivery={selected.deliveryDates[0].date}
+              deadline={selected.subscriptionDeadline} onSaved={load} />
           )}
 
           {selected.status === 'DRAFT' && (

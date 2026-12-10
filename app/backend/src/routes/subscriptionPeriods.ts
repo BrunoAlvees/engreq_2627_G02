@@ -53,8 +53,13 @@ export function subscriptionPeriodRouter(service: SubscriptionPeriodService): Ro
   // Open the period (AC4, AC7): DRAFT → OPEN, then the AMAP's active producers are emailed.
   // The answer says who was notified and whether each email was sent.
   router.post('/subscription-periods/:id/opening', async (req, res) => {
-    const { period, notifications } = await service.openPeriod(req.params.id);
+    const { period, notifications } = await service.openPeriod(req.params.id, req.body ?? {});
     res.json({ period: periodToJson(period), notifications });
+  });
+
+  // FR-17 (Bruno, 10/12): the subscription deadline, set or changed at any time; null removes it.
+  router.put('/subscription-periods/:id/subscription-deadline', async (req, res) => {
+    res.json(periodToJson(await service.setSubscriptionDeadline(req.params.id, req.body?.date ?? null)));
   });
 
   return router;

@@ -48,7 +48,10 @@ export function OrderForm(props: {
   const now = today()
   const dateOf = (id: string) => offers.deliveryDates.find((d) => d.id === id)?.date ?? ''
   const existing = (f: FarmOffer) => mine.find((s) => s.periodOfferId === f.periodOfferId)
+  // FR-17: after the period's subscription deadline nothing can be subscribed, changed or cancelled.
+  const closed = !!offers.subscriptionDeadline && offers.subscriptionDeadline < now
   const locked = (f: FarmOffer) => {
+    if (closed) return true
     const s = existing(f)
     return !!s && s.lines.length > 0 && s.lines.map((l) => dateOf(l.deliveryDateId)).sort()[0] <= now
   }
@@ -70,6 +73,13 @@ export function OrderForm(props: {
     const after = linesOf(f).map((l) => `${key(l.offerId, l.deliveryDateId)}=${l.quantity}`).sort().join()
     return before !== after || (!!s && after !== '' && s.paymentOptionId !== draft[f.periodOfferId]?.optionId)
   }
+
+  // What is saved, to show what a change does before it is saved (Bruno, 10/12: "not explicit enough").
+  const savedQty = (f: FarmOffer, item: OfferItem, dateId: string) =>
+    existing(f)?.lines.find((l) => l.offerId === item.offerId && l.deliveryDateId === dateId)?.subscribedQuantity ?? 0
+  const itemChanged = (f: FarmOffer, item: OfferItem) =>
+    !!existing(f) && item.deliveryDateIds.some((d) => qty(f, item, d) !== savedQty(f, item, d))
+  const savedTotal = (f: FarmOffer) => existing(f)?.total.cents ?? 0
 
   const setQty = (f: FarmOffer, item: OfferItem, dates: string[], n: number) =>
     setDraft((d) => {
@@ -146,7 +156,7 @@ export function OrderForm(props: {
                 {f.producer.photoUrl && <img src={f.producer.photoUrl} alt="" />}
                 <h2>{f.producer.name}</h2>
                 {existing(f) && <Badge tone="success">{t('subscribed')}</Badge>}
-                {isLocked && <Badge tone="warning">{t('lockedFarm')}</Badge>}
+                {isLocked && !closed && <Badge tone="warning">{t('lockedFarm')}</Badge>}
               </header>
               {f.items.map((item) => {
                 const per = perDelivery(f, item)
@@ -155,10 +165,11 @@ export function OrderForm(props: {
                 const open = perDate.has(item.offerId)
                 const value = itemTotal(f, item)
                 return (
-                  <div key={item.offerId} className={`sub-item ${value > 0 ? 'is-chosen' : ''}`}>
+                  <div key={item.offerId} className={`sub-item ${value > 0 ? 'is-chosen' : ''} ${itemChanged(f, item) ? 'is-changed' : ''}`}>
                     <img className="sub-item-photo" src={item.photoUrl} alt="" loading="lazy" />
                     <div className="sub-item-text">
-                      <span><strong>{item.name}</strong> <span className="sub-item-pack">· {packaging(item)}</span></span>
+                      <span><strong>{item.name}</strong> <span className="sub-item-pack">· {packaging(item)}</span>
+                        {itemChanged(f, item) && <> <Badge tone="warning">{t('changed')}</Badge></>}</span>
                       {item.description && <small className="sub-item-desc">{item.description}</small>}
                       <small>{t('each', { price: formatMoney(item.referencePrice.cents) })} · {n === 1 ? t('oneDelivery') : t('deliveries', { n })}
                         {n > 1 && dates.length > 0 && (
@@ -172,7 +183,10 @@ export function OrderForm(props: {
                         onChange={(v) => setQty(f, item, dates, v)} />}
                       {!open && <small>{t('perDelivery')}</small>}
                     </div>
-                    <div className="sub-item-value">{value > 0 ? formatMoney(value) : '—'}</div>
+                    <div className="sub-item-value">
+                      {value > 0 ? formatMoney(value) : '—'}
+                      {itemChanged(f, item) && <small className="sub-was">{t('wasValue', { value: formatMoney(item.deliveryDateIds.reduce((sum, d) => sum + savedQty(f, item, d) * item.referencePrice.cents, 0)) })}</small>}
+                    </div>
                     {open && (
                       <div className="sub-dates">
                         {item.deliveryDateIds.map((d) => (
@@ -207,13 +221,18 @@ export function OrderForm(props: {
 
       <aside className="ui-card sub-summary">
         <h2>{t('summary')}</h2>
-        {total === 0 && toSave.length === 0 && <p className="sub-hint">{t('nothingChosen')}</p>}
+        {total === 0 && toSave.length === 0 && !closed && <p className="sub-hint">{t('nothingChosen')}</p>}
         <ul>
-          {offers.offers.filter((f) => farmTotal(f) > 0).map((f) => {
+          {offers.offers.filter((f) => farmTotal(f) > 0 || existing(f)).map((f) => {
             const o = f.paymentOptions.find((x) => x.id === draft[f.periodOfferId]?.optionId)
+            const pending = toSave.includes(f)
+            // What will happen to this farm when saving: new subscription, change (with the value before), leave.
+            const what = !pending ? undefined : !existing(f) ? t('newSubscription')
+              : farmTotal(f) === 0 ? t('leaving') : t('wasValue', { value: formatMoney(savedTotal(f)) })
             return (
-              <li key={f.periodOfferId}>
-                <span>{f.producer.name}{o && <small>{props.optionLabel(o)}</small>}</span>
+              <li key={f.periodOfferId} className={pending ? 'is-changed' : undefined}>
+                <span>{f.producer.name}{o && farmTotal(f) > 0 && <small>{props.optionLabel(o)}</small>}
+                  {what && <small className="sub-was">{what}</small>}</span>
                 <strong>{formatMoney(farmTotal(f))}</strong>
               </li>
             )
@@ -221,8 +240,15 @@ export function OrderForm(props: {
         </ul>
         <div className="sub-summary-total"><span>{t('periodTotal')}</span><span className="sub-total">{formatMoney(total)}</span></div>
         {error && <Notice tone="error">{error}</Notice>}
-        <Button disabled={busy || toSave.length === 0} onClick={save}>{t('saveAll')}</Button>
-        <small className="sub-hint">{toSave.length > 0 ? t('unsaved') + ' · ' : ''}{t('saveHint')}</small>
+        {toSave.length > 0 && <Notice>{t('changesHint', { n: toSave.length })}</Notice>}
+        <Button disabled={busy || toSave.length === 0} onClick={save}>
+          {toSave.some((f) => existing(f)) ? t('saveChanges') : t('saveAll')}
+        </Button>
+        {toSave.length > 0 && (
+          <Button variant="secondary" disabled={busy} onClick={() => setDraft(draftFrom(offers.offers, mine))}>{t('discard')}</Button>
+        )}
+        <small className="sub-hint">{offers.subscriptionDeadline
+          ? t(closed ? 'closedHint' : 'saveHintDeadline', { date: formatDate(offers.subscriptionDeadline) }) : t('saveHint')}</small>
       </aside>
     </div>
   )

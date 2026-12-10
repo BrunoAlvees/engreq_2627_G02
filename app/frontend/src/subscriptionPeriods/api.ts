@@ -33,6 +33,7 @@ export interface SubscriptionPeriod {
   end: string
   status: PeriodStatus
   deliveryDates: DeliveryDate[]
+  subscriptionDeadline?: string // FR-17 (Bruno, 10/12), set with subscriptions/SubscriptionDeadline.tsx
 }
 export interface NotificationResult {
   producerId: string

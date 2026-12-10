@@ -38,6 +38,10 @@ export interface SubscriptionPeriod {
   dates: DateRange;
   status: SubscriptionPeriodStatus;
   deliveryDates: DeliveryDate[]; // ordered by date
+  // Subscription deadline (TP1 FR-17; domain model D17, Bruno 10/12): the last day co-producers can subscribe,
+  // change or cancel (US4), so the producers know what to harvest. Before the first delivery date. Optional: none
+  // set means each subscription can be changed until the day before its own first delivery (US4 rule).
+  subscriptionDeadline?: CalendarDate | null;
 }
 
 // Storage port: the service does not know whether data lives in PostgreSQL or in memory (tests).
@@ -57,6 +61,7 @@ export interface SubscriptionPeriodRepository {
   deletePeriod(id: string): Promise<boolean>;
   // DRAFT → OPEN only if the period is still a draft; false if it was not (two managers opening at once).
   openPeriod(id: string): Promise<boolean>;
+  setSubscriptionDeadline(id: string, deadline: CalendarDate | null): Promise<boolean>;
 }
 
 export interface AmapInput {
@@ -65,6 +70,9 @@ export interface AmapInput {
 export interface SubscriptionPeriodInput {
   start?: unknown;
   end?: unknown;
+}
+export interface OpeningInput {
+  subscriptionDeadline?: unknown; // YYYY-MM-DD, optional
 }
 export interface DeliveryDateInput {
   date?: unknown;
@@ -180,18 +188,21 @@ export class SubscriptionPeriodService {
 
   // AC4 and AC7: the manager opens a draft period once; its active producers are emailed with the dates (P1, P4).
   // A failed email is reported and does not undo the opening (SRS use case FR-35, exceptions).
-  async openPeriod(id: string): Promise<PeriodOpening> {
+  async openPeriod(id: string, input: OpeningInput = {}): Promise<PeriodOpening> {
     const period = await this.getPeriod(id);
     if (period.status !== 'DRAFT') throw alreadyOpen();
     if (period.deliveryDates.length === 0) {
       throw invalid('NO_DELIVERY_DATES', 'add at least one delivery date before opening the period'); // proposal P7
     }
+    // FR-17: the manager may give the subscription deadline when opening (it can be changed later).
+    const deadline = this.deadline(period, input.subscriptionDeadline);
     if (!this.producers.ready) throw notificationsNotReady(); // code review D1
     // Read the AMAP and its producers before opening: if this fails, the period is still a draft (code review P2).
     const amap = await this.amap(period.amapId);
     const producers = await this.producers.activeProducersOf(period.amapId);
     if (!(await this.repo.openPeriod(id))) throw alreadyOpen();
-    const opened: SubscriptionPeriod = { ...period, status: 'OPEN' };
+    if (deadline !== undefined) await this.repo.setSubscriptionDeadline(id, deadline);
+    const opened: SubscriptionPeriod = { ...period, status: 'OPEN', subscriptionDeadline: deadline ?? period.subscriptionDeadline ?? null };
 
     // The emails go out at the same time (one per farm), so the answer does not wait for them one after another.
     const notifications: NotificationResult[] = await Promise.all(
@@ -213,6 +224,26 @@ export class SubscriptionPeriodService {
   }
 
   // Q-US2-3: no two periods of the same AMAP share a day (the period being changed is left out).
+  // FR-17: set, change or remove (null) the subscription deadline of a period, draft or open.
+  async setSubscriptionDeadline(id: string, value: unknown): Promise<SubscriptionPeriod> {
+    const period = await this.getPeriod(id);
+    const deadline = value === null ? null : this.deadline(period, value);
+    await this.repo.setSubscriptionDeadline(id, deadline ?? null);
+    return this.getPeriod(id);
+  }
+
+  // The deadline must come before the first delivery (06/10 interview: "orders until the 4th, first delivery on
+  // the 7th"); undefined when none is given.
+  private deadline(period: SubscriptionPeriod, value: unknown): CalendarDate | undefined {
+    if (value === undefined || value === null || value === '') return undefined;
+    const date = CalendarDate.parse(value, 'subscriptionDeadline');
+    const first = period.deliveryDates[0]?.date;
+    if (first ? date.compareTo(first) >= 0 : date.compareTo(period.dates.end) > 0) {
+      throw invalid('DEADLINE_AFTER_FIRST_DELIVERY', 'the subscription deadline must be before the first delivery date');
+    }
+    return date;
+  }
+
   private async refuseOverlap(amapId: string, dates: DateRange, exceptId?: string): Promise<void> {
     const other = (await this.repo.listPeriods(amapId)).find((p) => p.id !== exceptId && p.dates.overlaps(dates));
     if (other) throw periodOverlap(other);
@@ -244,5 +275,7 @@ export function periodToJson(p: SubscriptionPeriod) {
     end: p.dates.end.toString(),
     status: p.status,
     deliveryDates: p.deliveryDates.map(deliveryDateToJson),
+    // Only when set, so the US2 answers stay as they were for periods without one.
+    ...(p.subscriptionDeadline && { subscriptionDeadline: p.subscriptionDeadline.toString() }),
   };
 }

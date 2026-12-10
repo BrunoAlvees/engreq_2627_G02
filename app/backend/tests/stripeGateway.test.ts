@@ -18,13 +18,14 @@ describe('StripeGateway.createCheckout', () => {
     }));
     const stripe = new StripeGateway('sk_test_fake');
     expect(await stripe.createCheckout(input)).toEqual({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/cs_test_1' });
-    expect(sent[0]).toContain('mb_way');
+    expect(sent[0]).toContain(encodeURIComponent('allowed_payment_method_types[1]') + '=mb_way');
+    expect(sent[0]).not.toMatch(/(^|&)payment_method_types/);
     expect(sent[1]).not.toContain('mb_way');
     expect(sent[1]).toContain('multibanco');
   });
 
-  it('any other refusal answers 502 PAYMENT_PROVIDER_ERROR', async () => {
+  it('any other refusal answers 503 PAYMENT_PROVIDER_ERROR (not 502, which Cloudflare replaces)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => answer(400, { error: { message: 'Amount must be at least €0.50 eur' } })));
-    await expect(new StripeGateway('sk_test_fake').createCheckout(input)).rejects.toMatchObject({ status: 502, code: 'PAYMENT_PROVIDER_ERROR' });
+    await expect(new StripeGateway('sk_test_fake').createCheckout(input)).rejects.toMatchObject({ status: 503, code: 'PAYMENT_PROVIDER_ERROR' });
   });
 });

@@ -85,3 +85,13 @@
   .sub-farm-card .sub-farm-head { padding: 16px; }
   .sub-farm-card .sub-options { padding: 12px 16px 16px; }
 }
+
+/* A change not saved yet: marked on the product and in the summary, with the value before. */
+.sub-item.is-changed { box-shadow: inset 4px 0 0 var(--mustard); }
+.sub-was { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.sub-item-value .sub-was { text-decoration: line-through; }
+.sub-summary li.is-changed { border-left: 3px solid var(--mustard); padding-left: 8px; }
+
+/* FR-17: the subscription deadline block on the US2 period screen. */
+.sub-deadline { margin: 8px 0 18px; }
+.sub-deadline h3 { margin: 0 0 4px; font-size: 16px; }

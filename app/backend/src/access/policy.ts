@@ -123,6 +123,7 @@ export function accessPolicy(deps: {
   rule('post', '/subscription-periods/:id/delivery-dates', managesPeriodAmap);
   rule('delete', '/subscription-periods/:id/delivery-dates/:dateId', managesPeriodAmap);
   rule('post', '/subscription-periods/:id/opening', managesPeriodAmap);
+  rule('put', '/subscription-periods/:id/subscription-deadline', managesPeriodAmap);
   rule('put', '/amaps/:amapId/producers/:producerId', managesAmap);
   // US5: calculating and reading the amounts to pay and to receive of a period (personal financial data).
   rule('post', '/subscription-periods/:id/account-statements', managesPeriodAmap);

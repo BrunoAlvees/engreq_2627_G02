@@ -167,6 +167,7 @@ export class SubscriptionService {
     const coProducer = await this.coProducers.findCoProducer(personId, period.amapId);
     if (!coProducer) throw notACoProducer();
     if (period.status !== 'OPEN') throw periodNotOpen();
+    this.requireBeforeDeadline(period);
     const offer = await this.requireOffer(period, input.periodOfferId);
     const content = this.parseContent(period, offer, input);
     return this.subscriptions.add({
@@ -187,6 +188,7 @@ export class SubscriptionService {
       throw invalid('INVALID_FIELD', 'periodOfferId cannot be changed: subscribe to the other offer instead');
     }
     if (period.status !== 'OPEN') throw periodNotOpen();
+    this.requireBeforeDeadline(period);
     this.requireNotStarted(period, current);
     const offer = await this.requireOffer(period, current.periodOfferId);
     return this.subscriptions.update({ ...current, ...this.parseContent(period, offer, input) });
@@ -195,6 +197,7 @@ export class SubscriptionService {
   // AC7: the co-producer cancels a subscription until its first delivery.
   async cancel(personId: string, id: string): Promise<void> {
     const { current, period } = await this.requireOwn(personId, id);
+    this.requireBeforeDeadline(period);
     this.requireNotStarted(period, current);
     if (await this.hasPayments(current.id)) throw alreadyPaid();
     await this.subscriptions.delete(current.id);
@@ -267,6 +270,14 @@ export class SubscriptionService {
     const coProducer = await this.coProducers.findCoProducer(personId, period.amapId);
     if (!coProducer || coProducer.id !== current.coProducer.id) throw notFound('Subscription');
     return { current, period };
+  }
+
+  // FR-17 (Bruno, 10/12): after the period's subscription deadline nobody subscribes, changes or cancels, so the
+  // producers can plan the harvest. A change after it is for the AMAP management (FR-20, not built: phase 3).
+  private requireBeforeDeadline(period: SubscriptionPeriod) {
+    if (period.subscriptionDeadline && period.subscriptionDeadline.compareTo(this.today()) < 0) {
+      throw new DomainError(409, 'SUBSCRIPTIONS_CLOSED', `subscriptions closed on ${period.subscriptionDeadline.toDisplay()}`);
+    }
   }
 
   private requireNotStarted(period: SubscriptionPeriod, s: Subscription) {

@@ -29,6 +29,7 @@ export function subscriptionRouter(service: SubscriptionService, payments?: Paym
     res.json({
       periodId: period.id,
       status: period.status,
+      subscriptionDeadline: period.subscriptionDeadline?.toString() ?? null,
       deliveryDates: period.deliveryDates.map((d) => ({ id: d.id, date: d.date.toString() })),
       offers,
     });

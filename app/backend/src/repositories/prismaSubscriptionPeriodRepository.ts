@@ -17,6 +17,7 @@ type PeriodRow = {
   startDate: Date;
   endDate: Date;
   status: SubscriptionPeriodStatus;
+  subscriptionDeadline: Date | null;
   deliveryDates: DeliveryDateRow[];
 };
 
@@ -32,6 +33,7 @@ const toPeriod = (r: PeriodRow): SubscriptionPeriod => ({
   dates: DateRange.of(CalendarDate.fromUtcDate(r.startDate), CalendarDate.fromUtcDate(r.endDate)),
   status: r.status,
   deliveryDates: r.deliveryDates.map(toDeliveryDate),
+  subscriptionDeadline: r.subscriptionDeadline ? CalendarDate.fromUtcDate(r.subscriptionDeadline) : null,
 });
 
 const withDates = { deliveryDates: { orderBy: { date: 'asc' } } } as const;
@@ -112,6 +114,10 @@ export class PrismaSubscriptionPeriodRepository implements SubscriptionPeriodRep
   }
 
   // Conditional update: only one of two simultaneous "open" requests changes the row, so producers are emailed once.
+  async setSubscriptionDeadline(id: string, deadline: CalendarDate | null) {
+    const { count } = await this.db.subscriptionPeriod.updateMany({ where: { id }, data: { subscriptionDeadline: deadline?.toUtcDate() ?? null } });
+    return count === 1;
+  }
   async openPeriod(id: string) {
     const { count } = await this.db.subscriptionPeriod.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'OPEN' } });
     return count === 1;

@@ -24,7 +24,8 @@ export class StripeGateway implements PaymentGateway {
 
   // Card (Apple Pay and Google Pay show inside it), MB WAY and Multibanco reference (Bruno, 10/12). A method not
   // active in the Stripe account makes Stripe refuse the whole session: it is then left out (and logged), so the
-  // co-producer can still pay with the others.
+  // co-producer can still pay with the others. Stripe API 2026-09-30 and later: `allowed_payment_method_types`
+  // (the old `payment_method_types` is refused with 400; Stripe changelog, seen in the sandbox logs on 10/12).
   private methods = ['card', 'mb_way', 'multibanco'];
 
   async createCheckout(input: Parameters<PaymentGateway['createCheckout']>[0]) {
@@ -50,7 +51,8 @@ export class StripeGateway implements PaymentGateway {
         continue;
       }
       console.error(`Stripe refused the checkout session (${status}): ${error.message ?? ''}`);
-      throw new DomainError(502, 'PAYMENT_PROVIDER_ERROR', 'the payment provider refused the payment; try again later');
+      // 503, not 502: Cloudflare (in front of the published app) replaces a 502 answer with its own error page.
+      throw new DomainError(503, 'PAYMENT_PROVIDER_ERROR', 'the payment provider refused the payment; try again later');
     }
   }
 

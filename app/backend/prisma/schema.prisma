@@ -165,6 +165,8 @@ model SubscriptionPeriod {
   startDate     DateTime                 @db.Date
   endDate       DateTime                 @db.Date
   status        SubscriptionPeriodStatus @default(DRAFT)
+  // FR-17 (Bruno, 10/12): last day to subscribe, change or cancel (US4); before the first delivery. Optional.
+  subscriptionDeadline DateTime?         @db.Date
   amap          AMAP                     @relation(fields: [amapId], references: [id])
   deliveryDates DeliveryDate[]
   periodOffers  PeriodOffer[]

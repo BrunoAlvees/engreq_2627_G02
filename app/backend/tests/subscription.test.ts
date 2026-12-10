@@ -523,3 +523,46 @@ describe('AC10 the AMAP management follows the payments and records those made o
     expect((await manager.post(`/api/subscription-periods/${period}/subscriptions/nope/payments`).send(body)).status).toBe(404);
   });
 });
+
+// FR-17 (Bruno, 10/12; domain model D17): the period's subscription deadline. Until it, co-producers subscribe,
+// change and cancel; after it, nobody does, so the producers can plan the harvest. Today here is 01/01/2027 and the
+// first delivery is 12/01/2027.
+describe('AC7 subscription deadline of the period (FR-17): no subscribing, changing or cancelling after it', () => {
+  const setDeadline = async (date: string | null) =>
+    (await signIn('gestao@porto.example')).put(`/api/subscription-periods/${period}/subscription-deadline`).send({ date });
+
+  it('the manager sets it (200) and the co-producers see it with the offers', async () => {
+    const res = await setDeadline('2027-01-08');
+    expect(res.status).toBe(200);
+    expect(res.body.subscriptionDeadline).toBe('2027-01-08');
+    const luisa = await signIn('luisa@example.org');
+    expect((await luisa.get(`/api/subscription-periods/${period}/period-offers`)).body.subscriptionDeadline).toBe('2027-01-08');
+  });
+
+  it('must be before the first delivery (422), only the AMAP management sets it (403), null removes it', async () => {
+    expect((await setDeadline('2027-01-12')).body.error.code).toBe('DEADLINE_AFTER_FIRST_DELIVERY');
+    expect((await setDeadline('not a date')).status).toBe(422);
+    const luisa = await signIn('luisa@example.org');
+    expect((await luisa.put(`/api/subscription-periods/${period}/subscription-deadline`).send({ date: '2027-01-08' })).status).toBe(403);
+    await setDeadline('2027-01-08');
+    const removed = await setDeadline(null);
+    expect(removed.status).toBe(200);
+    expect(removed.body.subscriptionDeadline).toBeUndefined();
+  });
+
+  it('on the deadline day everything is still allowed; the day after, subscribe, change and cancel answer 409', async () => {
+    await setDeadline('2027-01-08');
+    today = CalendarDate.parse('2027-01-08', 'today');
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    expect(res.status).toBe(201);
+    today = CalendarDate.parse('2027-01-09', 'today');
+    const late = await luisa.post(`/api/subscription-periods/${period}/subscriptions`).send({
+      periodOfferId: serrinhaOffer, paymentOptionId: serrinhaOption, lines: [line('simple', oil, dates[1])],
+    });
+    expect(late.status).toBe(409);
+    expect(late.body.error.code).toBe('SUBSCRIPTIONS_CLOSED');
+    const change = await luisa.put(`/api/subscriptions/${res.body.id}`).send({ paymentOptionId: bioOptions[0].id, lines: [line('composite', basket, dates[1])] });
+    expect(change.body.error.code).toBe('SUBSCRIPTIONS_CLOSED');
+    expect((await luisa.delete(`/api/subscriptions/${res.body.id}`)).body.error.code).toBe('SUBSCRIPTIONS_CLOSED');
+  });
+});

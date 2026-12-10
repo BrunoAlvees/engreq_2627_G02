@@ -20,6 +20,7 @@ available." (brief, Sprint 1)
 - D2: one subscription per co-producer and farm offer; changing it replaces its lines.
 - D3: free change or cancel until the subscription's first delivery; after that, only the AMAP management
   (interviews 10/11). The management approval itself is phase 3 (Sprint 2 if there is no time).
+  Refined by D17 (below): when the period has a subscription deadline, nothing changes after it.
 - D4: payments with Stripe Checkout in test mode (interviews 10/11: the client accepts a provider such as
   Stripe). Phase 2, see below.
 - D5 (US3 assumption A5): once an offer has subscriptions the farm can no longer change it
@@ -45,7 +46,7 @@ available." (brief, Sprint 1)
 - Stripe sandbox "FAIR-AMAP" (test mode), created by Bruno's request in his Stripe account; nothing copied from
   the existing live account.
 - Methods: card (Apple Pay and Google Pay inside it), MB WAY, Multibanco reference (Bruno, 10/12), fixed in the
-  code with `payment_method_types`.
+  code with `allowed_payment_method_types`.
 - Each payment is the next amount due under the chosen option: upfront = everything still due; monthly = one
   instalment (total / instalments, rounded up; the last one takes the rest); per delivery = the next delivery.
 - Recorded when the co-producer comes back from Stripe, after the server asks Stripe (never trusts the browser);
@@ -72,7 +73,10 @@ available." (brief, Sprint 1)
   platform) and mockup D08; recorded as domain model decision D16 (refines D14) and in the Sprint 1 plan (2.2).
 - Stripe: a payment method not active in the Stripe account (e.g. MB WAY) made Stripe refuse the whole checkout and
   the app showed a generic error. The server now leaves that method out and tries again; any other refusal
-  answers 502 `PAYMENT_PROVIDER_ERROR` with a clear text.
+  answers 503 `PAYMENT_PROVIDER_ERROR` with a clear text (not 502: Cloudflare replaces it with its own page).
+- First real test on the published app (10/12): every checkout failed with Stripe 400. The sandbox logs showed the
+  cause: the account's API version (2026-11-18) no longer accepts `payment_method_types`; the request now sends
+  `allowed_payment_method_types`.
 - After "Confirm subscription" the co-producer goes to "My subscriptions", where the next step (paying) is.
 - Not done (not in the brief): email reminders before a due date; preferences or allergies in the subscription
   (not in the domain model: a question for the client).
@@ -80,11 +84,30 @@ available." (brief, Sprint 1)
 - Tests: AC10 plan, overdue, pay everything, recorded payments (validation, 403, 404, US5 counts them) and the
   Stripe fallback (`tests/stripeGateway.test.ts`): 230 tests pass.
 
+## Subscription deadline (Bruno, 10/12; domain model D17)
+
+Bruno: "como os produtores conseguem planear corretamente a entrega" if co-producers change until the first delivery?
+The TP1 SRS already asks for it: FR-17 (Must) a subscription deadline per cycle, FR-20 (Should) apply it; interview
+06/10: "orders until the 4th, first delivery on the 7th".
+- The AMAP management sets, changes or removes it on the period screen (US2), in a draft or open period; it must
+  be before the first delivery date (422 `DEADLINE_AFTER_FIRST_DELIVERY`). It can also be given when opening.
+- On the deadline day everything is still allowed; from the next day subscribe, change and cancel answer 409
+  `SUBSCRIPTIONS_CLOSED`. The co-producer sees the date in the form's introduction and, after it, a notice and a
+  locked form.
+- Without a deadline, the D3 rule stays (until the day before the subscription's first delivery).
+- Not built: the per-producer change rules before each delivery (FR-20, e.g. bread until Sunday) and the request
+  the management approves after the deadline (phase 3).
+- Files: `subscriptionPeriod.ts` (attribute, `setSubscriptionDeadline`), both period repositories, migration
+  `20261210210000_us4_subscription_deadline`, `subscription.ts` (`requireBeforeDeadline`), routes and policy;
+  frontend `subscriptions/SubscriptionDeadline.tsx`, one line in `subscriptionPeriods/SubscriptionPeriods.tsx` and
+  one optional field in `subscriptionPeriods/api.ts` (US2, Liane's: tell her).
+
 ## API
 
 | Method | Path | Answer |
 |---|---|---|
 | GET | /api/subscription-periods/{id}/period-offers | the farms' offers to subscribe to |
+| PUT | /api/subscription-periods/{id}/subscription-deadline | AMAP management; `{date}` or `{date: null}`; 200 with the period (D17) |
 | GET | /api/subscription-periods/{id}/my-subscriptions | the signed-in co-producer's, with value |
 | POST | /api/subscription-periods/{id}/subscriptions | 201 + Location /api/subscriptions/{id} |
 | PUT | /api/subscriptions/{id} | 200 |

@@ -91,7 +91,10 @@ export default function Subscriptions() {
     return k in messages[lang] ? t(k as Key) : t('err_UNKNOWN')
   }
   const dateOf = (id: string) => offers?.deliveryDates.find((d) => d.id === id)?.date ?? ''
-  const locked = (s: Subscription) => s.lines.length > 0 && s.lines.map((l) => dateOf(l.deliveryDateId)).sort()[0] <= today()
+  // FR-17: past the period's subscription deadline, nothing changes (the producers are planning the harvest).
+  const closed = !!offers?.subscriptionDeadline && offers.subscriptionDeadline < today()
+  const locked = (s: Subscription) =>
+    closed || (s.lines.length > 0 && s.lines.map((l) => dateOf(l.deliveryDateId)).sort()[0] <= today())
   const optionLabel = (o: PaymentOption) =>
     o.schedule === 'UPFRONT' ? t('payUpfront') : o.schedule === 'MONTHLY' ? t('payMonthly', { n: o.instalments }) : t('payPerDelivery')
 
@@ -115,7 +118,8 @@ export default function Subscriptions() {
 
         {view === 'subscribe' && offers && (
           <>
-            {period && <p className="sub-hint">{periods.length === 1 && <strong>{periodName(period.start, period.end, lang)} · </strong>}{t('intro')}</p>}
+            {period && <p className="sub-hint">{periods.length === 1 && <strong>{periodName(period.start, period.end, lang)}{closed ? '' : ' · '}</strong>}{closed ? null : offers?.subscriptionDeadline ? t('introDeadline', { date: formatDate(offers.subscriptionDeadline) }) : t('intro')}</p>}
+            {closed && offers?.subscriptionDeadline && <Notice>{t('closedNotice', { date: formatDate(offers.subscriptionDeadline) })}</Notice>}
             {offers.offers.length === 0 ? <Notice>{t('noOffers')}</Notice> : (
               <OrderForm offers={offers} mine={mine} optionLabel={optionLabel} errorText={errorText}
                 onSaved={async () => window.location.assign('/coproducer/mine?saved=1')} />

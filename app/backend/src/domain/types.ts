@@ -104,7 +104,7 @@ export type Offer = ({ kind: 'simple' } & SimpleOffer) | ({ kind: 'composite' } 
 
 export class DomainError extends Error {
   constructor(
-    public readonly status: 401 | 403 | 404 | 409 | 422 | 502 | 503, // 502 when Stripe refuses a payment, 403 and 409 used by US2 (subscription periods), 401 by T6, 503 by US4 payments when off
+    public readonly status: 401 | 403 | 404 | 409 | 422 | 503, // 503 also when Stripe refuses a payment, 403 and 409 used by US2 (subscription periods), 401 by T6, 503 by US4 payments when off
     public readonly code: string,
     message: string,
   ) {

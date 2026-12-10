@@ -32,6 +32,7 @@ export interface FarmOffer {
 export interface PeriodOffers {
   periodId: string
   status: 'DRAFT' | 'OPEN'
+  subscriptionDeadline: string | null // FR-17: last day to subscribe, change or cancel (YYYY-MM-DD)
   deliveryDates: { id: string; date: string }[]
   offers: FarmOffer[]
 }
@@ -82,6 +83,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 const enc = encodeURIComponent
 export const subscriptionsApi = {
+  // FR-17 (AMAP management): set or remove (null) the period's subscription deadline.
+  setDeadline: (periodId: string, date: string | null) =>
+    call<{ subscriptionDeadline?: string }>('PUT', `/subscription-periods/${enc(periodId)}/subscription-deadline`, { date }),
   offers: (periodId: string) => call<PeriodOffers>('GET', `/subscription-periods/${enc(periodId)}/period-offers`),
   mine: (periodId: string) => call<Subscription[]>('GET', `/subscription-periods/${enc(periodId)}/my-subscriptions`),
   subscribe: (periodId: string, body: { periodOfferId: string; paymentOptionId: string; lines: LineInput[] }) =>
