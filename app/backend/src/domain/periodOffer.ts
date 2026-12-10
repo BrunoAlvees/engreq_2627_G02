@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { monthlyInstalmentsBy } from './calendarDate.js';
 import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
 import type { SubscriptionPeriod, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
@@ -145,7 +146,7 @@ export class PeriodOfferService {
   private async parseContent(producerId: string, period: SubscriptionPeriod, input: PeriodOfferInput) {
     return {
       lines: await this.parseLines(producerId, period, input.lines),
-      paymentOptions: this.parsePaymentOptions(input.paymentOptions),
+      paymentOptions: this.parsePaymentOptions(input.paymentOptions, period),
     };
   }
 
@@ -193,7 +194,10 @@ export class PeriodOfferService {
   }
 
   // AC3: at least one payment option; each with a schedule, and the number of instalments when paid monthly.
-  private parsePaymentOptions(raw: unknown): PaymentOption[] {
+  // D18 (Bruno, 10/12): a period is paid within the period. The first instalment is due by the period's first
+  // delivery and the others on the same day of each following month, so the last one must fall by the period's end
+  // (e.g. 01/12 to 28/02 with a delivery on 01/12: at most 3).
+  private parsePaymentOptions(raw: unknown, period: SubscriptionPeriod): PaymentOption[] {
     if (!Array.isArray(raw) || raw.length === 0) {
       throw invalid('NO_PAYMENT_OPTION', 'an offer needs at least one payment option');
     }
@@ -209,6 +213,11 @@ export class PeriodOfferService {
       if (schedule === 'MONTHLY') {
         if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 2 || raw > MAX_INSTALMENTS) {
           throw invalid('INVALID_INSTALMENTS', `${where}.instalments must be a whole number from 2 when paid monthly`);
+        }
+        const first = period.deliveryDates[0]?.date;
+        const fit = first ? monthlyInstalmentsBy(first, period.dates.end) : 0;
+        if (raw > fit) {
+          throw invalid('INSTALMENTS_AFTER_PERIOD', `${where}.instalments: at most ${fit} monthly instalments fit in this period (the last one must be due by ${period.dates.end.toDisplay()})`);
         }
         instalments = raw;
       } else if (raw !== undefined && raw !== 1) {

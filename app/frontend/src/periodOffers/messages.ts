@@ -75,6 +75,7 @@ const pt = {
   err_INVALID_INSTALMENTS: 'As prestações mensais têm de ser um número inteiro, a partir de 2.',
   err_INVALID_SCHEDULE: 'Escolha quando o coprodutor paga.',
   err_DUPLICATE_PAYMENT_OPTION: 'Há uma forma de pagamento repetida.',
+  err_INSTALMENTS_AFTER_PERIOD: 'Demasiadas prestações mensais: a última tem de ser paga até ao fim do período.',
 }
 
 export type Key = keyof typeof pt
@@ -152,6 +153,7 @@ const en: Record<Key, string> = {
   err_INVALID_INSTALMENTS: 'Monthly instalments must be a whole number, from 2 upwards.',
   err_INVALID_SCHEDULE: 'Choose when the co-producer pays.',
   err_DUPLICATE_PAYMENT_OPTION: 'A payment option is repeated.',
+  err_INSTALMENTS_AFTER_PERIOD: 'Too many monthly instalments: the last one must be due by the end of the period.',
 }
 
 export const messages: Messages<Key> = { pt, en }

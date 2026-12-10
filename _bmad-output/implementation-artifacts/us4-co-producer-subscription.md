@@ -61,6 +61,9 @@ available." (brief, Sprint 1)
 
 ## Payment plan, paying everything and payments outside the app (Bruno, 10/12)
 
+- D18 (Bruno, 10/12): no instalment is due after the period's end; a subscription whose first delivery is late in
+  the period gets fewer, larger instalments (at least one). US3 already limits the option to what fits from the
+  period's first delivery.
 - Due dates per option: upfront = the total by the first delivery; monthly = n equal instalments (rounded up, the
   last takes the rest), the first by the first delivery and then the same day of each following month; per
   delivery = the value of each delivery, on that day. A payment not made by its date is OVERDUE from the next day.

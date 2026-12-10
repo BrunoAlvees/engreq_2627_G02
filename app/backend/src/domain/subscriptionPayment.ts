@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CalendarDate } from './calendarDate.js';
+import { addMonths, CalendarDate, monthlyInstalmentsBy } from './calendarDate.js';
 import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
 import type { PaymentOption, PeriodOfferRepository } from './periodOffer.js';
@@ -93,18 +93,15 @@ const notCompleted = () => new DomainError(409, 'PAYMENT_NOT_COMPLETED', 'the pa
 
 type Priced = Awaited<ReturnType<SubscriptionService['priced']>>;
 
-// Same day n months later (the last day of the month when that day does not exist).
-const addMonths = (d: CalendarDate, n: number) => {
-  const month0 = d.month - 1 + n;
-  const year = d.year + Math.floor(month0 / 12);
-  const month = (month0 % 12) + 1;
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return CalendarDate.parse(`${year}-${String(month).padStart(2, '0')}-${String(Math.min(d.day, last)).padStart(2, '0')}`, 'date');
-};
-
 // The payment plan of a subscription (see the top of this file), before looking at what is paid.
-// dateOf: the calendar date of a delivery date id.
-export function paymentPlan(s: Priced, option: PaymentOption | undefined, dateOf: (id: string) => CalendarDate): { dueDate: CalendarDate; cents: number }[] {
+// dateOf: the calendar date of a delivery date id. periodEnd (D18): no instalment is due after the period's end, so
+// a subscription that starts late in the period has fewer, larger instalments (at least one).
+export function paymentPlan(
+  s: Priced,
+  option: PaymentOption | undefined,
+  dateOf: (id: string) => CalendarDate,
+  periodEnd?: CalendarDate,
+): { dueDate: CalendarDate; cents: number }[] {
   const total = s.total.cents;
   const byDate = new Map<string, number>();
   for (const l of s.lines) byDate.set(l.deliveryDateId, (byDate.get(l.deliveryDateId) ?? 0) + l.value.cents);
@@ -113,9 +110,10 @@ export function paymentPlan(s: Priced, option: PaymentOption | undefined, dateOf
   const first = deliveries[0].dueDate;
   if (option?.schedule === 'PER_DELIVERY') return deliveries;
   if (option?.schedule === 'MONTHLY') {
-    const each = Math.ceil(total / option.instalments);
+    const count = periodEnd ? Math.max(1, Math.min(option.instalments, monthlyInstalmentsBy(first, periodEnd))) : option.instalments;
+    const each = Math.ceil(total / count);
     const plan = [];
-    for (let k = 0, left = total; k < option.instalments && left > 0; k++, left -= each) plan.push({ dueDate: addMonths(first, k), cents: Math.min(each, left) });
+    for (let k = 0, left = total; k < count && left > 0; k++, left -= each) plan.push({ dueDate: addMonths(first, k), cents: Math.min(each, left) });
     return plan;
   }
   return [{ dueDate: first, cents: total }];
@@ -165,8 +163,9 @@ export class PaymentService {
     const paid = list.filter((p) => p.status === 'PAID').reduce((sum, p) => sum + p.amount.cents, 0);
     const pending = list.filter((p) => p.status === 'PENDING').reduce((sum, p) => sum + p.amount.cents, 0);
     const option = (await this.offers.find(s.periodOfferId))?.paymentOptions.find((o) => o.id === s.paymentOptionId);
-    const dates = new Map((await this.periods.findPeriod(s.periodId))?.deliveryDates.map((d) => [d.id, d.date]) ?? []);
-    const plan = paymentPlan(priced, option, (id) => dates.get(id) ?? this.today());
+    const period = await this.periods.findPeriod(s.periodId);
+    const dates = new Map(period?.deliveryDates.map((d) => [d.id, d.date]) ?? []);
+    const plan = paymentPlan(priced, option, (id) => dates.get(id) ?? this.today(), period?.dates.end);
     const status = planStatus(plan, paid, pending, this.today());
     return {
       total: priced.total,

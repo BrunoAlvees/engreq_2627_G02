@@ -48,6 +48,23 @@ export class CalendarDate {
 }
 
 // Start and end of something, both included (e.g. a subscription period).
+// Same day n months later (the last day of the month when that day does not exist). Monthly instalments (US3, US4).
+export function addMonths(d: CalendarDate, n: number): CalendarDate {
+  const month0 = d.month - 1 + n;
+  const year = d.year + Math.floor(month0 / 12);
+  const month = (month0 % 12) + 1;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return CalendarDate.parse(`${year}-${String(month).padStart(2, '0')}-${String(Math.min(d.day, last)).padStart(2, '0')}`, 'date');
+}
+
+// How many monthly instalments, the first on `first` and then the same day of each following month, are due by
+// `last` (domain model D18: a period is paid within the period).
+export function monthlyInstalmentsBy(first: CalendarDate, last: CalendarDate): number {
+  let n = 0;
+  while (addMonths(first, n).compareTo(last) <= 0) n++;
+  return n;
+}
+
 export class DateRange {
   private constructor(readonly start: CalendarDate, readonly end: CalendarDate) {}
 

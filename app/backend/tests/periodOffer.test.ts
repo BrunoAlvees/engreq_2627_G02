@@ -181,6 +181,20 @@ describe('AC3 payment options: at least one, each saying when the co-producer pa
     expect(res.body.error.code).toBe('INVALID_INSTALMENTS');
   });
 
+  it('D18: refuses more monthly instalments than fit between the first delivery and the end of the period', async () => {
+    // Period 01/01 to 30/06/2027, first delivery 12/01: instalments on 12/01, 12/02 ... 12/06 fit (6), a 7th would not.
+    const six = await post(`/api/producers/${producerId}/period-offers`, offerBody({ paymentOptions: [{ schedule: 'MONTHLY', instalments: 6 }] }));
+    expect(six.status).toBe(201);
+    const other = await openPeriod(['2027-08-10'], '2027-07-01', '2027-12-31'); // 10/08 to 10/12 fit: 5
+    const seven = await post(
+      `/api/producers/${producerId}/period-offers`,
+      offerBody({ periodId: other.period, lines: [{ offerKind: 'simple', offerId: potatoOffer, deliveryDateIds: other.ids }], paymentOptions: [{ schedule: 'MONTHLY', instalments: 6 }] }),
+    );
+    expect(seven.status).toBe(422);
+    expect(seven.body.error.code).toBe('INSTALMENTS_AFTER_PERIOD');
+    expect(seven.body.error.message).toContain('at most 5');
+  });
+
   it('refuses an unknown schedule, instalments when paying upfront, and the same option twice', async () => {
     const unknown = await post(`/api/producers/${producerId}/period-offers`, offerBody({ paymentOptions: [{ schedule: 'MB Way', instalments: 1 }] }));
     expect(unknown.status).toBe(422);

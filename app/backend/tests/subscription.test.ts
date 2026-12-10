@@ -387,6 +387,14 @@ describe('AC10 paying the amount due now by card (Stripe test mode); US5 counts 
     expect((await pay(luisa, upfront.body.id)).started.body.amount.cents).toBe(2400);
   });
 
+  it('D18 monthly: no instalment is due after the end of the period, so a late start has fewer instalments', () => {
+    const s = { total: { cents: 3000, currency: 'EUR' as const }, lines: [{ deliveryDateId: 'd1', value: { cents: 3000, currency: 'EUR' as const } }] };
+    const option = { id: 'o', schedule: 'MONTHLY' as const, instalments: 3 };
+    const dateOf = () => CalendarDate.parse('2027-02-23', 'date'); // first delivery of this subscription
+    const plan = paymentPlan(s as unknown as Parameters<typeof paymentPlan>[0], option, dateOf, CalendarDate.parse('2027-03-31', 'date'));
+    expect(plan.map((p) => [p.dueDate.toString(), p.cents])).toEqual([['2027-02-23', 1500], ['2027-03-23', 1500]]);
+  });
+
   it('per delivery: the value of the next delivery not paid yet; nothing once all is paid', () => {
     const value = (deliveryDateId: string, cents: number) => ({ deliveryDateId, value: { cents, currency: 'EUR' as const } });
     const s = { total: { cents: 3700, currency: 'EUR' as const }, lines: [value('d1', 1650), value('d1', 350), value('d2', 1650), value('d3', 50)] };
