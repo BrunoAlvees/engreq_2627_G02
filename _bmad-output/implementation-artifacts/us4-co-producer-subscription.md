@@ -17,8 +17,8 @@ available." (brief, Sprint 1)
 - D2: one subscription per co-producer and farm offer; changing it replaces its lines.
 - D3: free change or cancel until the subscription's first delivery; after that, only the AMAP management
   (interviews 10/11). The management approval itself is phase 3 (Sprint 2 if there is no time).
-- D4: payments with Stripe in test mode (interviews 10/11: the client accepts a provider such as Stripe).
-  Phase 2, not in this version: `payments` stays empty in the US5 port.
+- D4: payments with Stripe Checkout in test mode (interviews 10/11: the client accepts a provider such as
+  Stripe). Phase 2, see below.
 - D5 (US3 assumption A5): once an offer has subscriptions the farm can no longer change it
   (409 `OFFER_HAS_SUBSCRIPTIONS`).
 - Values are the current catalogue reference prices (US5 uses the same).
@@ -37,6 +37,24 @@ available." (brief, Sprint 1)
 8. AC8 US3 offer with subscriptions cannot change (409).
 9. AC9 the subscriptions feed US5 (amounts to pay and receive) and US7 (K2).
 
+## Phase 2: payments (10/12)
+
+- Stripe sandbox "FAIR-AMAP" (test mode), created by Bruno's request in his Stripe account; nothing copied from
+  the existing live account.
+- Methods: card (Apple Pay and Google Pay inside it), MB WAY, Multibanco reference (Bruno, 10/12), fixed in the
+  code with `payment_method_types`.
+- Each payment is the next amount due under the chosen option: upfront = everything still due; monthly = one
+  instalment (total / instalments, rounded up; the last one takes the rest); per delivery = the next delivery.
+- Recorded when the co-producer comes back from Stripe, after the server asks Stripe (never trusts the browser);
+  one payment per checkout session. A Multibanco reference stays PENDING until Stripe says it is paid (checked
+  again when the co-producer opens their subscriptions; no webhook); an expired one is forgotten.
+- US5 counts only PAID payments. A subscription with payments can no longer be cancelled by the co-producer
+  (409 `SUBSCRIPTION_PAID`).
+- Configuration: `STRIPE_SECRET_KEY` (test key only; with no key or a live key, paying is off and the button is
+  hidden) and `APP_URL`, in the server's environment only (the repository is public).
+- Tests AC10 with a fake Stripe (218 tests pass). Not yet tried against the real Stripe sandbox: the key is only
+  on the server, so the first real payment is tried on the published app.
+
 ## API
 
 | Method | Path | Answer |
@@ -46,6 +64,8 @@ available." (brief, Sprint 1)
 | POST | /api/subscription-periods/{id}/subscriptions | 201 + Location /api/subscriptions/{id} |
 | PUT | /api/subscriptions/{id} | 200 |
 | DELETE | /api/subscriptions/{id} | 204 |
+| POST | /api/subscriptions/{id}/checkout | 201 with the Stripe page to go to and the amount |
+| POST | /api/subscriptions/{id}/payments | 201, records the payment Stripe confirms (body: checkoutSessionId) |
 
 ## Files
 
@@ -66,4 +86,5 @@ total, change the subscription, PT/EN, phone size. Cancel is covered by the test
 ## Open points
 
 - The unit in a simple offer's name shows the code ("1 DOZEN"), as the catalogue stores it.
-- Phase 2 Stripe (test mode) and phase 3 management approval after the first delivery.
+- Phase 3: management approval to change or leave after the first delivery (Sprint 2 if no time).
+- A webhook would confirm Multibanco payments without waiting for the co-producer to open the screen.

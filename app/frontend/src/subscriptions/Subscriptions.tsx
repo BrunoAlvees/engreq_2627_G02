@@ -29,7 +29,9 @@ export default function Subscriptions() {
   const [mine, setMine] = useState<Subscription[]>([])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState<FarmOffer>()
-  const [toast, setToast] = useState<'saved' | 'cancelled'>()
+  const [toast, setToast] = useState<'saved' | 'cancelled' | { paid: number }>()
+  const [paying, setPaying] = useState('')
+  const [refresh, setRefresh] = useState(0) // reloads after a payment is recorded
   const [error, setError] = useState<unknown>()
 
   // The open periods of every AMAP the person is a co-producer of; the latest is chosen.
@@ -47,6 +49,29 @@ export default function Subscriptions() {
   const reload = (id: string) =>
     Promise.all([subscriptionsApi.offers(id), subscriptionsApi.mine(id)]).then(([o, m]) => { setOffers(o); setMine(m) })
 
+  // Back from Stripe (?subscription=…&checkout=…): the server checks with Stripe and records the payment.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const id = params.get('subscription')
+    const session = params.get('checkout')
+    if (!id || !session) return
+    window.history.replaceState(null, '', location.pathname)
+    subscriptionsApi.confirmPayment(id, session)
+      .then((p) => { setToast({ paid: p.amount.cents }); setRefresh((n) => n + 1) })
+      .catch(setError)
+  }, [])
+
+  const pay = async (s: Subscription) => {
+    try {
+      setPaying(s.id)
+      setError(undefined)
+      window.location.assign((await subscriptionsApi.checkout(s.id)).checkoutUrl)
+    } catch (e) {
+      setError(e)
+      setPaying('')
+    }
+  }
+
   useEffect(() => {
     if (!periodId) return
     let current = true
@@ -56,7 +81,7 @@ export default function Subscriptions() {
       .catch((e) => { if (current) setError(e) })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [periodId])
+  }, [periodId, refresh])
 
   const errorText = (e: unknown) => {
     const k = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
@@ -152,12 +177,24 @@ export default function Subscriptions() {
                       ))}
                       <tr><td colSpan={3}><strong>{t('total')}</strong></td><td className="sub-num"><strong>{formatMoney(s.total.cents)}</strong></td></tr>
                     </Table>
+                    {s.payment && (
+                      <div className="sub-pay">
+                        <span>{t('paid')} <strong>{formatMoney(s.payment.paid.cents)}</strong></span>
+                        <span>{t('toPay')} <strong>{formatMoney(Math.max(0, s.payment.remaining.cents))}</strong></span>
+                        {s.payment.pending.cents > 0 && <Badge tone="warning">{t('pendingReference')}: {formatMoney(s.payment.pending.cents)}</Badge>}
+                        {s.payment.dueNow.cents > 0 && s.payment.cardPayments && (
+                          <Button disabled={paying !== ''} onClick={() => pay(s)}>{t('payNow', { value: formatMoney(s.payment.dueNow.cents) })}</Button>
+                        )}
+                        {s.payment.remaining.cents <= 0 && <Badge tone="success">{t('allPaid')}</Badge>}
+                      </div>
+                    )}
                   </Card>
                 )
               })}
               <Card highlight>
                 <div className="sub-foot"><strong>{t('mineTotal')}</strong><span className="sub-total">{formatMoney(total)}</span></div>
               </Card>
+              {mine.some((s) => s.payment?.cardPayments) && <p className="sub-hint">{t('testMode')}</p>}
             </>
           )
         )}
@@ -190,7 +227,7 @@ export default function Subscriptions() {
       {toast && (
         <div className="sub-toast">
           <Notice>
-            <span>{t(toast)}</span>
+            <span>{typeof toast === 'string' ? t(toast) : t('paymentRecorded', { value: formatMoney(toast.paid) })}</span>
             <Button variant="link" aria-label={t('closeMessage')} onClick={() => setToast(undefined)}>×</Button>
           </Notice>
         </div>

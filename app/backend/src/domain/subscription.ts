@@ -89,6 +89,9 @@ const locked = () =>
     'the first delivery of this subscription has passed: changing or leaving now needs the AMAP management',
   );
 
+const alreadyPaid = () =>
+  new DomainError(409, 'SUBSCRIPTION_PAID', 'this subscription has payments: to leave it, talk to the AMAP management');
+
 // Today in Portugal, where the AMAPs are (a delivery date is a day, not an instant).
 export const todayInPortugal = () =>
   CalendarDate.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date()), 'today');
@@ -102,7 +105,14 @@ export class SubscriptionService {
     private readonly supplies: SupplyRepository,
     private readonly coProducers: CoProducerDirectory,
     private readonly today: () => CalendarDate = todayInPortugal,
+    // Phase 2: a subscription with payments can no longer be cancelled by the co-producer (the money is the farm's).
+    private readonly hasPayments: (subscriptionId: string) => Promise<boolean> = async () => false,
   ) {}
+
+  // The signed-in co-producer's own subscription (404 for anyone else's), for the payments (phase 2).
+  async own(personId: string, id: string): Promise<Subscription> {
+    return (await this.requireOwn(personId, id)).current;
+  }
 
   // AC1: the offers of an open period, from the farms that actively supply the AMAP (P6), by farm name.
   async listOffers(periodId: string): Promise<{ period: SubscriptionPeriod; offers: OfferForCoProducer[] }> {
@@ -171,6 +181,7 @@ export class SubscriptionService {
   async cancel(personId: string, id: string): Promise<void> {
     const { current, period } = await this.requireOwn(personId, id);
     this.requireNotStarted(period, current);
+    if (await this.hasPayments(current.id)) throw alreadyPaid();
     await this.subscriptions.delete(current.id);
   }
 
@@ -289,12 +300,13 @@ export class SubscriptionService {
 }
 
 // US5 and US7 read the subscriptions through their port (domain/accountStatement.ts), now from US4. Prices are the
-// current catalogue reference prices (plan 2.1). Payments come in phase 2 (Stripe test mode).
+// current catalogue reference prices (plan 2.1). Payments: those confirmed through Stripe (phase 2).
 export class RecordedSubscriptionSource implements SubscriptionSource {
   constructor(
     private readonly subscriptions: SubscriptionRepository,
     private readonly service: SubscriptionService,
     private readonly catalogue: CatalogueRepository,
+    private readonly payments?: { listBySubscription(id: string): Promise<{ amount: Money; status: 'PAID' | 'PENDING' }[]> },
   ) {}
 
   async listSubscriptions(periodId: string): Promise<SubscriptionForAccounts[]> {
@@ -316,7 +328,7 @@ export class RecordedSubscriptionSource implements SubscriptionSource {
         coProducer: s.coProducer,
         producer: { id: s.producerId, name: producer?.name ?? '' },
         lines,
-        payments: [],
+        payments: this.payments ? (await this.payments.listBySubscription(s.id)).filter((p) => p.status === 'PAID').map((p) => ({ amount: p.amount })) : [],
       });
     }
     return result;

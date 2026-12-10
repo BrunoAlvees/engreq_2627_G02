@@ -3,7 +3,10 @@ import { accessPolicy } from './access/policy.js';
 import { AccessService, type Authenticator } from './domain/access.js';
 import { AccountStatementService } from './domain/accountStatement.js';
 import { ManagementKpiService } from './domain/managementKpis.js';
-import { RecordedSubscriptionSource, SubscriptionService } from './domain/subscription.js';
+import { RecordedSubscriptionSource, SubscriptionService, todayInPortugal } from './domain/subscription.js';
+import { PaymentService } from './domain/subscriptionPayment.js';
+import { paymentsOff } from './payments/stripeGateway.js';
+import { InMemoryPaymentRepository } from './repositories/inMemoryPaymentRepository.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { PhotoService } from './domain/photo.js';
@@ -43,6 +46,9 @@ export function createApp(
     accounts?: AccountStatementService;
     kpis?: ManagementKpiService;
     subscriptions?: SubscriptionService;
+    // US4 phase 2: card payments (Stripe test mode) and the address the browser comes back to from Stripe.
+    payments?: PaymentService;
+    appUrl?: string;
     // Task T6: sign-in and accounts. `authenticator` says who owns a session; it defaults to `access`. The tests of
     // the user stories pass one that lets everything through (tests/openAccess.ts); production uses AccessService.
     access?: AccessService;
@@ -56,6 +62,7 @@ export function createApp(
   const supplyRepository = new InMemorySupplyRepository();
   const periodOfferRepository = new InMemoryPeriodOfferRepository();
   const subscriptionRepository = new InMemorySubscriptionRepository();
+  const paymentRepository = new InMemoryPaymentRepository();
   const accessRepository = new InMemoryAccessRepository();
   const catalogue = options.catalogue ?? new CatalogueService(catalogueRepository, periodOfferRepository);
   const periods =
@@ -76,8 +83,13 @@ export function createApp(
   // US4: co-producers subscribe; US5 and US7 read those subscriptions through their port.
   const subscriptionService =
     options.subscriptions ??
-    new SubscriptionService(subscriptionRepository, periodOfferRepository, periodRepository, catalogueRepository, supplyRepository, accessRepository);
-  const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository);
+    new SubscriptionService(
+      subscriptionRepository, periodOfferRepository, periodRepository, catalogueRepository, supplyRepository, accessRepository,
+      todayInPortugal, async (id) => (await paymentRepository.listBySubscription(id)).length > 0,
+    );
+  const payments =
+    options.payments ?? new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, paymentsOff, catalogueRepository);
+  const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
   const accounts =
     options.accounts ?? new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository());
   const kpis = options.kpis ?? new ManagementKpiService(periodRepository, subscriptions);
@@ -94,7 +106,7 @@ export function createApp(
   app.use('/api', supplyRouter(supplies));
   app.use('/api', accountStatementRouter(accounts));
   app.use('/api', managementKpiRouter(kpis));
-  app.use('/api', subscriptionRouter(subscriptionService));
+  app.use('/api', subscriptionRouter(subscriptionService, payments, options.appUrl));
 
   // Domain errors become the matching HTTP status (401 / 403 / 404 / 409 / 422); anything else is a 500.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

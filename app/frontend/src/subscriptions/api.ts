@@ -49,6 +49,8 @@ export interface Subscription {
   lines: (Omit<LineInput, 'quantity'> & { subscribedQuantity: number; deliveredQuantity: number | null; referencePrice: Money; value: Money })[]
   total: Money
   createdAt: string
+  // Phase 2: card payments through Stripe (test mode). cardPayments is false when the server has no Stripe key.
+  payment?: { total: Money; paid: Money; remaining: Money; pending: Money; dueNow: Money; cardPayments: boolean }
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -72,4 +74,8 @@ export const subscriptionsApi = {
     call<Subscription>('POST', `/subscription-periods/${enc(periodId)}/subscriptions`, body),
   change: (id: string, body: { paymentOptionId: string; lines: LineInput[] }) => call<Subscription>('PUT', `/subscriptions/${enc(id)}`, body),
   cancel: (id: string) => call<void>('DELETE', `/subscriptions/${enc(id)}`),
+  // Phase 2: start a Stripe Checkout for the amount due now; record it when back from Stripe.
+  checkout: (id: string) => call<{ checkoutUrl: string; amount: Money }>('POST', `/subscriptions/${enc(id)}/checkout`),
+  confirmPayment: (id: string, checkoutSessionId: string) =>
+    call<{ id: string; amount: Money }>('POST', `/subscriptions/${enc(id)}/payments`, { checkoutSessionId }),
 }

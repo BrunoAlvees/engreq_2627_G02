@@ -4,7 +4,10 @@ import { createApp } from './app.js';
 import { AccessService } from './domain/access.js';
 import { AccountStatementService } from './domain/accountStatement.js';
 import { ManagementKpiService } from './domain/managementKpis.js';
-import { RecordedSubscriptionSource, SubscriptionService } from './domain/subscription.js';
+import { RecordedSubscriptionSource, SubscriptionService, todayInPortugal } from './domain/subscription.js';
+import { PaymentService } from './domain/subscriptionPayment.js';
+import { paymentGatewayFromEnv } from './payments/stripeGateway.js';
+import { PrismaPaymentRepository } from './repositories/prismaPaymentRepository.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { PhotoService } from './domain/photo.js';
@@ -66,13 +69,21 @@ const subscriptionService = new SubscriptionService(
   catalogueRepository,
   supplyRepository,
   accessRepository,
+  todayInPortugal,
+  async (id) => (await paymentRepository.listBySubscription(id)).length > 0,
 );
-const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository);
+// US4 phase 2: card payments through Stripe Checkout in test mode (STRIPE_SECRET_KEY); off without a key.
+// APP_URL is where the browser comes back to from Stripe (e.g. https://fairamap.b-host.me).
+const paymentRepository = new PrismaPaymentRepository(db);
+const stripe = paymentGatewayFromEnv(process.env);
+console.log(`Card payments: ${stripe.description}`);
+const payments = new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, stripe.gateway, catalogueRepository);
+const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
 const accounts = new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository());
 
 // US7: the management KPIs, calculated from the same subscriptions as US5 (US4).
 const kpis = new ManagementKpiService(periodRepository, subscriptions);
 
-createApp({ catalogue, periods, periodOffers, supplies, access, photos, accounts, kpis, subscriptions: subscriptionService }).listen(port, () => {
+createApp({ catalogue, periods, periodOffers, supplies, access, photos, accounts, kpis, subscriptions: subscriptionService, payments, appUrl: process.env.APP_URL?.trim() || undefined }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

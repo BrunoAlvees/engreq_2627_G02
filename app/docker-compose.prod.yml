@@ -27,6 +27,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      # US4 card payments: Stripe test-mode key (sk_test_...), set only in the server's .env; off when empty.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      APP_URL: ${APP_URL:-https://fairamap.b-host.me}
     depends_on:
       db: { condition: service_healthy }
   web:

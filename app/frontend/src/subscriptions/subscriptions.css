@@ -29,3 +29,5 @@
 /* The quantity grid needs room for the delivery dates: a wider window only for this screen. */
 .ui-modal:has(.sub-grid) { width: min(920px, calc(100vw - 32px)); max-width: none; }
 @media (max-width: 860px) { .ui-modal:has(.sub-grid) { width: 100%; } }
+.sub-pay { display: flex; align-items: center; gap: 16px 24px; flex-wrap: wrap; margin-top: 16px; }
+.sub-pay .ui-btn { margin-left: auto; }

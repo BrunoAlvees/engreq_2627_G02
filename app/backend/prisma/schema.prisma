@@ -337,6 +337,7 @@ model Subscription {
   periodOffer     PeriodOffer        @relation(fields: [periodOfferId], references: [id])
   paymentOption   PaymentOption      @relation(fields: [paymentOptionId], references: [id])
   lines           SubscriptionLine[]
+  payments        Payment[]
 
   @@unique([coProducerId, periodOfferId])
 }
@@ -355,4 +356,15 @@ model SubscriptionLine {
   simpleOffer        SimpleOffer? @relation(fields: [simpleOfferId], references: [id])
   basket             Basket?      @relation(fields: [basketId], references: [id])
   deliveryDate       DeliveryDate @relation(fields: [deliveryDateId], references: [id])
+}
+
+// US4 phase 2: a card payment of a subscription through Stripe Checkout (test mode), counted by US5.
+model Payment {
+  id                String       @id
+  subscriptionId    String
+  amountCents       Int
+  checkoutSessionId String       @unique
+  status            String       @default("PAID") // PAID or PENDING (Multibanco reference not paid yet)
+  paidAt            DateTime
+  subscription      Subscription @relation(fields: [subscriptionId], references: [id])
 }

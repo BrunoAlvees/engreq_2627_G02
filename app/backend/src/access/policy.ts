@@ -133,6 +133,9 @@ export function accessPolicy(deps: {
   rule('get', '/subscription-periods/:id/my-subscriptions', coProducerOfPeriodAmap);
   rule('put', '/subscriptions/:subscriptionId', (a) => a.coProducerAmapIds.length > 0);
   rule('delete', '/subscriptions/:subscriptionId', (a) => a.coProducerAmapIds.length > 0);
+  // US4 phase 2: paying one's own subscription by card (Stripe test mode).
+  rule('post', '/subscriptions/:subscriptionId/checkout', (a) => a.coProducerAmapIds.length > 0);
+  rule('post', '/subscriptions/:subscriptionId/payments', (a) => a.coProducerAmapIds.length > 0);
   // US7: the management KPIs of a period (values per producer and co-producer).
   rule('get', '/subscription-periods/:id/kpis', managesPeriodAmap);
 

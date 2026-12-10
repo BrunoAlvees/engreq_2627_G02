@@ -8,6 +8,8 @@ import { CatalogueService } from '../src/domain/catalogue.js';
 import { ManagementKpiService } from '../src/domain/managementKpis.js';
 import { PeriodOfferService } from '../src/domain/periodOffer.js';
 import { RecordedSubscriptionSource, SubscriptionService } from '../src/domain/subscription.js';
+import { type CheckoutStatus, dueNow, type PaymentGateway, PaymentService } from '../src/domain/subscriptionPayment.js';
+import { InMemoryPaymentRepository } from '../src/repositories/inMemoryPaymentRepository.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
 import { SupplyService } from '../src/domain/supply.js';
 import { InMemoryAccessRepository } from '../src/repositories/inMemoryAccessRepository.js';
@@ -40,6 +42,22 @@ let bioOptions: { id: string; schedule: string }[];
 let serrinhaOption: string;
 let bioGoods: string;
 let bioOfferService: PeriodOfferService;
+// Fake Stripe: sessions created here; the test marks one paid as Stripe would after the card is accepted.
+let sessions: Map<string, { subscriptionId: string; amount: { cents: number; currency: 'EUR' }; status: CheckoutStatus; successUrl: string }>;
+let gatewayReady: boolean;
+const fakeStripe: PaymentGateway = {
+  get ready() {
+    return gatewayReady;
+  },
+  async createCheckout(input) {
+    const id = `cs_test_${sessions.size + 1}`;
+    sessions.set(id, { subscriptionId: input.subscriptionId, amount: input.amount, status: 'open', successUrl: input.successUrl });
+    return { id, url: `https://checkout.stripe.test/${id}` };
+  },
+  async findCheckout(id) {
+    return sessions.get(id);
+  },
+};
 
 async function signIn(email: string) {
   const agent = request.agent(app);
@@ -64,12 +82,17 @@ beforeEach(async () => {
     subscriptionRepository.hasSubscriptions(id),
   );
   access = new AccessService(accessRepository, catalogueRepository, periodRepository);
+  sessions = new Map();
+  gatewayReady = true;
+  const paymentRepository = new InMemoryPaymentRepository();
   const subscriptions = new SubscriptionService(
     subscriptionRepository, offerRepository, periodRepository, catalogueRepository, supplyRepository, accessRepository, () => today,
+    async (id) => (await paymentRepository.listBySubscription(id)).length > 0,
   );
-  const source = new RecordedSubscriptionSource(subscriptionRepository, subscriptions, catalogueRepository);
+  const payments = new PaymentService(subscriptions, offerRepository, paymentRepository, fakeStripe, catalogueRepository);
+  const source = new RecordedSubscriptionSource(subscriptionRepository, subscriptions, catalogueRepository, paymentRepository);
   app = createApp({
-    catalogue, periods, supplies, access, periodOffers: bioOfferService, subscriptions,
+    catalogue, periods, supplies, access, periodOffers: bioOfferService, subscriptions, payments, appUrl: 'https://fairamap.test',
     accounts: new AccountStatementService(periodRepository, source, new InMemoryAccountStatementRepository()),
     kpis: new ManagementKpiService(periodRepository, source),
   });
@@ -303,5 +326,111 @@ describe('AC9 the subscriptions feed US5 (amounts) and US7 (KPIs)', () => {
     expect(statements.body.producers[0].holder.name).toBe('BioGoods');
     const kpis = await manager.get(`/api/subscription-periods/${period}/kpis`);
     expect(kpis.body.averageOverPeriod).toEqual({ subscribed: { cents: 3 * 1650 + 350, currency: 'EUR' }, coProducers: 1, average: { cents: 3 * 1650 + 350, currency: 'EUR' } });
+  });
+});
+
+// Phase 2 (Bruno, 10/12): paying by card through Stripe Checkout in test mode (a fake Stripe here).
+// Luisa's BioGoods subscription (luisaSubscribesToBioGoods): 3 baskets + 1 dozen eggs = 3 × 16,50 + 3,50 = 53,00 €,
+// in 3 monthly instalments.
+describe('AC10 paying the amount due now by card (Stripe test mode); US5 counts it', () => {
+  const pay = async (agent: Awaited<ReturnType<typeof signIn>>, id: string) => {
+    const started = await agent.post(`/api/subscriptions/${id}/checkout`).send();
+    expect(started.status).toBe(201);
+    const sessionId = started.body.checkoutUrl.split('/').pop() as string;
+    return { started, sessionId };
+  };
+
+  it('in 3 monthly instalments: the first is a third of the total, rounded up', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods(); // option: 3 monthly instalments
+    const { started, sessionId } = await pay(luisa, res.body.id);
+    expect(started.body.amount).toEqual({ cents: Math.ceil(5300 / 3), currency: 'EUR' });
+    expect(sessions.get(sessionId)!.successUrl).toBe(`https://fairamap.test/coproducer/mine?subscription=${res.body.id}&checkout={CHECKOUT_SESSION_ID}`);
+  });
+
+  it('records the payment only once Stripe says it is paid, once per session, and shows what is left', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const { sessionId } = await pay(luisa, res.body.id);
+    const early = await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId });
+    expect(early.status).toBe(409);
+    expect(early.body.error.code).toBe('PAYMENT_NOT_COMPLETED');
+    sessions.get(sessionId)!.status = 'paid';
+    for (let i = 0; i < 2; i++) {
+      const done = await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId });
+      expect(done.status).toBe(201);
+    }
+    const [mine] = (await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`)).body;
+    expect(mine.payment).toEqual({
+      total: { cents: 5300, currency: 'EUR' },
+      paid: { cents: 1767, currency: 'EUR' },
+      remaining: { cents: 5300 - 1767, currency: 'EUR' },
+      pending: { cents: 0, currency: 'EUR' },
+      dueNow: { cents: 1767, currency: 'EUR' },
+      cardPayments: true,
+    });
+    const manager = await signIn('gestao@porto.example');
+    const statements = await manager.post(`/api/subscription-periods/${period}/account-statements`).send();
+    expect(statements.body.coProducers[0]).toMatchObject({ payments: { cents: 1767 }, balance: { cents: 5300 - 1767 } });
+  });
+
+  it('upfront: everything that is still due', async () => {
+    const luisa = await signIn('luisa@example.org');
+    const upfront = await luisa.post(`/api/subscription-periods/${period}/subscriptions`).send({
+      periodOfferId: serrinhaOffer, paymentOptionId: serrinhaOption, lines: [line('simple', oil, dates[1], 2)],
+    });
+    expect((await pay(luisa, upfront.body.id)).started.body.amount.cents).toBe(2400);
+  });
+
+  it('per delivery: the value of the next delivery not paid yet; nothing once all is paid', () => {
+    const value = (deliveryDateId: string, cents: number) => ({ deliveryDateId, value: { cents, currency: 'EUR' as const } });
+    const s = { total: { cents: 3700, currency: 'EUR' as const }, lines: [value('d1', 1650), value('d1', 350), value('d2', 1650), value('d3', 50)] };
+    const option = { id: 'o', schedule: 'PER_DELIVERY' as const, instalments: 1 };
+    const due = (paid: number) => dueNow(s as unknown as Parameters<typeof dueNow>[0], option, paid);
+    expect([due(0), due(2000), due(3000), due(3650), due(3700)]).toEqual([2000, 1650, 650, 50, 0]);
+  });
+
+  it('refuses a session of another subscription (404), someone else paying (404), and works only with Stripe set up (503)', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const ana = await signIn('ana@example.org');
+    expect((await ana.post(`/api/subscriptions/${res.body.id}/checkout`).send()).status).toBe(404);
+    const otherSession = 'cs_test_unknown';
+    expect((await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: otherSession })).status).toBe(404);
+    gatewayReady = false;
+    const off = await luisa.post(`/api/subscriptions/${res.body.id}/checkout`).send();
+    expect(off.status).toBe(503);
+    expect(off.body.error.code).toBe('PAYMENTS_NOT_CONFIGURED');
+  });
+
+  it('a Multibanco reference stays pending (not counted by US5, not asked again) until Stripe says it is paid', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const { sessionId } = await pay(luisa, res.body.id);
+    sessions.get(sessionId)!.status = 'pending';
+    expect((await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId })).status).toBe(201);
+    let [mine] = (await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`)).body;
+    expect(mine.payment).toMatchObject({ paid: { cents: 0 }, pending: { cents: 1767 }, dueNow: { cents: 1767 } });
+    const manager = await signIn('gestao@porto.example');
+    expect((await manager.post(`/api/subscription-periods/${period}/account-statements`).send()).body.coProducers[0].payments.cents).toBe(0);
+    sessions.get(sessionId)!.status = 'paid'; // paid at the ATM
+    [mine] = (await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`)).body;
+    expect(mine.payment).toMatchObject({ paid: { cents: 1767 }, pending: { cents: 0 } });
+  });
+
+  it('an expired Multibanco reference is forgotten, so the amount is due again', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const { sessionId } = await pay(luisa, res.body.id);
+    sessions.get(sessionId)!.status = 'pending';
+    await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId });
+    sessions.get(sessionId)!.status = 'expired';
+    const [mine] = (await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`)).body;
+    expect(mine.payment).toMatchObject({ paid: { cents: 0 }, pending: { cents: 0 }, dueNow: { cents: 1767 } });
+  });
+
+  it('a paid subscription can no longer be cancelled by the co-producer (409 SUBSCRIPTION_PAID)', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const { sessionId } = await pay(luisa, res.body.id);
+    sessions.get(sessionId)!.status = 'paid';
+    await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId });
+    const cancelled = await luisa.delete(`/api/subscriptions/${res.body.id}`);
+    expect(cancelled.status).toBe(409);
+    expect(cancelled.body.error.code).toBe('SUBSCRIPTION_PAID');
   });
 });
