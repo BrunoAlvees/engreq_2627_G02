@@ -31,7 +31,7 @@ export class StripeGateway implements PaymentGateway {
     for (;;) {
       const { status, data } = await this.call('POST', '/checkout/sessions', {
         mode: 'payment',
-        ...Object.fromEntries(this.methods.map((m, i) => [`payment_method_types[${i}]`, m])),
+        ...Object.fromEntries(this.methods.map((m, i) => [`allowed_payment_method_types[${i}]`, m])),
         'line_items[0][quantity]': '1',
         'line_items[0][price_data][currency]': 'eur',
         'line_items[0][price_data][unit_amount]': String(input.amount.cents),

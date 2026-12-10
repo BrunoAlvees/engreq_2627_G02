@@ -13,7 +13,7 @@ describe('StripeGateway.createCheckout', () => {
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
       sent.push(String(init.body));
       return sent.length === 1
-        ? answer(400, { error: { param: 'payment_method_types', message: 'The payment method type "mb_way" is invalid. Please ensure the provided type is activated in your dashboard.' } })
+        ? answer(400, { error: { param: 'allowed_payment_method_types', message: 'The payment method type "mb_way" is invalid. Please ensure the provided type is activated in your dashboard.' } })
         : answer(200, { id: 'cs_test_1', url: 'https://checkout.stripe.com/c/cs_test_1' });
     }));
     const stripe = new StripeGateway('sk_test_fake');
