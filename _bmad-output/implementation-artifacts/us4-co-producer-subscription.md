@@ -58,6 +58,28 @@ available." (brief, Sprint 1)
 - Tests AC10 with a fake Stripe (218 tests pass). Not yet tried against the real Stripe sandbox: the key is only
   on the server, so the first real payment is tried on the published app.
 
+## Payment plan, paying everything and payments outside the app (Bruno, 10/12)
+
+- Due dates per option: upfront = the total by the first delivery; monthly = n equal instalments (rounded up, the
+  last takes the rest), the first by the first delivery and then the same day of each following month; per
+  delivery = the value of each delivery, on that day. A payment not made by its date is OVERDUE from the next day.
+- The co-producer sees the plan ("Instalment 1 of 3 · by 15/12 · Overdue"), the next or late payment, and pays the
+  next one or everything still due (`scope: ALL`).
+- The AMAP management has a new screen "Co-producer payments" (`/payments`, look of mockup D08): every subscription
+  of the open period with total, paid and status (paid / to pay by a date / overdue), a filter for the late ones,
+  and "Record payment" for money paid to the farm outside the app (cash, MB WAY to the farmer, bank transfer).
+  Traces to TP1 FR-33 (Must: status per co-producer, late payments; management records payments made outside the
+  platform) and mockup D08; recorded as domain model decision D16 (refines D14) and in the Sprint 1 plan (2.2).
+- Stripe: a payment method not active in the Stripe account (e.g. MB WAY) made Stripe refuse the whole checkout and
+  the app showed a generic error. The server now leaves that method out and tries again; any other refusal
+  answers 502 `PAYMENT_PROVIDER_ERROR` with a clear text.
+- After "Confirm subscription" the co-producer goes to "My subscriptions", where the next step (paying) is.
+- Not done (not in the brief): email reminders before a due date; preferences or allergies in the subscription
+  (not in the domain model: a question for the client).
+- Database: `Payment.method` and an optional `checkoutSessionId`, migration `20261210190000_us4_payment_plan`.
+- Tests: AC10 plan, overdue, pay everything, recorded payments (validation, 403, 404, US5 counts them) and the
+  Stripe fallback (`tests/stripeGateway.test.ts`): 230 tests pass.
+
 ## API
 
 | Method | Path | Answer |
@@ -67,8 +89,10 @@ available." (brief, Sprint 1)
 | POST | /api/subscription-periods/{id}/subscriptions | 201 + Location /api/subscriptions/{id} |
 | PUT | /api/subscriptions/{id} | 200 |
 | DELETE | /api/subscriptions/{id} | 204 |
-| POST | /api/subscriptions/{id}/checkout | 201 with the Stripe page to go to and the amount |
+| POST | /api/subscriptions/{id}/checkout | 201 with the Stripe page to go to and the amount (body: scope NEXT or ALL) |
 | POST | /api/subscriptions/{id}/payments | 201, records the payment Stripe confirms (body: checkoutSessionId) |
+| GET | /api/subscription-periods/{id}/subscriptions | AMAP managers: every subscription with its plan and payments |
+| POST | /api/subscription-periods/{id}/subscriptions/{subscriptionId}/payments | AMAP managers: 201, records a payment made outside the app (amount, method, paidOn) |
 
 ## Files
 

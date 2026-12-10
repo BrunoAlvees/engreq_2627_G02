@@ -1,3 +1,4 @@
+import { DomainError } from '../domain/errors.js';
 import type { CheckoutStatus, PaymentGateway } from '../domain/subscriptionPayment.js';
 
 // Stripe Checkout through its REST API (built-in fetch, no SDK). Test mode only in this project: with a live key
@@ -21,24 +22,36 @@ export class StripeGateway implements PaymentGateway {
     return { status: res.status, data };
   }
 
+  // Card (Apple Pay and Google Pay show inside it), MB WAY and Multibanco reference (Bruno, 10/12). A method not
+  // active in the Stripe account makes Stripe refuse the whole session: it is then left out (and logged), so the
+  // co-producer can still pay with the others.
+  private methods = ['card', 'mb_way', 'multibanco'];
+
   async createCheckout(input: Parameters<PaymentGateway['createCheckout']>[0]) {
-    const { status, data } = await this.call('POST', '/checkout/sessions', {
-      mode: 'payment',
-      // Card (Apple Pay and Google Pay show inside it), MB WAY and Multibanco reference (Bruno, 10/12).
-      'payment_method_types[0]': 'card',
-      'payment_method_types[1]': 'mb_way',
-      'payment_method_types[2]': 'multibanco',
-      'line_items[0][quantity]': '1',
-      'line_items[0][price_data][currency]': 'eur',
-      'line_items[0][price_data][unit_amount]': String(input.amount.cents),
-      'line_items[0][price_data][product_data][name]': input.description,
-      client_reference_id: input.subscriptionId,
-      'metadata[subscriptionId]': input.subscriptionId,
-      success_url: input.successUrl,
-      cancel_url: input.cancelUrl,
-    });
-    if (status !== 200) throw new Error(`Stripe refused the checkout session (${status}): ${JSON.stringify(data.error ?? data)}`);
-    return { id: String(data.id), url: String(data.url) };
+    for (;;) {
+      const { status, data } = await this.call('POST', '/checkout/sessions', {
+        mode: 'payment',
+        ...Object.fromEntries(this.methods.map((m, i) => [`payment_method_types[${i}]`, m])),
+        'line_items[0][quantity]': '1',
+        'line_items[0][price_data][currency]': 'eur',
+        'line_items[0][price_data][unit_amount]': String(input.amount.cents),
+        'line_items[0][price_data][product_data][name]': input.description,
+        client_reference_id: input.subscriptionId,
+        'metadata[subscriptionId]': input.subscriptionId,
+        success_url: input.successUrl,
+        cancel_url: input.cancelUrl,
+      });
+      if (status === 200) return { id: String(data.id), url: String(data.url) };
+      const error = (data.error ?? {}) as { param?: string; message?: string };
+      const refused = this.methods.find((m) => m !== 'card' && (error.message ?? '').includes(m));
+      if (status === 400 && refused) {
+        console.warn(`Stripe: payment method ${refused} is not active in this account; paying without it`);
+        this.methods = this.methods.filter((m) => m !== refused);
+        continue;
+      }
+      console.error(`Stripe refused the checkout session (${status}): ${error.message ?? ''}`);
+      throw new DomainError(502, 'PAYMENT_PROVIDER_ERROR', 'the payment provider refused the payment; try again later');
+    }
   }
 
   async findCheckout(id: string) {

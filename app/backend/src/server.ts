@@ -77,7 +77,7 @@ const subscriptionService = new SubscriptionService(
 const paymentRepository = new PrismaPaymentRepository(db);
 const stripe = paymentGatewayFromEnv(process.env);
 console.log(`Card payments: ${stripe.description}`);
-const payments = new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, stripe.gateway, catalogueRepository);
+const payments = new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, stripe.gateway, catalogueRepository, periodRepository);
 const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
 const accounts = new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository());
 

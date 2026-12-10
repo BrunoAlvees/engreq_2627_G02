@@ -88,7 +88,7 @@ export function createApp(
       todayInPortugal, async (id) => (await paymentRepository.listBySubscription(id)).length > 0,
     );
   const payments =
-    options.payments ?? new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, paymentsOff, catalogueRepository);
+    options.payments ?? new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, paymentsOff, catalogueRepository, periodRepository);
   const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
   const accounts =
     options.accounts ?? new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository());

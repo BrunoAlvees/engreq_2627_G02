@@ -5,7 +5,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
   private payments: Payment[] = [];
 
   async add(p: Payment) {
-    const existing = this.payments.find((x) => x.checkoutSessionId === p.checkoutSessionId);
+    const existing = p.checkoutSessionId && this.payments.find((x) => x.checkoutSessionId === p.checkoutSessionId);
     if (existing) return structuredClone(existing);
     this.payments.push(structuredClone(p));
     return structuredClone(p);

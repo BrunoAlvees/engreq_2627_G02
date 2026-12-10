@@ -94,6 +94,13 @@ interviews ([29/09](../tp1/elicitation/interviews/29-09-2026/LevantamentoInfo29_
 | 10 | US5 | AMAP Porto manager | Starts the calculation for the period | What each co-producer pays and each producer receives, with the balance carried over (Q3) |
 | 11 | US7 | AMAP Porto manager | Reads K1 and K2 | Value delivered per producer per delivery and per period; average value subscribed per co-producer |
 
+**Payments (Bruno, 10/12, built with US4).** Inside the brief and the TP1 SRS, so not backlog: the co-producer sees
+the payment plan of the option chosen in US4 (due dates, what is late) and pays the next payment or everything
+(US4: "a forma e o fracionamento do pagamento"; FR-31, FR-32); the AMAP manager follows the payments of the period
+and records those made outside the app, e.g. cash at the delivery (FR-33, Must, and its acceptance criterion; mockup
+D08), which US5 counts as "pagamentos realizados". Domain model decision D16. Demo addition after step 7: Luisa pays
+the first BioGoods instalment in the app (Stripe test mode), and the manager records Daniel's olive oil paid in cash.
+
 The demo fails at the first step a persona cannot do on the screen. Out of the demo on purpose (backlog, with the
 TP1 source): basket composition per date (US3 review D2), exclusions and substitutions per co-producer (29/09),
 collection confirmation by the co-producer (10/11), the field workers' harvest list (defence recommendation 6, K3,

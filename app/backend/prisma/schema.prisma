@@ -363,7 +363,8 @@ model Payment {
   id                String       @id
   subscriptionId    String
   amountCents       Int
-  checkoutSessionId String       @unique
+  method            String       @default("STRIPE") // STRIPE, or CASH / MB_WAY / BANK_TRANSFER recorded by the AMAP management
+  checkoutSessionId String?      @unique // null for a payment recorded by the AMAP management
   status            String       @default("PAID") // PAID or PENDING (Multibanco reference not paid yet)
   paidAt            DateTime
   subscription      Subscription @relation(fields: [subscriptionId], references: [id])

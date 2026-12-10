@@ -51,7 +51,20 @@ export interface Subscription {
   total: Money
   createdAt: string
   // Phase 2: card payments through Stripe (test mode). cardPayments is false when the server has no Stripe key.
-  payment?: { total: Money; paid: Money; remaining: Money; pending: Money; dueNow: Money; cardPayments: boolean }
+  // Plan (Bruno, 10/12): the due dates of the chosen option and what is overdue.
+  payment?: PaymentSummary
+}
+export type InstalmentStatus = 'PAID' | 'PENDING' | 'OVERDUE' | 'DUE'
+export interface PaymentSummary {
+  total: Money
+  paid: Money
+  remaining: Money
+  pending: Money
+  dueNow: Money
+  nextDueDate: string | null
+  overdue: Money
+  plan: { dueDate: string; amount: Money; status: InstalmentStatus }[]
+  cardPayments: boolean
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -76,7 +89,8 @@ export const subscriptionsApi = {
   change: (id: string, body: { paymentOptionId: string; lines: LineInput[] }) => call<Subscription>('PUT', `/subscriptions/${enc(id)}`, body),
   cancel: (id: string) => call<void>('DELETE', `/subscriptions/${enc(id)}`),
   // Phase 2: start a Stripe Checkout for the amount due now; record it when back from Stripe.
-  checkout: (id: string) => call<{ checkoutUrl: string; amount: Money }>('POST', `/subscriptions/${enc(id)}/checkout`),
+  checkout: (id: string, scope: 'NEXT' | 'ALL' = 'NEXT') =>
+    call<{ checkoutUrl: string; amount: Money }>('POST', `/subscriptions/${enc(id)}/checkout`, { scope }),
   confirmPayment: (id: string, checkoutSessionId: string) =>
     call<{ id: string; amount: Money }>('POST', `/subscriptions/${enc(id)}/payments`, { checkoutSessionId }),
 }

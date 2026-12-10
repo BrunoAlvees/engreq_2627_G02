@@ -140,6 +140,20 @@ export class SubscriptionService {
   }
 
   // AC6: the signed-in co-producer's own subscriptions in a period.
+  // AMAP management (payments screen): every subscription of a period, or one of them (404 if not in the period).
+  async inPeriod(periodId: string): Promise<Subscription[]> {
+    if (!(await this.periods.findPeriod(periodId))) throw notFound('Subscription period');
+    return this.subscriptions.listByPeriod(periodId);
+  }
+  async producerName(producerId: string): Promise<string> {
+    return (await this.catalogue.findProducer(producerId))?.name ?? '';
+  }
+  async ofPeriod(periodId: string, id: string): Promise<Subscription> {
+    const s = await this.subscriptions.find(id);
+    if (!s || s.periodId !== periodId) throw notFound('Subscription');
+    return s;
+  }
+
   async mine(personId: string, periodId: string): Promise<Subscription[]> {
     const period = await this.requirePeriod(periodId);
     const coProducer = await this.coProducers.findCoProducer(personId, period.amapId);

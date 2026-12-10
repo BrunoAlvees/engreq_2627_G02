@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { CalendarDate } from './calendarDate.js';
 import type { CatalogueRepository } from './catalogue.js';
-import { DomainError, notFound } from './errors.js';
+import { DomainError, invalid, notFound } from './errors.js';
 import type { PaymentOption, PeriodOfferRepository } from './periodOffer.js';
-import type { Subscription, SubscriptionService } from './subscription.js';
+import { type Subscription, type SubscriptionService, todayInPortugal } from './subscription.js';
+import type { SubscriptionPeriodRepository } from './subscriptionPeriod.js';
 import type { Money } from './types.js';
 
 // US4 phase 2 (Bruno, 10/12): the co-producer pays a subscription by card through Stripe Checkout, in test mode
@@ -16,18 +18,32 @@ import type { Money } from './types.js';
 // Methods (Bruno, 10/12): card (with Apple Pay and Google Pay), MB WAY and Multibanco reference. A Multibanco
 // reference is paid later at an ATM or home banking: the payment stays PENDING and is checked again with Stripe
 // each time the co-producer opens their subscriptions; only PAID payments count in US5.
+//
+// Payment plan (Bruno, 10/12): each option gives due dates, so the screens show "next payment: X € by <date>" and
+// the AMAP management sees who is late (OVERDUE: the due date has passed and it is not paid):
+//   UPFRONT       the total, by the first delivery;
+//   MONTHLY       n instalments, the first by the first delivery, then the same day of each following month;
+//   PER_DELIVERY  the value of each delivery, on that delivery day.
+// The co-producer may pay the next payment or everything still due. When a co-producer pays the farm in hand (cash,
+// MB WAY to the farmer, bank transfer), the AMAP management records it (method other than STRIPE), so the balances
+// stay right; an exception to D14 decided by Bruno on 10/12 (in the AMAPs today many pay at the delivery).
+
+export const PAYMENT_METHODS = ['STRIPE', 'CASH', 'MB_WAY', 'BANK_TRANSFER'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export interface Payment {
   id: string;
   subscriptionId: string;
   amount: Money;
-  checkoutSessionId: string; // Stripe Checkout Session id: one payment per session
+  method: PaymentMethod; // STRIPE: paid in the app; the others: recorded by the AMAP management
+  checkoutSessionId: string | null; // Stripe Checkout Session id (one payment per session); null when recorded
   status: 'PAID' | 'PENDING'; // PENDING: Multibanco reference not paid yet
   paidAt: Date; // when recorded (PENDING) or confirmed (PAID)
 }
 
 export interface PaymentRepository {
   // Recording the same checkout session twice returns the payment already recorded (PENDING may become PAID).
+  // A recorded payment (no session) is always added.
   add(p: Payment): Promise<Payment>;
   markPaid(id: string, paidAt: Date): Promise<void>;
   remove(id: string): Promise<void>; // a Multibanco reference that expired unpaid
@@ -50,35 +66,82 @@ export interface PaymentGateway {
 
 export type CheckoutStatus = 'paid' | 'pending' | 'open' | 'expired';
 
+export type InstalmentStatus = 'PAID' | 'PENDING' | 'OVERDUE' | 'DUE';
+export interface Instalment {
+  dueDate: CalendarDate;
+  amount: Money;
+  status: InstalmentStatus; // PENDING: covered by a Multibanco reference not paid yet; DUE: not paid, not late yet
+}
+
 export interface PaymentSummary {
   total: Money;
   paid: Money;
   remaining: Money; // total − paid; negative is a credit (US5)
   pending: Money; // Multibanco references issued and not paid yet
   dueNow: Money; // the next payment under the chosen option, after the pending ones; 0 when nothing is due
+  nextDueDate: CalendarDate | null; // the date of that payment
+  overdue: Money; // what should have been paid by yesterday and is not
+  plan: Instalment[];
 }
 
 const eur = (cents: number): Money => ({ cents, currency: 'EUR' });
+const notAllowedAmount = () => invalid('INVALID_AMOUNT', 'amount.cents must be a whole number of cents above 0');
+const aboveRemaining = () => new DomainError(409, 'AMOUNT_ABOVE_REMAINING', 'the amount is more than what is still to pay');
 const notConfigured = () => new DomainError(503, 'PAYMENTS_NOT_CONFIGURED', 'card payments are not configured on this server');
 const nothingToPay = () => new DomainError(409, 'NOTHING_TO_PAY', 'there is nothing to pay on this subscription now');
 const notCompleted = () => new DomainError(409, 'PAYMENT_NOT_COMPLETED', 'the payment was not completed');
 
 type Priced = Awaited<ReturnType<SubscriptionService['priced']>>;
 
-// The next amount due under the option (see the top of this file).
-export function dueNow(s: Priced, option: PaymentOption | undefined, paidCents: number): number {
+// Same day n months later (the last day of the month when that day does not exist).
+const addMonths = (d: CalendarDate, n: number) => {
+  const month0 = d.month - 1 + n;
+  const year = d.year + Math.floor(month0 / 12);
+  const month = (month0 % 12) + 1;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return CalendarDate.parse(`${year}-${String(month).padStart(2, '0')}-${String(Math.min(d.day, last)).padStart(2, '0')}`, 'date');
+};
+
+// The payment plan of a subscription (see the top of this file), before looking at what is paid.
+// dateOf: the calendar date of a delivery date id.
+export function paymentPlan(s: Priced, option: PaymentOption | undefined, dateOf: (id: string) => CalendarDate): { dueDate: CalendarDate; cents: number }[] {
   const total = s.total.cents;
-  const remaining = total - paidCents;
-  if (remaining <= 0) return 0;
-  if (option?.schedule === 'MONTHLY') return Math.min(remaining, Math.ceil(total / option.instalments));
-  if (option?.schedule === 'PER_DELIVERY') {
-    let cumulative = 0;
-    for (const dateId of [...new Set(s.lines.map((l) => l.deliveryDateId))]) {
-      cumulative += s.lines.filter((l) => l.deliveryDateId === dateId).reduce((sum, l) => sum + l.value.cents, 0);
-      if (cumulative > paidCents) return cumulative - paidCents;
-    }
+  const byDate = new Map<string, number>();
+  for (const l of s.lines) byDate.set(l.deliveryDateId, (byDate.get(l.deliveryDateId) ?? 0) + l.value.cents);
+  const deliveries = [...byDate].map(([id, cents]) => ({ dueDate: dateOf(id), cents })).sort((a, b) => a.dueDate.compareTo(b.dueDate));
+  if (deliveries.length === 0 || total <= 0) return [];
+  const first = deliveries[0].dueDate;
+  if (option?.schedule === 'PER_DELIVERY') return deliveries;
+  if (option?.schedule === 'MONTHLY') {
+    const each = Math.ceil(total / option.instalments);
+    const plan = [];
+    for (let k = 0, left = total; k < option.instalments && left > 0; k++, left -= each) plan.push({ dueDate: addMonths(first, k), cents: Math.min(each, left) });
+    return plan;
   }
-  return remaining;
+  return [{ dueDate: first, cents: total }];
+}
+
+// Walks the plan with what is paid and pending: what each instalment is, what is due next and what is late.
+export function planStatus(plan: { dueDate: CalendarDate; cents: number }[], paid: number, pending: number, today: CalendarDate) {
+  let cumulative = 0;
+  let dueNow = 0;
+  let nextDueDate: CalendarDate | null = null;
+  let overdue = 0;
+  const instalments: Instalment[] = plan.map(({ dueDate, cents }) => {
+    const before = cumulative;
+    cumulative += cents;
+    let status: InstalmentStatus;
+    if (cumulative <= paid) status = 'PAID';
+    else if (cumulative <= paid + pending) status = 'PENDING';
+    else {
+      status = dueDate.compareTo(today) < 0 ? 'OVERDUE' : 'DUE';
+      const open = cumulative - Math.max(before, paid + pending);
+      if (status === 'OVERDUE') overdue += open;
+      if (!nextDueDate) [nextDueDate, dueNow] = [dueDate, open];
+    }
+    return { dueDate, amount: eur(cents), status };
+  });
+  return { instalments, dueNow, nextDueDate: nextDueDate as CalendarDate | null, overdue };
 }
 
 export class PaymentService {
@@ -88,6 +151,8 @@ export class PaymentService {
     private readonly payments: PaymentRepository,
     private readonly gateway: PaymentGateway,
     private readonly catalogue: CatalogueRepository,
+    private readonly periods: SubscriptionPeriodRepository,
+    private readonly today: () => CalendarDate = todayInPortugal,
   ) {}
 
   get ready() {
@@ -100,32 +165,64 @@ export class PaymentService {
     const paid = list.filter((p) => p.status === 'PAID').reduce((sum, p) => sum + p.amount.cents, 0);
     const pending = list.filter((p) => p.status === 'PENDING').reduce((sum, p) => sum + p.amount.cents, 0);
     const option = (await this.offers.find(s.periodOfferId))?.paymentOptions.find((o) => o.id === s.paymentOptionId);
+    const dates = new Map((await this.periods.findPeriod(s.periodId))?.deliveryDates.map((d) => [d.id, d.date]) ?? []);
+    const plan = paymentPlan(priced, option, (id) => dates.get(id) ?? this.today());
+    const status = planStatus(plan, paid, pending, this.today());
     return {
       total: priced.total,
       paid: eur(paid),
       remaining: eur(priced.total.cents - paid),
       pending: eur(pending),
-      dueNow: eur(dueNow(priced, option, paid + pending)),
+      dueNow: eur(status.dueNow),
+      nextDueDate: status.nextDueDate,
+      overdue: eur(status.overdue),
+      plan: status.instalments,
     };
+  }
+
+  async listPayments(subscriptionId: string) {
+    return this.payments.listBySubscription(subscriptionId);
+  }
+
+  // AMAP management: a payment made to the farm outside the app (cash, MB WAY to the farmer, bank transfer).
+  // Callers check that the actor manages the subscription's AMAP (src/access/policy.ts).
+  async record(s: Subscription, input: { amount?: unknown; method?: unknown; paidOn?: unknown }): Promise<Payment> {
+    const cents = (input.amount as { cents?: unknown } | undefined)?.cents;
+    if (typeof cents !== 'number' || !Number.isInteger(cents) || cents <= 0) throw notAllowedAmount();
+    const method = input.method;
+    if (typeof method !== 'string' || method === 'STRIPE' || !(PAYMENT_METHODS as readonly string[]).includes(method)) {
+      throw invalid('INVALID_METHOD', 'method must be CASH, MB_WAY or BANK_TRANSFER');
+    }
+    const paidOn = input.paidOn === undefined ? this.today() : CalendarDate.parse(input.paidOn, 'paidOn');
+    if (paidOn.compareTo(this.today()) > 0) throw invalid('DATE_IN_FUTURE', 'paidOn cannot be after today');
+    const { remaining, pending } = await this.summary(s);
+    if (cents > remaining.cents - pending.cents) throw aboveRemaining();
+    return this.payments.add({
+      id: randomUUID(), subscriptionId: s.id, amount: eur(cents), method: method as PaymentMethod,
+      checkoutSessionId: null, status: 'PAID', paidAt: paidOn.toUtcDate(),
+    });
   }
 
   // Asks Stripe again about the Multibanco references not paid yet (no webhook needed).
   private async refreshPending(subscriptionId: string): Promise<Payment[]> {
     const list = await this.payments.listBySubscription(subscriptionId);
     if (!this.gateway.ready || !list.some((p) => p.status === 'PENDING')) return list;
-    for (const p of list.filter((x) => x.status === 'PENDING')) {
-      const session = await this.gateway.findCheckout(p.checkoutSessionId);
+    for (const p of list.filter((x) => x.status === 'PENDING' && x.checkoutSessionId)) {
+      const session = await this.gateway.findCheckout(p.checkoutSessionId!);
       if (session?.status === 'paid') await this.payments.markPaid(p.id, new Date());
       else if (session?.status === 'expired') await this.payments.remove(p.id);
     }
     return this.payments.listBySubscription(subscriptionId);
   }
 
-  // Starts a Stripe Checkout for the amount due now; the browser goes to the returned url.
-  async checkout(personId: string, subscriptionId: string, appUrl: string) {
+  // Starts a Stripe Checkout for the next payment (NEXT) or for everything still due (ALL); the browser goes to
+  // the returned url.
+  async checkout(personId: string, subscriptionId: string, appUrl: string, scope: unknown = 'NEXT') {
+    if (scope !== 'NEXT' && scope !== 'ALL') throw invalid('INVALID_SCOPE', 'scope must be NEXT or ALL');
     const s = await this.subscriptions.own(personId, subscriptionId);
     if (!this.gateway.ready) throw notConfigured();
-    const { dueNow: amount } = await this.summary(s);
+    const summary = await this.summary(s);
+    const amount = scope === 'ALL' ? eur(summary.remaining.cents - summary.pending.cents) : summary.dueNow;
     if (amount.cents <= 0) throw nothingToPay();
     const session = await this.gateway.createCheckout({
       subscriptionId: s.id,
@@ -146,7 +243,9 @@ export class PaymentService {
     if (!session || session.subscriptionId !== s.id) throw notFound('Checkout session');
     if (session.status !== 'paid' && session.status !== 'pending') throw notCompleted();
     const status = session.status === 'paid' ? 'PAID' : 'PENDING';
-    const recorded = await this.payments.add({ id: randomUUID(), subscriptionId: s.id, amount: session.amount, checkoutSessionId, status, paidAt: new Date() });
+    const recorded = await this.payments.add({
+      id: randomUUID(), subscriptionId: s.id, amount: session.amount, method: 'STRIPE', checkoutSessionId, status, paidAt: new Date(),
+    });
     if (recorded.status === 'PENDING' && status === 'PAID') await this.payments.markPaid(recorded.id, new Date());
     return { ...recorded, status };
   }

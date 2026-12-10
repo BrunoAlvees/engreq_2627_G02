@@ -29,8 +29,16 @@
 /* The quantity grid needs room for the delivery dates: a wider window only for this screen. */
 .ui-modal:has(.sub-grid) { width: min(920px, calc(100vw - 32px)); max-width: none; }
 @media (max-width: 860px) { .ui-modal:has(.sub-grid) { width: 100%; } }
-.sub-pay { display: flex; align-items: center; gap: 16px 24px; flex-wrap: wrap; margin-top: 16px; }
-.sub-pay .ui-btn { margin-left: auto; }
+.sub-paybox { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.sub-pay { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+.sub-next { margin: 0; font-weight: 600; }
+.sub-plan h3 { margin: 0; font-size: 17px; }
+.sub-plan h3 small { font-weight: 400; color: var(--muted); }
+.sub-plan p { margin: 4px 0 8px; }
+.sub-plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 560px; }
+.sub-plan li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 16px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 600px) { .sub-plan li { grid-template-columns: 1fr auto; } }
+.sub-pay-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
 /* Subscription form (OrderForm.tsx), mockup D10 / M06: farms on the left, summary on the right (bottom on a phone). */
 .sub-order { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }

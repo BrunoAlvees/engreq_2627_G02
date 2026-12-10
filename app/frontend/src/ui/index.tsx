@@ -1,7 +1,7 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
-import { BarChart3, Building2, CalendarDays, ClipboardList, Euro, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingBasket, Truck } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Euro, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingBasket, Truck } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import { ShellSession } from './shellSession.ts'
 import './ui.css'
@@ -23,6 +23,7 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
   ] },
   manager: { area: { pt: 'Gestão da AMAP', en: 'AMAP management' }, items: [
     { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, path: '/periods', icon: <CalendarDays size={20} /> },
+    { id: 'payments', label: { pt: 'Pagamentos dos coprodutores', en: 'Co-producer payments' }, path: '/payments', icon: <CreditCard size={20} /> },
     { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, path: '/accounts', icon: <Euro size={20} /> },
     { id: 'kpis', label: { pt: 'Indicadores', en: 'Indicators' }, path: '/kpis', icon: <BarChart3 size={20} /> },
   ] },

@@ -136,6 +136,9 @@ export function accessPolicy(deps: {
   // US4 phase 2: paying one's own subscription by card (Stripe test mode).
   rule('post', '/subscriptions/:subscriptionId/checkout', (a) => a.coProducerAmapIds.length > 0);
   rule('post', '/subscriptions/:subscriptionId/payments', (a) => a.coProducerAmapIds.length > 0);
+  // US4 payments (Bruno, 10/12): the AMAP's managers follow the payments and record those made outside the app.
+  rule('get', '/subscription-periods/:id/subscriptions', managesPeriodAmap);
+  rule('post', '/subscription-periods/:id/subscriptions/:subscriptionId/payments', managesPeriodAmap);
   // US7: the management KPIs of a period (values per producer and co-producer).
   rule('get', '/subscription-periods/:id/kpis', managesPeriodAmap);
 

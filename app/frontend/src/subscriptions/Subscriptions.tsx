@@ -5,7 +5,7 @@ import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { api, periodName, type SubscriptionPeriod } from '../subscriptionPeriods/api.ts'
 import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, formatDate, formatMoney } from '../ui'
-import { type PaymentOption, type PeriodOffers, type Subscription, subscriptionsApi } from './api.ts'
+import { type PaymentOption, type PaymentSummary, type PeriodOffers, type Subscription, subscriptionsApi } from './api.ts'
 import { OrderForm } from './OrderForm.tsx'
 import { type Key, messages } from './messages.ts'
 import './subscriptions.css'
@@ -46,12 +46,15 @@ export default function Subscriptions() {
       .catch((e) => { setError(e); setLoading(false) })
   }, [me])
 
-  const reload = (id: string) =>
-    Promise.all([subscriptionsApi.offers(id), subscriptionsApi.mine(id)]).then(([o, m]) => { setOffers(o); setMine(m) })
-
   // Back from Stripe (?subscription=…&checkout=…): the server checks with Stripe and records the payment.
   useEffect(() => {
     const params = new URLSearchParams(location.search)
+    // After "Confirmar subscrição" the form brings the co-producer here, where the next step (paying) is.
+    if (params.get('saved') === '1') {
+      window.history.replaceState(null, '', location.pathname)
+      setToast('saved')
+      return
+    }
     const id = params.get('subscription')
     const session = params.get('checkout')
     if (!id || !session) return
@@ -61,11 +64,11 @@ export default function Subscriptions() {
       .catch(setError)
   }, [])
 
-  const pay = async (s: Subscription) => {
+  const pay = async (s: Subscription, scope: 'NEXT' | 'ALL') => {
     try {
       setPaying(s.id)
       setError(undefined)
-      window.location.assign((await subscriptionsApi.checkout(s.id)).checkoutUrl)
+      window.location.assign((await subscriptionsApi.checkout(s.id, scope)).checkoutUrl)
     } catch (e) {
       setError(e)
       setPaying('')
@@ -115,7 +118,7 @@ export default function Subscriptions() {
             {period && <p className="sub-hint">{periods.length === 1 && <strong>{periodName(period.start, period.end, lang)} · </strong>}{t('intro')}</p>}
             {offers.offers.length === 0 ? <Notice>{t('noOffers')}</Notice> : (
               <OrderForm offers={offers} mine={mine} optionLabel={optionLabel} errorText={errorText}
-                onSaved={async () => { await reload(periodId); setToast('saved') }} />
+                onSaved={async () => window.location.assign('/coproducer/mine?saved=1')} />
             )}
           </>
         )}
@@ -147,17 +150,7 @@ export default function Subscriptions() {
                       ))}
                       <tr><td colSpan={3}><strong>{t('total')}</strong></td><td className="sub-num"><strong>{formatMoney(s.total.cents)}</strong></td></tr>
                     </Table>
-                    {s.payment && (
-                      <div className="sub-pay">
-                        <span>{t('paid')} <strong>{formatMoney(s.payment.paid.cents)}</strong></span>
-                        <span>{t('toPay')} <strong>{formatMoney(Math.max(0, s.payment.remaining.cents))}</strong></span>
-                        {s.payment.pending.cents > 0 && <Badge tone="warning">{t('pendingReference')}: {formatMoney(s.payment.pending.cents)}</Badge>}
-                        {s.payment.dueNow.cents > 0 && s.payment.cardPayments && (
-                          <Button disabled={paying !== ''} onClick={() => pay(s)}>{t('payNow', { value: formatMoney(s.payment.dueNow.cents) })}</Button>
-                        )}
-                        {s.payment.remaining.cents <= 0 && <Badge tone="success">{t('allPaid')}</Badge>}
-                      </div>
-                    )}
+                    {s.payment && <PaymentPanel p={s.payment} option={option} optionLabel={optionLabel} busy={paying !== ''} onPay={(scope) => pay(s, scope)} />}
                   </Card>
                 )
               })}
@@ -179,5 +172,62 @@ export default function Subscriptions() {
         </div>
       )}
     </AppShell>
+  )
+}
+
+// What to pay to one farm (look of mockup D11): the next payment and its date, what is late, the plan of the chosen
+// option, and the buttons to pay the next one or everything still due.
+function PaymentPanel(props: {
+  p: PaymentSummary
+  option: PaymentOption | undefined
+  optionLabel: (o: PaymentOption) => string
+  busy: boolean
+  onPay: (scope: 'NEXT' | 'ALL') => void
+}) {
+  const t = useT(messages)
+  const { p, option } = props
+  const all = p.remaining.cents - p.pending.cents
+  // What each payment of the plan is: the instalment number, or the delivery it pays.
+  const what = (n: number, dueDate: string) =>
+    option?.schedule === 'MONTHLY' ? t('instalmentN', { n: n + 1, of: p.plan.length })
+      : option?.schedule === 'PER_DELIVERY' ? t('deliveryOf', { date: formatDate(dueDate) }) : t('wholePeriod')
+  return (
+    <div className="sub-paybox">
+      <div className="sub-pay">
+        <span>{t('paid')} <strong>{formatMoney(p.paid.cents)}</strong></span>
+        <span>{t('toPay')} <strong>{formatMoney(Math.max(0, p.remaining.cents))}</strong></span>
+        {p.overdue.cents > 0 && <Badge tone="warning">{t('overdueBy', { value: formatMoney(p.overdue.cents) })}</Badge>}
+        {p.pending.cents > 0 && <Badge tone="warning">{t('pendingReference')}: {formatMoney(p.pending.cents)}</Badge>}
+        {p.remaining.cents <= 0 && <Badge tone="success">{t('allPaid')}</Badge>}
+      </div>
+      {p.nextDueDate && p.dueNow.cents > 0 && (
+        <p className="sub-next">{t(p.plan.some((i) => i.status === 'OVERDUE') ? 'latePayment' : 'nextPayment',
+          { value: formatMoney(p.dueNow.cents), date: formatDate(p.nextDueDate) })}</p>
+      )}
+      {p.plan.length > 0 && (
+        <div className="sub-plan">
+          <h3>{t('planTitle')}{option && <small> · {props.optionLabel(option)}</small>}</h3>
+          <p className="sub-hint">{option?.schedule === 'MONTHLY' ? t('planMonthly') : option?.schedule === 'PER_DELIVERY' ? t('planPerDelivery') : t('planUpfront')}</p>
+          <ul>
+            {p.plan.map((i, n) => (
+              <li key={n}>
+                <span>{what(n, i.dueDate)}</span>
+                <span>{t('dueBy', { date: formatDate(i.dueDate) })}</span>
+                <span className="sub-num">{formatMoney(i.amount.cents)}</span>
+                <Badge tone={i.status === 'PAID' ? 'success' : i.status === 'DUE' ? 'neutral' : 'warning'}>{t(`plan_${i.status}`)}</Badge>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {p.cardPayments && p.dueNow.cents > 0 && (
+        <div className="sub-pay-actions">
+          <Button disabled={props.busy} onClick={() => props.onPay('NEXT')}>{t('payNext', { value: formatMoney(p.dueNow.cents) })}</Button>
+          {all > p.dueNow.cents && (
+            <Button variant="secondary" disabled={props.busy} onClick={() => props.onPay('ALL')}>{t('payAll', { value: formatMoney(all) })}</Button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

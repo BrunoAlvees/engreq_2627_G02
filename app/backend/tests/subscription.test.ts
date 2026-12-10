@@ -8,7 +8,7 @@ import { CatalogueService } from '../src/domain/catalogue.js';
 import { ManagementKpiService } from '../src/domain/managementKpis.js';
 import { PeriodOfferService } from '../src/domain/periodOffer.js';
 import { RecordedSubscriptionSource, SubscriptionService } from '../src/domain/subscription.js';
-import { type CheckoutStatus, dueNow, type PaymentGateway, PaymentService } from '../src/domain/subscriptionPayment.js';
+import { type CheckoutStatus, type PaymentGateway, PaymentService, paymentPlan, planStatus } from '../src/domain/subscriptionPayment.js';
 import { InMemoryPaymentRepository } from '../src/repositories/inMemoryPaymentRepository.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
 import { SupplyService } from '../src/domain/supply.js';
@@ -89,7 +89,7 @@ beforeEach(async () => {
     subscriptionRepository, offerRepository, periodRepository, catalogueRepository, supplyRepository, accessRepository, () => today,
     async (id) => (await paymentRepository.listBySubscription(id)).length > 0,
   );
-  const payments = new PaymentService(subscriptions, offerRepository, paymentRepository, fakeStripe, catalogueRepository);
+  const payments = new PaymentService(subscriptions, offerRepository, paymentRepository, fakeStripe, catalogueRepository, periodRepository, () => today);
   const source = new RecordedSubscriptionSource(subscriptionRepository, subscriptions, catalogueRepository, paymentRepository);
   app = createApp({
     catalogue, periods, supplies, access, periodOffers: bioOfferService, subscriptions, payments, appUrl: 'https://fairamap.test',
@@ -365,6 +365,13 @@ describe('AC10 paying the amount due now by card (Stripe test mode); US5 counts 
       remaining: { cents: 5300 - 1767, currency: 'EUR' },
       pending: { cents: 0, currency: 'EUR' },
       dueNow: { cents: 1767, currency: 'EUR' },
+      nextDueDate: '2027-02-12',
+      overdue: { cents: 0, currency: 'EUR' },
+      plan: [
+        { dueDate: '2027-01-12', amount: { cents: 1767, currency: 'EUR' }, status: 'PAID' },
+        { dueDate: '2027-02-12', amount: { cents: 1767, currency: 'EUR' }, status: 'DUE' },
+        { dueDate: '2027-03-12', amount: { cents: 1766, currency: 'EUR' }, status: 'DUE' },
+      ],
       cardPayments: true,
     });
     const manager = await signIn('gestao@porto.example');
@@ -384,8 +391,38 @@ describe('AC10 paying the amount due now by card (Stripe test mode); US5 counts 
     const value = (deliveryDateId: string, cents: number) => ({ deliveryDateId, value: { cents, currency: 'EUR' as const } });
     const s = { total: { cents: 3700, currency: 'EUR' as const }, lines: [value('d1', 1650), value('d1', 350), value('d2', 1650), value('d3', 50)] };
     const option = { id: 'o', schedule: 'PER_DELIVERY' as const, instalments: 1 };
-    const due = (paid: number) => dueNow(s as unknown as Parameters<typeof dueNow>[0], option, paid);
+    const dateOf = (id: string) => CalendarDate.parse({ d1: '2027-01-12', d2: '2027-01-26', d3: '2027-02-09' }[id], 'date');
+    const plan = paymentPlan(s as unknown as Parameters<typeof paymentPlan>[0], option, dateOf);
+    expect(plan.map((p) => [p.dueDate.toString(), p.cents])).toEqual([['2027-01-12', 2000], ['2027-01-26', 1650], ['2027-02-09', 50]]);
+    const due = (paid: number) => planStatus(plan, paid, 0, CalendarDate.parse('2027-01-01', 'today')).dueNow;
     expect([due(0), due(2000), due(3000), due(3650), due(3700)]).toEqual([2000, 1650, 650, 50, 0]);
+  });
+
+  it('the plan has due dates: a payment not made by its date is overdue (the day itself is not late yet)', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods(); // 3 instalments: 12/01, 12/02, 12/03
+    today = CalendarDate.parse('2027-01-12', 'today');
+    let [mine] = (await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`)).body;
+    expect(mine.payment).toMatchObject({ overdue: { cents: 0 }, nextDueDate: '2027-01-12' });
+    today = CalendarDate.parse('2027-02-13', 'today');
+    [mine] = (await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`)).body;
+    expect(mine.payment.overdue.cents).toBe(1767 * 2);
+    expect(mine.payment.plan.map((i: { status: string }) => i.status)).toEqual(['OVERDUE', 'OVERDUE', 'DUE']);
+    expect(mine.payment.dueNow.cents).toBe(1767); // "Pay the next" is still one instalment; "Pay everything" covers the rest
+  });
+
+  it('pays everything still due at once (scope ALL), whatever the option', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const all = await luisa.post(`/api/subscriptions/${res.body.id}/checkout`).send({ scope: 'ALL' });
+    expect(all.status).toBe(201);
+    expect(all.body.amount.cents).toBe(5300);
+    const sessionId = all.body.checkoutUrl.split('/').pop() as string;
+    sessions.get(sessionId)!.status = 'paid';
+    await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId });
+    const [mine] = (await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`)).body;
+    expect(mine.payment).toMatchObject({ remaining: { cents: 0 }, dueNow: { cents: 0 }, nextDueDate: null });
+    expect(mine.payment.plan.every((i: { status: string }) => i.status === 'PAID')).toBe(true);
+    expect((await luisa.post(`/api/subscriptions/${res.body.id}/checkout`).send({ scope: 'ALL' })).body.error.code).toBe('NOTHING_TO_PAY');
+    expect((await luisa.post(`/api/subscriptions/${res.body.id}/checkout`).send({ scope: 'HALF' })).status).toBe(422);
   });
 
   it('refuses a session of another subscription (404), someone else paying (404), and works only with Stripe set up (503)', async () => {
@@ -432,5 +469,57 @@ describe('AC10 paying the amount due now by card (Stripe test mode); US5 counts 
     const cancelled = await luisa.delete(`/api/subscriptions/${res.body.id}`);
     expect(cancelled.status).toBe(409);
     expect(cancelled.body.error.code).toBe('SUBSCRIPTION_PAID');
+  });
+});
+
+// Bruno, 10/12: the AMAP management follows the payments of the period and records those made to the farm outside
+// the app (cash, MB WAY to the farmer, bank transfer), so US5 balances stay right.
+describe('AC10 the AMAP management follows the payments and records those made outside the app', () => {
+  it('lists every subscription of the period with its plan, what is late and its payments, for its managers only', async () => {
+    const { res } = await luisaSubscribesToBioGoods();
+    today = CalendarDate.parse('2027-01-20', 'today');
+    const manager = await signIn('gestao@porto.example');
+    const list = await manager.get(`/api/subscription-periods/${period}/subscriptions`);
+    expect(list.status).toBe(200);
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0]).toMatchObject({ id: res.body.id, coProducer: { name: 'Luisa Marques' }, producer: { name: 'BioGoods' }, payment: { overdue: { cents: 1767 } }, payments: [] });
+    expect((await (await signIn('luisa@example.org')).get(`/api/subscription-periods/${period}/subscriptions`)).status).toBe(403);
+    expect((await manager.get('/api/subscription-periods/nope/subscriptions')).status).toBe(404);
+  });
+
+  it('records a cash payment (201): it counts as paid, in the plan and in US5', async () => {
+    const { res } = await luisaSubscribesToBioGoods();
+    const manager = await signIn('gestao@porto.example');
+    const url = `/api/subscription-periods/${period}/subscriptions/${res.body.id}/payments`;
+    const paid = await manager.post(url).send({ amount: { cents: 1767 }, method: 'CASH', paidOn: '2027-01-01' });
+    expect(paid.status).toBe(201);
+    expect(paid.body).toMatchObject({ amount: { cents: 1767 }, method: 'CASH', status: 'PAID' });
+    const [row] = (await manager.get(`/api/subscription-periods/${period}/subscriptions`)).body;
+    expect(row.payment).toMatchObject({ paid: { cents: 1767 }, nextDueDate: '2027-02-12' });
+    expect(row.payments).toHaveLength(1);
+    const statements = await manager.post(`/api/subscription-periods/${period}/account-statements`).send();
+    expect(statements.body.coProducers[0].payments.cents).toBe(1767);
+  });
+
+  it.each([
+    ['no amount', { method: 'CASH' }, 422, 'INVALID_AMOUNT'],
+    ['cents with a fraction', { amount: { cents: 10.5 }, method: 'CASH' }, 422, 'INVALID_AMOUNT'],
+    ['STRIPE (only Stripe records those)', { amount: { cents: 100 }, method: 'STRIPE' }, 422, 'INVALID_METHOD'],
+    ['a date after today', { amount: { cents: 100 }, method: 'CASH', paidOn: '2027-01-02' }, 422, 'DATE_IN_FUTURE'],
+    ['more than what is left', { amount: { cents: 5301 }, method: 'BANK_TRANSFER' }, 409, 'AMOUNT_ABOVE_REMAINING'],
+  ])('refuses %s', async (_case, body, status, code) => {
+    const { res } = await luisaSubscribesToBioGoods();
+    const manager = await signIn('gestao@porto.example');
+    const answer = await manager.post(`/api/subscription-periods/${period}/subscriptions/${res.body.id}/payments`).send(body);
+    expect(answer.status).toBe(status);
+    expect(answer.body.error.code).toBe(code);
+  });
+
+  it('only a manager of the AMAP records (403), and only a subscription of that period (404)', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const body = { amount: { cents: 100 }, method: 'CASH' };
+    expect((await luisa.post(`/api/subscription-periods/${period}/subscriptions/${res.body.id}/payments`).send(body)).status).toBe(403);
+    const manager = await signIn('gestao@porto.example');
+    expect((await manager.post(`/api/subscription-periods/${period}/subscriptions/nope/payments`).send(body)).status).toBe(404);
   });
 });
