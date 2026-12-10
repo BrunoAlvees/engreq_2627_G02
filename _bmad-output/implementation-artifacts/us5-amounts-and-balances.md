@@ -170,6 +170,23 @@ tests use `tests/openAccess.ts` like the other story tests.
 Result: `npm test` 180 passing (23 US5 + 1 US5 access test); `npm run build` backend and frontend. Not checked in
 the browser (sign-in needs the database).
 
+## Screen redesign (10/12, Bruno with Claude Code)
+
+Asked by Bruno after testing the screen on the published app ("faz as melhorias"). Only the screen changed
+(`app/frontend/src/accounts/Accounts.tsx`, `messages.ts`, `accounts.css`); API, domain and tests unchanged.
+
+| Before | Now |
+|---|---|
+| Two notices on top of each other (no subscriptions; not calculated + the whole formula) | Before the calculation one card "Este período ainda não foi calculado" with the button; the formula under "Como é calculado?" (closed by default) |
+| "Calcular valores" in the page header, far from the period it acts on | The button sits in that card; after the calculation, "Recalcular valores" next to a "Calculado em …" badge |
+| No overview of the result | Two figures on top: still to be paid by co-producers and still to be received by producers (positive balances only; a credit is not money owed), with how many owe |
+| Two large cards "Sem extratos neste período" while there are no subscriptions | One notice that explains why (US4) |
+| AMAP choice shown even to the manager of one AMAP; period to choose by hand | AMAP choice only for someone who manages several; the latest open period is chosen first (as the KPI screen) |
+
+Checked in the browser (local, in-memory data of the Sprint Review demo): not calculated → card; second period first →
+"Calcule primeiro o período anterior"; first period → 23,00 € to pay (Luisa), 16,00 € to receive (BioGoods), Ana
+−7,00 € credit; second period → balances carried (23,00 €, −7,00 €, 16,00 €); empty result → one notice; PT/EN.
+
 ## Next steps
 
 1. When US4 is in `main`: adapter from its Subscription/SubscriptionLine/Payment to `SubscriptionSource`;

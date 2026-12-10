@@ -37,7 +37,10 @@ export default function Accounts() {
       .then(([a, p]) => {
         if (!current) return
         setAmaps(a)
-        setPeriods(p.filter((x) => x.status === 'OPEN'))
+        const open = p.filter((x) => x.status === 'OPEN')
+        setPeriods(open)
+        // The latest open period is chosen when none is (as on the KPI screen).
+        if (open.length > 0) setPeriodId((chosen) => (open.some((x) => x.id === chosen) ? chosen : open[open.length - 1].id))
       })
       .catch(setError)
     return () => { current = false }
@@ -120,23 +123,14 @@ export default function Accounts() {
   }
 
   const calculatedAt = data?.calculatedAt ? new Date(data.calculatedAt) : undefined
+  const noStatements = !!data && data.coProducers.length === 0 && data.producers.length === 0
+  // Summary: what is still to be paid / received (positive balances only; a credit is not money owed).
+  const owed = (rows: AccountStatement[]) => rows.filter((s) => s.balance.cents > 0)
+  const owedSum = (rows: AccountStatement[]) => owed(rows).reduce((sum, s) => sum + s.balance.cents, 0)
 
   return (
     <AppShell role="manager" active="accounts" user={{ name: t('manager'), detail: amapName || '—' }}>
-      <PageHeader
-        eyebrow={`${t('kicker')}${amapName ? ` · ${amapName}` : ''}`}
-        title={t('title')}
-        actions={
-          <>
-            <LanguageSwitch />
-            {period && (
-              <Button onClick={onCalculate} disabled={busy || !data}>
-                {data?.calculatedAt ? t('recalculate') : t('calculate')}
-              </Button>
-            )}
-          </>
-        }
-      />
+      <PageHeader eyebrow={`${t('kicker')}${amapName ? ` · ${amapName}` : ''}`} title={t('title')} actions={<LanguageSwitch />} />
 
       {error !== undefined && (
         <div className="accounts-toast">
@@ -150,10 +144,13 @@ export default function Accounts() {
       <div className="accounts-stack">
         <Card>
           <div className="accounts-pick">
-            <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriodId('') }}>
-              <option value="">{t('chooseAmap')}</option>
-              {amaps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </SelectField>
+            {/* The AMAP is only chosen by someone who manages more than one. */}
+            {amaps.length > 1 && (
+              <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriodId('') }}>
+                <option value="">{t('chooseAmap')}</option>
+                {amaps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </SelectField>
+            )}
             <SelectField label={t('period')} value={periodId} disabled={!amapId} onChange={(e) => setPeriodId(e.target.value)}>
               <option value="">{t('choosePeriod')}</option>
               {periods.map((p) => (
@@ -165,26 +162,63 @@ export default function Accounts() {
           </div>
         </Card>
 
-        {period && data && (
+        {period && data && !calculatedAt && (
+          <Card highlight>
+            <div className="accounts-state">
+              <div>
+                <h2>{t('notCalculatedTitle')}</h2>
+                <p>{t('notCalculated')}</p>
+              </div>
+              <Button onClick={onCalculate} disabled={busy}>{t('calculate')}</Button>
+            </div>
+          </Card>
+        )}
+
+        {period && data && calculatedAt && (
           <>
-            {/* Remove when US4 (subscriptions) is in main and feeds the calculation. */}
-            <Notice>{t('noSubscriptions')}</Notice>
-            <Notice>
-              {calculatedAt
-                ? t('calculatedAt', {
-                    date: calculatedAt.toLocaleDateString(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric' }),
-                    time: calculatedAt.toLocaleTimeString(locale(lang), { hour: '2-digit', minute: '2-digit' }),
-                  })
-                : t('notCalculated')}{' '}
-              {t('rule')}
-            </Notice>
-            {calculatedAt && (
+            <div className="accounts-state">
+              <Badge tone="success">
+                {t('calculatedAt', {
+                  date: calculatedAt.toLocaleDateString(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric' }),
+                  time: calculatedAt.toLocaleTimeString(locale(lang), { hour: '2-digit', minute: '2-digit' }),
+                })}
+              </Badge>
+              <Button variant="secondary" onClick={onCalculate} disabled={busy}>{t('recalculate')}</Button>
+            </div>
+
+            {/* Remove the empty state's US4 sentence when US4 (subscriptions) is in main and feeds the calculation. */}
+            {noStatements ? (
+              <Notice>{t('noSubscriptions')}</Notice>
+            ) : (
               <>
+                <div className="accounts-tiles">
+                  <Card>
+                    <div className="accounts-tile">
+                      <span>{t('tileCoProducers')}</span>
+                      <strong>{formatMoney(owedSum(data.coProducers))}</strong>
+                      <small>{t('tileCoProducersHint', { n: owed(data.coProducers).length, total: data.coProducers.length })}</small>
+                    </div>
+                  </Card>
+                  <Card>
+                    <div className="accounts-tile">
+                      <span>{t('tileProducers')}</span>
+                      <strong>{formatMoney(owedSum(data.producers))}</strong>
+                      <small>{t('tileProducersHint', { n: owed(data.producers).length, total: data.producers.length })}</small>
+                    </div>
+                  </Card>
+                </div>
                 {statementTable(t('coProducers'), t('colCoProducer'), t('colPaid'), data.coProducers)}
                 {statementTable(t('producers'), t('colProducer'), t('colReceived'), data.producers)}
               </>
             )}
           </>
+        )}
+
+        {period && data && (
+          <details className="accounts-how">
+            <summary>{t('how')}</summary>
+            <p>{t('rule')}</p>
+          </details>
         )}
       </div>
     </AppShell>
