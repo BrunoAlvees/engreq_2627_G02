@@ -1,6 +1,7 @@
 # 7.5 US5 – Amounts to Pay and Receive, with Balances (report section draft)
 
-**Owner:** Bruno · **Status:** draft written by the hpserver agent (Claude Code) on 09/12, not reviewed yet by Bruno.
+**Owner:** Bruno · **Status:** draft written by the hpserver agent (Claude Code) on 09/12; reviewed by Bruno on 10/12
+against `main` (T6 access rule, payment options D14, US7).
 The story map and the prioritisation rationale are **proposals**: the group decides them (plan, decisions D3 and D4).
 Built with the story mapping steps of classes TP6/TP7 (frame → big picture → explore → slice) and MoSCoW (D4).
 Details and sources: [US5 story file](../../../_bmad-output/implementation-artifacts/us5-amounts-and-balances.md);
@@ -12,7 +13,7 @@ activity diagram in section 6.4.
 |---|---|
 | **User story** | As an AMAP Manager I want to trigger the calculation of the amounts to be paid by the Co-producers and of the amounts to be received by the Producers, taking into account the subscriptions and the payments made. The calculation must consider the balances carried over from previous periods. |
 | **Owner** | Bruno |
-| **Description** | For an open subscription period, the AMAP Manager triggers the calculation and gets one **account statement** per Co-producer (amount to pay) and one per Producer (amount to receive): previous balance, value subscribed in the period, payments made and final balance. The final balance is carried to the next period of the same AMAP. It uses the subscriptions and payments of US4 and the reference prices of the catalogue (US1); its results feed the KPIs of US7. |
+| **Description** | For an open subscription period, the AMAP Manager triggers the calculation and gets one **account statement** per Co-producer (amount to pay) and one per Producer (amount to receive): previous balance, value subscribed in the period, payments made and final balance. The final balance is carried to the next period of the same AMAP. It uses the subscriptions and payments of US4 and the reference prices of the catalogue (US1); US7 reads the same subscriptions for its KPIs. |
 
 ## Story Map – proposal
 
@@ -28,8 +29,8 @@ activity diagram in section 6.4.
 
 | | 1. Choose the period *(AMAP Manager)* | 2. Calculate *(AMAP Manager / System)* | 3. Read the statements *(AMAP Manager)* | 4. Follow up the payments *(Co-producer, Producer)* |
 |---|---|---|---|---|
-| **MVP** | Choose the AMAP and an open period | Period amount = subscribed quantity × reference price · deduct payments made · carry the previous period's final balance · recalculate after new payments (later calculated periods follow) | Two tables, to pay by co-producer and to receive by producer, with previous balance, period amount, payments, final balance, status and totals | — |
-| **MVI1** | Only the AMAP Manager of that AMAP (T6) | Statements kept in PostgreSQL (after US4 is in `main`) | Breakdown of a co-producer's amount by producer (TP1 FR-31) | Co-producer sees their own statement; producer sees the summary of payments received (FR-33) |
+| **MVP** | Choose one of the AMAPs the manager manages (T6) and an open period | Period amount = subscribed quantity × reference price · deduct payments made · carry the previous period's final balance · recalculate after new payments (later calculated periods follow) | Two tables, to pay by co-producer and to receive by producer, with previous balance, period amount, payments, final balance, status and totals | — |
+| **MVI1** | — | Statements kept in PostgreSQL (after US4 is in `main`) | Breakdown of a co-producer's amount by producer (TP1 FR-31) | Co-producer sees their own statement; producer sees the summary of payments received (FR-33) |
 | **MVI2** | — | — | Export of the statements (e.g. CSV) | Payment request sent to each co-producer (FR-31) · late-payment notices (FR-33, needs the instalment due dates of US3/US4) |
 | **Backlog** | — | Extras, weighed products and compensated missing items in the amount (FR-31, depends on domain model open question 2) | — | Centralised online payment split among producers through a licensed provider (FR-32) |
 
@@ -43,13 +44,13 @@ co-producer still has to pay and each producer still has to receive, without a s
 
 ## Prioritisation Rationale – proposal (MoSCoW)
 
-- **MVP (Must).** It is the brief's story and the base of US7 (KPI K2 uses subscribed values; K5, in the backlog, uses the payments of US5).
+- **MVP (Must).** It is the brief's story; US7 (KPIs K1 and K2) reads the same subscriptions, and K5, in the backlog, would use the payments of US5.
   In TP1 the matching requirements are *Must* (FR-31 calculate the amount, FR-33 track payments). The MVP keeps only
   what the brief asks: subscriptions, payments made and carried balances. Recalculation is in the MVP because
   payments keep coming in after the first calculation and the carried balances must stay right. Effort: medium
-  (pure calculation functions, one resource with POST and GET, one screen).
-- **MVI1 (Should).** Restricting the calculation to the AMAP's manager depends on T6; persistence depends on US4
-  being in `main`. The breakdown by producer and the views of co-producers and producers are valuable but a first
+  (pure calculation functions, one resource with POST and GET, one screen). Restricting it to the AMAP's managers
+  moved into the MVP once T6 was in `main` (09/12): the statements say what each person owes or is owed.
+- **MVI1 (Should).** Persistence depends on US4 being in `main`. The breakdown by producer and the views of co-producers and producers are valuable but a first
   period can be managed by the manager alone.
 - **MVI2 (Could).** Payment requests and late-payment notices need notifications and the instalment due dates
   (US3/US4 payment options), which are not in the brief's US5.
@@ -59,7 +60,8 @@ co-producer still has to pay and each producer still has to receive, without a s
 
 ## Acceptance Criteria
 
-Each criterion has at least one automated test (`app/backend/tests/accountStatement.test.ts`, 23 tests).
+Each criterion has at least one automated test (`app/backend/tests/accountStatement.test.ts`, 23 tests; access in
+`tests/access.test.ts`).
 
 1. **AC1** The AMAP Manager triggers the calculation of an open period; the answer (201) has one account statement per Co-producer and one per Producer with a subscription in that period.
 2. **AC2** The period amount is Σ subscribed quantity × reference price, in euro cents (rounded per line); a co-producer's subscriptions to several producers add up.
@@ -71,7 +73,8 @@ Each criterion has at least one automated test (`app/backend/tests/accountStatem
 8. **AC8** 409 when the period cannot be calculated: it is a draft, or the previous open period was not calculated.
 9. **AC9** Calculating again replaces the period's statements without duplicates (200) and recalculates in order the later periods already calculated.
 
-"Only the AMAP Manager of that AMAP" waits for authentication and roles (T6), as in US2.
+Only a manager of the period's AMAP calculates and reads the statements (task T6): another AMAP's manager, a farm, a
+co-producer and the FAIR administrator get 403, and without a session 401 (`access.test.ts`).
 
 ## Assumptions
 
@@ -83,7 +86,7 @@ Each criterion has at least one automated test (`app/backend/tests/accountStatem
 | A4 | The previous period is the open period of the same AMAP with the closest earlier start; it must be calculated first | Provisional |
 | A5 | A period can always be recalculated; the later periods already calculated are recalculated in order with the new balances | Confirmed by Bruno (08/12) |
 | A6 | Statements are kept in memory until US4 is in `main`, then in PostgreSQL | Provisional, technical |
-| A7 | The chosen payment option (full or instalments) does not change the amount due in the period; instalment due dates and late payments stay out | Provisional |
+| A7 | The payment option of the offer (when the co-producer pays: upfront, monthly in instalments or at each delivery, domain model D14) does not change the amount due in the period, only when it is paid; due dates and late payments stay out | Provisional |
 
 ## Screenshots
 
