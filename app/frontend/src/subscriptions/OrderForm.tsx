@@ -1,0 +1,242 @@
+import { useEffect, useState } from 'react'
+import { useLanguage, useT } from '../i18n/language.ts'
+import { weekday } from '../subscriptionPeriods/api.ts'
+import { Badge, Button, Notice, formatDate, formatMoney } from '../ui'
+import { type FarmOffer, type LineInput, type OfferItem, type PaymentOption, type PeriodOffers, type Subscription, subscriptionsApi } from './api.ts'
+import { type Key, messages } from './messages.ts'
+
+// US4 subscription form, look of the TP1 mockup D10 / M06 ("replaces the Google Forms", Bruno 10/12): one page with
+// every farm of the period, each product with its photo, its price and a − n + quantity per delivery; how to pay to
+// each farm; a summary with the total and one button. Quantities can differ per date ("Quantidades diferentes por
+// data"). Content from the domain model: Subscription per farm offer, lines per delivery date, a PaymentOption.
+
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date())
+const key = (offerId: string, dateId: string) => `${offerId}|${dateId}`
+type Draft = Record<string, { qty: Record<string, number>; optionId: string }> // by periodOfferId
+
+const draftFrom = (farms: FarmOffer[], mine: Subscription[]): Draft =>
+  Object.fromEntries(
+    farms.map((f) => {
+      const s = mine.find((x) => x.periodOfferId === f.periodOfferId)
+      return [f.periodOfferId, {
+        qty: Object.fromEntries((s?.lines ?? []).map((l) => [key(l.offerId, l.deliveryDateId), l.subscribedQuantity])),
+        optionId: s?.paymentOptionId ?? (f.paymentOptions.length === 1 ? f.paymentOptions[0].id : ''),
+      }]
+    }),
+  )
+
+export function OrderForm(props: {
+  offers: PeriodOffers
+  mine: Subscription[]
+  optionLabel: (o: PaymentOption) => string
+  errorText: (e: unknown) => string
+  onSaved: () => Promise<void>
+}) {
+  const { lang } = useLanguage()
+  const t = useT(messages)
+  const { offers, mine } = props
+  const [draft, setDraft] = useState<Draft>(() => draftFrom(offers.offers, mine))
+  const [perDate, setPerDate] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  useEffect(() => setDraft(draftFrom(offers.offers, mine)), [offers, mine])
+  // From "My subscriptions" (#farm-…): go to that farm.
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [])
+
+  const now = today()
+  const dateOf = (id: string) => offers.deliveryDates.find((d) => d.id === id)?.date ?? ''
+  const existing = (f: FarmOffer) => mine.find((s) => s.periodOfferId === f.periodOfferId)
+  const locked = (f: FarmOffer) => {
+    const s = existing(f)
+    return !!s && s.lines.length > 0 && s.lines.map((l) => dateOf(l.deliveryDateId)).sort()[0] <= now
+  }
+  const editableDates = (f: FarmOffer, item: OfferItem) => (locked(f) ? [] : item.deliveryDateIds.filter((id) => dateOf(id) > now))
+  const qty = (f: FarmOffer, item: OfferItem, dateId: string) => draft[f.periodOfferId]?.qty[key(item.offerId, dateId)] ?? 0
+  const perDelivery = (f: FarmOffer, item: OfferItem) => {
+    const dates = locked(f) ? item.deliveryDateIds : editableDates(f, item)
+    const values = new Set(dates.map((d) => qty(f, item, d)))
+    return values.size === 1 ? [...values][0] : null // null: different quantities on different dates
+  }
+  const itemTotal = (f: FarmOffer, item: OfferItem) =>
+    item.deliveryDateIds.reduce((sum, d) => sum + qty(f, item, d) * item.referencePrice.cents, 0)
+  const farmTotal = (f: FarmOffer) => f.items.reduce((sum, i) => sum + itemTotal(f, i), 0)
+  const linesOf = (f: FarmOffer): LineInput[] =>
+    f.items.flatMap((i) => i.deliveryDateIds.filter((d) => qty(f, i, d) > 0).map((d) => ({ offerKind: i.offerKind, offerId: i.offerId, deliveryDateId: d, quantity: qty(f, i, d) })))
+  const changed = (f: FarmOffer) => {
+    const s = existing(f)
+    const before = (s?.lines ?? []).map((l) => `${key(l.offerId, l.deliveryDateId)}=${l.subscribedQuantity}`).sort().join()
+    const after = linesOf(f).map((l) => `${key(l.offerId, l.deliveryDateId)}=${l.quantity}`).sort().join()
+    return before !== after || (!!s && after !== '' && s.paymentOptionId !== draft[f.periodOfferId]?.optionId)
+  }
+
+  const setQty = (f: FarmOffer, item: OfferItem, dates: string[], n: number) =>
+    setDraft((d) => {
+      const farm = d[f.periodOfferId]
+      const next = { ...farm.qty }
+      for (const date of dates) next[key(item.offerId, date)] = Math.max(0, n)
+      return { ...d, [f.periodOfferId]: { ...farm, qty: next } }
+    })
+  const setOption = (f: FarmOffer, optionId: string) =>
+    setDraft((d) => ({ ...d, [f.periodOfferId]: { ...d[f.periodOfferId], optionId } }))
+  const togglePerDate = (offerId: string) =>
+    setPerDate((s) => { const n = new Set(s); if (n.has(offerId)) n.delete(offerId); else n.add(offerId); return n })
+
+  const packaging = (item: OfferItem) => {
+    if (!item.packaging) return t('basket')
+    const { amount, unit } = item.packaging
+    const plural = amount !== 1 && ['UNIT', 'DOZEN', 'BUNCH'].includes(unit) ? 'S' : ''
+    const k = `unit_${unit}${plural}`
+    return `${amount.toLocaleString(lang === 'pt' ? 'pt-PT' : 'en-GB')} ${k in messages[lang] ? t(k as Key) : unit.toLowerCase()}`
+  }
+  const paymentDetail = (f: FarmOffer, o: PaymentOption) => {
+    const total = farmTotal(f)
+    if (total === 0) return ''
+    if (o.schedule === 'MONTHLY') return t('perInstalment', { value: formatMoney(Math.round(total / o.instalments)) })
+    if (o.schedule === 'PER_DELIVERY') {
+      const first = offers.deliveryDates.find((d) => f.items.some((i) => qty(f, i, d.id) > 0))
+      const value = first ? f.items.reduce((sum, i) => sum + qty(f, i, first.id) * i.referencePrice.cents, 0) : 0
+      return t('firstDelivery', { value: formatMoney(value) })
+    }
+    return formatMoney(total)
+  }
+
+  const toSave = offers.offers.filter((f) => !locked(f) && changed(f))
+  const total = offers.offers.reduce((sum, f) => sum + farmTotal(f), 0)
+
+  const save = async () => {
+    setError(undefined)
+    const missing = toSave.find((f) => linesOf(f).length > 0 && !draft[f.periodOfferId].optionId)
+    if (missing) {
+      setError(t('choosePayment', { farm: missing.producer.name }))
+      document.getElementById(`pay-${missing.periodOfferId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
+    const leaving = toSave.filter((f) => existing(f) && linesOf(f).length === 0)
+    if (leaving.length > 0 && !confirm(t('confirmLeave', { farms: leaving.map((f) => f.producer.name).join(', ') }))) return
+    try {
+      setBusy(true)
+      for (const f of toSave) {
+        const s = existing(f)
+        const lines = linesOf(f)
+        const body = { paymentOptionId: draft[f.periodOfferId].optionId, lines }
+        if (s && lines.length === 0) await subscriptionsApi.cancel(s.id)
+        else if (s) await subscriptionsApi.change(s.id, body)
+        else if (lines.length > 0) await subscriptionsApi.subscribe(offers.periodId, { periodOfferId: f.periodOfferId, ...body })
+      }
+      await props.onSaved()
+    } catch (e) {
+      setError(props.errorText(e))
+      await props.onSaved().catch(() => {})
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="sub-order">
+      <div className="sub-stack">
+        {offers.offers.map((f) => {
+          const isLocked = locked(f)
+          const farmSum = farmTotal(f)
+          return (
+            <section key={f.periodOfferId} id={`farm-${f.periodOfferId}`} className="ui-card sub-farm-card">
+              <header className="sub-farm-head">
+                {f.producer.photoUrl && <img src={f.producer.photoUrl} alt="" />}
+                <h2>{f.producer.name}</h2>
+                {existing(f) && <Badge tone="success">{t('subscribed')}</Badge>}
+                {isLocked && <Badge tone="warning">{t('lockedFarm')}</Badge>}
+              </header>
+              {f.items.map((item) => {
+                const per = perDelivery(f, item)
+                const dates = editableDates(f, item)
+                const n = item.deliveryDateIds.length
+                const open = perDate.has(item.offerId)
+                const value = itemTotal(f, item)
+                return (
+                  <div key={item.offerId} className={`sub-item ${value > 0 ? 'is-chosen' : ''}`}>
+                    <img className="sub-item-photo" src={item.photoUrl} alt="" loading="lazy" />
+                    <div className="sub-item-text">
+                      <span><strong>{item.name}</strong> <span className="sub-item-pack">· {packaging(item)}</span></span>
+                      {item.description && <small className="sub-item-desc">{item.description}</small>}
+                      <small>{t('each', { price: formatMoney(item.referencePrice.cents) })} · {n === 1 ? t('oneDelivery') : t('deliveries', { n })}
+                        {n > 1 && dates.length > 0 && (
+                          <> · <button type="button" className="sub-linklike" onClick={() => togglePerDate(item.offerId)}>
+                            {open ? t('hideDates') : t('adjustDates')}</button></>
+                        )}
+                      </small>
+                    </div>
+                    <div className="sub-item-qty">
+                      {!open && <Stepper t={t} value={per} label={`${item.name}, ${t('perDelivery')}`} disabled={dates.length === 0}
+                        onChange={(v) => setQty(f, item, dates, v)} />}
+                      {!open && <small>{t('perDelivery')}</small>}
+                    </div>
+                    <div className="sub-item-value">{value > 0 ? formatMoney(value) : '—'}</div>
+                    {open && (
+                      <div className="sub-dates">
+                        {item.deliveryDateIds.map((d) => (
+                          <div key={d} className="sub-date">
+                            <span>{formatDate(dateOf(d))}<small>{weekday(dateOf(d), lang)}</small></span>
+                            <Stepper t={t} value={qty(f, item, d)} label={`${item.name}, ${formatDate(dateOf(d))}`} disabled={!dates.includes(d)}
+                              onChange={(v) => setQty(f, item, [d], v)} />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+              {farmSum > 0 && (
+                <fieldset id={`pay-${f.periodOfferId}`} className="sub-options" disabled={isLocked}>
+                  <legend>{t('payFarm', { farm: f.producer.name })}</legend>
+                  {f.paymentOptions.map((o) => (
+                    <label key={o.id} className={o.id === draft[f.periodOfferId]?.optionId ? 'is-chosen' : undefined}>
+                      <input type="radio" name={`pay-${f.periodOfferId}`} checked={o.id === draft[f.periodOfferId]?.optionId}
+                        onChange={() => setOption(f, o.id)} />
+                      <span>{props.optionLabel(o)}</span>
+                      <small>{paymentDetail(f, o)}</small>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </section>
+          )
+        })}
+      </div>
+
+      <aside className="ui-card sub-summary">
+        <h2>{t('summary')}</h2>
+        {total === 0 && toSave.length === 0 && <p className="sub-hint">{t('nothingChosen')}</p>}
+        <ul>
+          {offers.offers.filter((f) => farmTotal(f) > 0).map((f) => {
+            const o = f.paymentOptions.find((x) => x.id === draft[f.periodOfferId]?.optionId)
+            return (
+              <li key={f.periodOfferId}>
+                <span>{f.producer.name}{o && <small>{props.optionLabel(o)}</small>}</span>
+                <strong>{formatMoney(farmTotal(f))}</strong>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="sub-summary-total"><span>{t('periodTotal')}</span><span className="sub-total">{formatMoney(total)}</span></div>
+        {error && <Notice tone="error">{error}</Notice>}
+        <Button disabled={busy || toSave.length === 0} onClick={save}>{t('saveAll')}</Button>
+        <small className="sub-hint">{toSave.length > 0 ? t('unsaved') + ' · ' : ''}{t('saveHint')}</small>
+      </aside>
+    </div>
+  )
+}
+
+// − n + control. Outside OrderForm so the buttons keep focus between clicks (keyboard users).
+function Stepper(p: { t: (k: Key) => string; value: number | null; label: string; onChange: (n: number) => void; disabled?: boolean }) {
+  return (
+    <div className="sub-stepper" role="group" aria-label={p.label}>
+      <button type="button" aria-label={`${p.t('less')}: ${p.label}`} disabled={p.disabled || (p.value ?? 0) <= 0}
+        onClick={() => p.onChange((p.value ?? 1) - 1)}>−</button>
+      <output aria-live="polite">{p.value ?? p.t('varies')}</output>
+      <button type="button" aria-label={`${p.t('more')}: ${p.label}`} disabled={p.disabled}
+        onClick={() => p.onChange((p.value ?? 0) + 1)}>+</button>
+    </div>
+  )
+}

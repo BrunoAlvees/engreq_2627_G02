@@ -167,8 +167,8 @@ describe('AC1 the co-producer sees the offers of the open period, by farm', () =
     expect(res.body.offers.map((o: { producer: { name: string } }) => o.producer.name)).toEqual(['BioGoods', 'Quinta da Serrinha']);
     const [bio] = res.body.offers;
     expect(bio.items).toEqual([
-      expect.objectContaining({ offerKind: 'composite', name: 'Farm basket', referencePrice: { cents: 1650, currency: 'EUR' }, deliveryDateIds: dates }),
-      expect.objectContaining({ offerKind: 'simple', name: 'Eggs (1 DOZEN)', referencePrice: { cents: 350, currency: 'EUR' }, deliveryDateIds: [dates[0]] }),
+      expect.objectContaining({ offerKind: 'composite', name: 'Farm basket', packaging: null, referencePrice: { cents: 1650, currency: 'EUR' }, deliveryDateIds: dates }),
+      expect.objectContaining({ offerKind: 'simple', name: 'Eggs', packaging: { amount: 1, unit: 'DOZEN' }, referencePrice: { cents: 350, currency: 'EUR' }, deliveryDateIds: [dates[0]] }),
     ]);
     expect(bio.paymentOptions.map((o: { schedule: string }) => o.schedule)).toEqual(['UPFRONT', 'MONTHLY']);
   });

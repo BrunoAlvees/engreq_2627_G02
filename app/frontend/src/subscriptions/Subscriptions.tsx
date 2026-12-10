@@ -3,15 +3,16 @@ import { useLanguage, useT } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
-import { api, periodName, type SubscriptionPeriod, weekday } from '../subscriptionPeriods/api.ts'
-import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, formatDate, formatMoney } from '../ui'
-import { type FarmOffer, type LineInput, type PaymentOption, type PeriodOffers, type Subscription, subscriptionsApi } from './api.ts'
+import { api, periodName, type SubscriptionPeriod } from '../subscriptionPeriods/api.ts'
+import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, formatDate, formatMoney } from '../ui'
+import { type PaymentOption, type PeriodOffers, type Subscription, subscriptionsApi } from './api.ts'
+import { OrderForm } from './OrderForm.tsx'
 import { type Key, messages } from './messages.ts'
 import './subscriptions.css'
 
-// US4: the co-producer subscribes to the producers' offers of an open period of their AMAP, one farm at a time
-// (Bruno, 10/12): quantities per delivery date and when to pay, from the options the farm gives (US3).
-// /coproducer lists the farms; /coproducer/mine lists the subscriptions with their value.
+// US4: the co-producer subscribes to the producers' offers of an open period of their AMAP (OrderForm.tsx: one
+// form with every farm, mockup D10 / M06): quantities per delivery and when to pay, from the options each farm gives
+// (US3). /coproducer is the form; /coproducer/mine lists the subscriptions with their value and the payments.
 // Change or cancel until the subscription's first delivery; after that, the AMAP management (Sprint 2).
 
 // Today in Portugal (yyyy-mm-dd), as the backend checks it.
@@ -28,7 +29,6 @@ export default function Subscriptions() {
   const [offers, setOffers] = useState<PeriodOffers>()
   const [mine, setMine] = useState<Subscription[]>([])
   const [loading, setLoading] = useState(true)
-  const [open, setOpen] = useState<FarmOffer>()
   const [toast, setToast] = useState<'saved' | 'cancelled' | { paid: number }>()
   const [paying, setPaying] = useState('')
   const [refresh, setRefresh] = useState(0) // reloads after a payment is recorded
@@ -88,16 +88,9 @@ export default function Subscriptions() {
     return k in messages[lang] ? t(k as Key) : t('err_UNKNOWN')
   }
   const dateOf = (id: string) => offers?.deliveryDates.find((d) => d.id === id)?.date ?? ''
-  const subscriptionOf = (farm: FarmOffer) => mine.find((s) => s.periodOfferId === farm.periodOfferId)
   const locked = (s: Subscription) => s.lines.length > 0 && s.lines.map((l) => dateOf(l.deliveryDateId)).sort()[0] <= today()
   const optionLabel = (o: PaymentOption) =>
     o.schedule === 'UPFRONT' ? t('payUpfront') : o.schedule === 'MONTHLY' ? t('payMonthly', { n: o.instalments }) : t('payPerDelivery')
-
-  const done = async (message: 'saved' | 'cancelled') => {
-    setOpen(undefined)
-    setToast(message)
-    await reload(periodId).catch(setError)
-  }
 
   const period = periods.find((p) => p.id === periodId)
   const amaps = me.coProducerOf.map((a) => a.name).join(', ')
@@ -119,34 +112,11 @@ export default function Subscriptions() {
 
         {view === 'subscribe' && offers && (
           <>
-            {period && periods.length === 1 && <p className="sub-hint"><strong>{periodName(period.start, period.end, lang)}</strong> · {t('intro')}</p>}
-            {period && periods.length > 1 && <p className="sub-hint">{t('intro')}</p>}
-            {offers.offers.length === 0 && <Notice>{t('noOffers')}</Notice>}
-            <div className="sub-farms">
-              {offers.offers.map((farm) => {
-                const s = subscriptionOf(farm)
-                return (
-                  <Card key={farm.periodOfferId} highlight={!!s}>
-                    <div className="sub-farm">
-                      <div className="sub-farm-head">
-                        {farm.producer.photoUrl && <img src={farm.producer.photoUrl} alt="" />}
-                        <h2>{farm.producer.name}</h2>
-                      </div>
-                      <ul>
-                        {farm.items.slice(0, 4).map((i) => <li key={i.offerId}>{i.name} · {formatMoney(i.referencePrice.cents)}</li>)}
-                        {farm.items.length > 4 && <li>…</li>}
-                      </ul>
-                      <div className="sub-farm-foot">
-                        {s ? <Badge tone="success">{t('subscribed')} · {formatMoney(s.total.cents)}</Badge> : <span className="sub-hint">{farm.items.length === 1 ? t('oneItem') : t('items', { n: farm.items.length })}</span>}
-                        <Button variant={s ? 'secondary' : 'primary'} onClick={() => setOpen(farm)}>
-                          {s ? (locked(s) ? t('viewOnly') : t('view')) : t('subscribe')}
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                )
-              })}
-            </div>
+            {period && <p className="sub-hint">{periods.length === 1 && <strong>{periodName(period.start, period.end, lang)} · </strong>}{t('intro')}</p>}
+            {offers.offers.length === 0 ? <Notice>{t('noOffers')}</Notice> : (
+              <OrderForm offers={offers} mine={mine} optionLabel={optionLabel} errorText={errorText}
+                onSaved={async () => { await reload(periodId); setToast('saved') }} />
+            )}
           </>
         )}
 
@@ -165,7 +135,7 @@ export default function Subscriptions() {
                 return (
                   <Card key={s.id} title={farm?.producer.name ?? '—'}
                     aside={<>{option && <Badge>{t('paymentOf', { option: optionLabel(option) })}</Badge>}{' '}
-                      {farm && <Button variant="link" onClick={() => setOpen(farm)}>{locked(s) ? t('viewOnly') : t('view')}</Button>}</>}>
+                      {farm && <Button variant="link" onClick={() => window.location.assign(`/coproducer#farm-${farm.periodOfferId}`)}>{locked(s) ? t('viewOnly') : t('view')}</Button>}</>}>
                     <Table columns={[t('colDate'), t('product'), t('colQuantity'), t('colValue')]}>
                       {s.lines.map((l) => (
                         <tr key={key(l.offerId, l.deliveryDateId)}>
@@ -200,30 +170,6 @@ export default function Subscriptions() {
         )}
       </div>
 
-      {open && offers && (
-        <FarmModal
-          farm={open}
-          dates={offers.deliveryDates}
-          existing={subscriptionOf(open)}
-          locked={(() => { const s = subscriptionOf(open); return !!s && locked(s) })()}
-          optionLabel={optionLabel}
-          errorText={errorText}
-          onClose={() => setOpen(undefined)}
-          onSubmit={async (body) => {
-            const s = subscriptionOf(open)
-            if (s) await subscriptionsApi.change(s.id, body)
-            else await subscriptionsApi.subscribe(periodId, { periodOfferId: open.periodOfferId, ...body })
-            await done('saved')
-          }}
-          onCancel={async () => {
-            const s = subscriptionOf(open)
-            if (!s || !confirm(t('confirmCancel', { farm: open.producer.name }))) return
-            await subscriptionsApi.cancel(s.id)
-            await done('cancelled')
-          }}
-        />
-      )}
-
       {toast && (
         <div className="sub-toast">
           <Notice>
@@ -233,139 +179,5 @@ export default function Subscriptions() {
         </div>
       )}
     </AppShell>
-  )
-}
-
-// One farm: a grid of quantities (rows: products; columns: delivery dates) and the payment option.
-function FarmModal(props: {
-  farm: FarmOffer
-  dates: { id: string; date: string }[]
-  existing?: Subscription
-  locked: boolean
-  optionLabel: (o: PaymentOption) => string
-  errorText: (e: unknown) => string
-  onClose: () => void
-  onSubmit: (body: { paymentOptionId: string; lines: LineInput[] }) => Promise<void>
-  onCancel: () => Promise<void>
-}) {
-  const { lang } = useLanguage()
-  const t = useT(messages)
-  const { farm, existing } = props
-  // Only the dates on which the farm delivers something.
-  const dates = props.dates.filter((d) => farm.items.some((i) => i.deliveryDateIds.includes(d.id)))
-  const [qty, setQty] = useState<Record<string, string>>(() =>
-    Object.fromEntries((existing?.lines ?? []).map((l) => [key(l.offerId, l.deliveryDateId), String(l.subscribedQuantity)])),
-  )
-  const [optionId, setOptionId] = useState(existing?.paymentOptionId ?? (farm.paymentOptions.length === 1 ? farm.paymentOptions[0].id : ''))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<unknown>()
-  const now = today()
-  const editable = (dateId: string, offered: boolean) => offered && !props.locked && (dates.find((d) => d.id === dateId)?.date ?? '') > now
-
-  const lines: LineInput[] = []
-  for (const item of farm.items) {
-    for (const d of dates) {
-      const n = Number(qty[key(item.offerId, d.id)] ?? '')
-      if (qty[key(item.offerId, d.id)] && n !== 0) lines.push({ offerKind: item.offerKind, offerId: item.offerId, deliveryDateId: d.id, quantity: n })
-    }
-  }
-  const total = lines.reduce((sum, l) => sum + l.quantity * (farm.items.find((i) => i.offerId === l.offerId)?.referencePrice.cents ?? 0), 0)
-  const firstDate = dates.find((d) => lines.some((l) => l.deliveryDateId === d.id))
-  const firstValue = firstDate
-    ? lines.filter((l) => l.deliveryDateId === firstDate.id).reduce((sum, l) => sum + l.quantity * (farm.items.find((i) => i.offerId === l.offerId)?.referencePrice.cents ?? 0), 0)
-    : 0
-  const detail = (o: PaymentOption) =>
-    total === 0 ? '' : o.schedule === 'MONTHLY' ? t('perInstalment', { value: formatMoney(Math.round(total / o.instalments)) })
-      : o.schedule === 'PER_DELIVERY' ? t('firstDelivery', { value: formatMoney(firstValue) }) : formatMoney(total)
-
-  const setAll = (offerId: string, value: string) =>
-    setQty((q) => {
-      const next = { ...q }
-      const item = farm.items.find((i) => i.offerId === offerId)!
-      for (const d of dates) if (editable(d.id, item.deliveryDateIds.includes(d.id))) next[key(offerId, d.id)] = value
-      return next
-    })
-
-  const run = async (action: () => Promise<void>) => {
-    try {
-      setBusy(true)
-      setError(undefined)
-      await action()
-    } catch (e) {
-      setError(e)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Modal title={farm.producer.name} hint={props.locked ? t('locked') : t('modalHint')} closeLabel={t('close')} onClose={props.onClose}>
-      <div className="sub-grid-wrap">
-        <table className="sub-grid">
-          <thead>
-            <tr>
-              <th>{t('product')}</th>
-              {dates.map((d) => (
-                <th key={d.id}>{formatDate(d.date)}<small>{weekday(d.date, lang)}</small></th>
-              ))}
-              {dates.length > 1 && !props.locked && <th>{t('sameOnAll')}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {farm.items.map((item) => (
-              <tr key={item.offerId}>
-                <td>{item.name}<small>{formatMoney(item.referencePrice.cents)}</small></td>
-                {dates.map((d) => {
-                  const offered = item.deliveryDateIds.includes(d.id)
-                  const k = key(item.offerId, d.id)
-                  if (!offered) return <td key={d.id} className="sub-na">{t('notOffered')}</td>
-                  if (!editable(d.id, offered)) {
-                    return <td key={d.id} className="sub-na">{qty[k] ?? (d.date <= now ? t('passed') : '0')}</td>
-                  }
-                  return (
-                    <td key={d.id}>
-                      <input type="number" min={0} step={1} inputMode="numeric" value={qty[k] ?? ''} placeholder="0"
-                        aria-label={`${item.name}, ${formatDate(d.date)}`}
-                        onChange={(e) => setQty((q) => ({ ...q, [k]: e.target.value }))} />
-                    </td>
-                  )
-                })}
-                {dates.length > 1 && !props.locked && (
-                  <td>
-                    <input type="number" min={0} step={1} inputMode="numeric" placeholder="—" aria-label={`${item.name}, ${t('sameOnAll')}`}
-                      onChange={(e) => setAll(item.offerId, e.target.value)} />
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <fieldset className="sub-options" disabled={props.locked} style={{ border: 0, padding: 0 }}>
-        <legend><strong>{t('howToPay')}</strong></legend>
-        {farm.paymentOptions.map((o) => (
-          <label key={o.id} className={o.id === optionId ? 'is-chosen' : undefined}>
-            <input type="radio" name="payment" checked={o.id === optionId} onChange={() => setOptionId(o.id)} />
-            <span>{props.optionLabel(o)}</span>
-            <small>{detail(o)}</small>
-          </label>
-        ))}
-      </fieldset>
-
-      {error !== undefined && <Notice tone="error">{props.errorText(error)}</Notice>}
-
-      <div className="sub-foot">
-        <div><span className="sub-hint">{t('total')} </span><span className="sub-total">{formatMoney(total)}</span></div>
-        {!props.locked && (
-          <div className="sub-actions">
-            {existing && <Button variant="secondary" disabled={busy} onClick={() => run(props.onCancel)}>{t('cancelSubscription')}</Button>}
-            <Button disabled={busy} onClick={() => run(() => props.onSubmit({ paymentOptionId: optionId, lines }))}>
-              {existing ? t('save') : t('subscribe')}
-            </Button>
-          </div>
-        )}
-      </div>
-    </Modal>
   )
 }

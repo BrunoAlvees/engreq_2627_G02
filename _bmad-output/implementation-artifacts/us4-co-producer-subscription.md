@@ -13,7 +13,10 @@ available." (brief, Sprint 1)
 
 ## Decisions (Bruno, 10/12)
 
-- D1: the screen shows one farm's offer at a time (a card per farm, a window with the quantity grid).
+- D1: one form with every farm of the period (mockup D10 / M06, "replaces the Google Forms"; Bruno, 10/12,
+  after finding the first version, one farm at a time in a window, not intuitive): each product with its photo,
+  price and a − n + quantity per delivery, "different quantities per date" when needed, how to pay each farm,
+  and a summary with the total and one confirm button.
 - D2: one subscription per co-producer and farm offer; changing it replaces its lines.
 - D3: free change or cancel until the subscription's first delivery; after that, only the AMAP management
   (interviews 10/11). The management approval itself is phase 3 (Sprint 2 if there is no time).
@@ -75,7 +78,7 @@ available." (brief, Sprint 1)
   wiring in `src/app.ts` and `src/server.ts` (US5 and US7 now read the real subscriptions).
 - Database: models `Subscription` and `SubscriptionLine`, migration `20261210150000_us4_subscriptions`.
 - Tests: `tests/subscription.test.ts` (21 tests; 210 in total pass).
-- Frontend: `src/subscriptions/` (Subscriptions.tsx, api.ts, messages.ts, subscriptions.css), routes
+- Frontend: `src/subscriptions/` (Subscriptions.tsx, OrderForm.tsx, api.ts, messages.ts, subscriptions.css), routes
   `/coproducer` and `/coproducer/mine` in `App.tsx`, menu paths in `src/ui/index.tsx`.
 
 ## Checked in the browser (10/12, in-memory demo data)
@@ -85,6 +88,5 @@ total, change the subscription, PT/EN, phone size. Cancel is covered by the test
 
 ## Open points
 
-- The unit in a simple offer's name shows the code ("1 DOZEN"), as the catalogue stores it.
 - Phase 3: management approval to change or leave after the first delivery (Sprint 2 if no time).
 - A webhook would confirm Multibanco payments without waiting for the co-producer to open the screen.

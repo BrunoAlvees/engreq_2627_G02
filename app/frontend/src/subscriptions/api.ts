@@ -19,6 +19,7 @@ export interface OfferItem {
   name: string
   description: string
   photoUrl: string
+  packaging: { amount: number; unit: string } | null // simple offers; null for a basket
   referencePrice: Money
   deliveryDateIds: string[]
 }

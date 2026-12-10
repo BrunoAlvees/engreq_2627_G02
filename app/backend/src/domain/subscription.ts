@@ -6,7 +6,7 @@ import { DomainError, invalid, notFound } from './errors.js';
 import type { OfferKind, PaymentOption, PeriodOffer, PeriodOfferLine, PeriodOfferRepository } from './periodOffer.js';
 import type { SubscriptionPeriod, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
 import type { SupplyRepository } from './supply.js';
-import type { Money } from './types.js';
+import type { Money, Quantity } from './types.js';
 
 // US4: "As a Co-producer I want to subscribe to the offer created by the Producers, choosing the products and the
 // quantities I want to receive on each date, and the form and splitting of the payment from the options available."
@@ -65,6 +65,7 @@ export interface OfferItem {
   name: string;
   description: string;
   photoUrl: string;
+  packaging: Quantity | null; // a simple offer's content (e.g. 2 kg); null for a basket
   referencePrice: Money;
   deliveryDateIds: string[];
 }
@@ -213,13 +214,13 @@ export class SubscriptionService {
     if (line.offerKind === 'composite') {
       const b = await this.catalogue.findBasket(line.offerId);
       if (!b) return undefined;
-      return { offerKind: 'composite', offerId: b.id, name: b.name, description: b.description, photoUrl: b.photoUrl, referencePrice: b.referencePrice, deliveryDateIds: line.deliveryDateIds };
+      return { offerKind: 'composite', offerId: b.id, name: b.name, description: b.description, photoUrl: b.photoUrl, packaging: null, referencePrice: b.referencePrice, deliveryDateIds: line.deliveryDateIds };
     }
     const o = await this.catalogue.findSimpleOffer(line.offerId);
     const p = o && (await this.catalogue.findProduct(o.productId));
     if (!o || !p) return undefined;
-    const packaging = `${String(o.packaging.amount).replace('.', ',')} ${o.packaging.unit}`;
-    return { offerKind: 'simple', offerId: o.id, name: `${p.name} (${packaging})`, description: p.description, photoUrl: p.photoUrl, referencePrice: o.referencePrice, deliveryDateIds: line.deliveryDateIds };
+    // The screen writes the packaging in the reader's language (e.g. "2 kg", "1 dúzia").
+    return { offerKind: 'simple', offerId: o.id, name: p.name, description: p.description, photoUrl: p.photoUrl, packaging: o.packaging, referencePrice: o.referencePrice, deliveryDateIds: line.deliveryDateIds };
   }
 
   async priceOf(kind: OfferKind, id: string): Promise<Money> {
