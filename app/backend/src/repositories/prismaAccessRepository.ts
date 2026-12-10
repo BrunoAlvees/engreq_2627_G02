@@ -54,6 +54,11 @@ export class PrismaAccessRepository implements AccessRepository {
       update: {},
     });
   }
+  // US4: the CoProducer (membership of one AMAP) a person is, with the person's name.
+  async findCoProducer(personId: string, amapId: string) {
+    const c = await this.db.coProducer.findUnique({ where: { personId_amapId: { personId, amapId } }, include: { person: true } });
+    return c ? { id: c.id, name: c.person.name } : undefined;
+  }
   async addFarmRole(r: FarmRole) {
     return this.db.farmRole.create({ data: r });
   }

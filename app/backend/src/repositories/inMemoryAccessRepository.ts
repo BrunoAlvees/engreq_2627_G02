@@ -48,6 +48,12 @@ export class InMemoryAccessRepository implements AccessRepository {
       this.coProducers.push({ personId, amapId });
     }
   }
+  // US4: the CoProducer (membership of one AMAP) a person is, with the person's name. In memory its id is derived.
+  async findCoProducer(personId: string, amapId: string) {
+    if (!this.coProducers.some((c) => c.personId === personId && c.amapId === amapId)) return undefined;
+    const person = this.people.find((p) => p.id === personId);
+    return { id: `${personId}@${amapId}`, name: person?.name ?? '' };
+  }
   async addFarmRole(r: FarmRole) {
     this.roles.push({ ...r, permissions: [...r.permissions] });
     return { ...r, permissions: [...r.permissions] };

@@ -68,6 +68,8 @@ export const offerAlreadyExists = () =>
 // offer in it. 403 because it is a rule about who may act; the login itself waits for T6.
 const notAnAmapSupplier = () =>
   new DomainError(403, 'NOT_AN_AMAP_SUPPLIER', "this producer does not actively supply the subscription period's AMAP");
+const offerHasSubscriptions = () =>
+  new DomainError(409, 'OFFER_HAS_SUBSCRIPTIONS', 'co-producers already subscribed to this offer, so it can no longer be changed');
 const periodNotOpen = () =>
   new DomainError(409, 'PERIOD_NOT_OPEN', 'offers can only be created or changed while the subscription period is open');
 
@@ -77,6 +79,8 @@ export class PeriodOfferService {
     private readonly catalogue: CatalogueRepository,
     private readonly periods: SubscriptionPeriodRepository,
     private readonly supplies: SupplyRepository,
+    // US4: whether co-producers already subscribed to an offer (then it can no longer be changed, A5).
+    private readonly subscribed: (periodOfferId: string) => Promise<boolean> = async () => false,
   ) {}
 
   // AC1 to AC5: a producer creates its offer for an open period.
@@ -91,7 +95,8 @@ export class PeriodOfferService {
   }
 
   // AC7: while the period is open the producer can change what it offers (the lines and the payment options).
-  // ASSUMPTION A5: once co-producers subscribe (US4) this will need a rule; US4 is not built yet.
+  // ASSUMPTION A5, decided with US4 (Bruno, 10/12): once a co-producer has subscribed, the offer is what they
+  // committed to, so it can no longer be changed (409 OFFER_HAS_SUBSCRIPTIONS).
   async update(producerId: string, id: string, input: PeriodOfferInput): Promise<PeriodOffer> {
     await this.requireProducer(producerId);
     const current = await this.offers.find(id);
@@ -102,6 +107,7 @@ export class PeriodOfferService {
     const period = await this.requirePeriod(current.periodId);
     await this.requireActiveSupplier(producerId, period); // P6: a farm that stopped supplying cannot change it either
     if (period.status !== 'OPEN') throw periodNotOpen();
+    if (await this.subscribed(current.id)) throw offerHasSubscriptions();
     const { lines, paymentOptions } = await this.parseContent(producerId, period, input);
     return this.offers.update({ ...current, lines, paymentOptions });
   }

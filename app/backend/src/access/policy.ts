@@ -14,6 +14,7 @@ import { sessionToken } from './cookies.js';
 // - a farm's catalogue (US1) and offers (US3): its FarmMembers whose FarmRoles allow it; uploading a photo: any farm
 //   with CATALOGUE (or FAIR);
 // - an AMAP's periods, delivery dates, opening (US2), producers (P6) and amounts and balances (US5): its AMAPManagers;
+// - subscribing to a period's offers (US4): the co-producers of the period's AMAP, each only their own;
 // - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR.
 // Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
 // must add its rule here.
@@ -49,6 +50,16 @@ export function accessPolicy(deps: {
     try {
       const period = await deps.periods.getPeriod(param(req, 'id'));
       return can.manage(actor, period.amapId);
+    } catch (e) {
+      if (e instanceof DomainError && e.status === 404) return true;
+      throw e;
+    }
+  };
+  // US4: a co-producer of the period's AMAP. Unknown period: let the route answer 404.
+  const coProducerOfPeriodAmap: Rule = async (actor, req) => {
+    try {
+      const period = await deps.periods.getPeriod(param(req, 'id'));
+      return actor.coProducerAmapIds.includes(period.amapId);
     } catch (e) {
       if (e instanceof DomainError && e.status === 404) return true;
       throw e;
@@ -116,6 +127,12 @@ export function accessPolicy(deps: {
   // US5: calculating and reading the amounts to pay and to receive of a period (personal financial data).
   rule('post', '/subscription-periods/:id/account-statements', managesPeriodAmap);
   rule('get', '/subscription-periods/:id/account-statements', managesPeriodAmap);
+  // US4: a co-producer subscribes to an offer of a period of their AMAP; they change or cancel only their own
+  // subscriptions (the service answers 404 for anyone else's).
+  rule('post', '/subscription-periods/:id/subscriptions', coProducerOfPeriodAmap);
+  rule('get', '/subscription-periods/:id/my-subscriptions', coProducerOfPeriodAmap);
+  rule('put', '/subscriptions/:subscriptionId', (a) => a.coProducerAmapIds.length > 0);
+  rule('delete', '/subscriptions/:subscriptionId', (a) => a.coProducerAmapIds.length > 0);
   // US7: the management KPIs of a period (values per producer and co-producer).
   rule('get', '/subscription-periods/:id/kpis', managesPeriodAmap);
 

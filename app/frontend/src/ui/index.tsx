@@ -31,8 +31,8 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
     { id: 'admin', label: { pt: 'AMAP e quintas', en: 'AMAPs and farms' }, path: '/admin', icon: <Building2 size={20} /> },
   ] },
   coproducer: { area: { pt: 'Área do coprodutor', en: 'Co-producer area' }, items: [
-    { id: 'subscribe', label: { pt: 'Subscrever', en: 'Subscribe' }, icon: <ShoppingBasket size={20} /> },
-    { id: 'my-subscriptions', label: { pt: 'As minhas subscrições', en: 'My subscriptions' }, icon: <ClipboardList size={20} /> },
+    { id: 'subscribe', label: { pt: 'Subscrever', en: 'Subscribe' }, path: '/coproducer', icon: <ShoppingBasket size={20} /> },
+    { id: 'my-subscriptions', label: { pt: 'As minhas subscrições', en: 'My subscriptions' }, path: '/coproducer/mine', icon: <ClipboardList size={20} /> },
   ] },
 }
 

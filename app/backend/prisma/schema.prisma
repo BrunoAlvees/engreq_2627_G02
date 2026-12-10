@@ -86,30 +86,32 @@ model Product {
 
 // SimpleOffer = one product in one packaging, with a reference price in euro cents.
 model SimpleOffer {
-  id                  String            @id
+  id                  String             @id
   producerId          String
   productId           String
-  packagingAmount     Decimal           @db.Decimal(12, 3)
+  packagingAmount     Decimal            @db.Decimal(12, 3)
   packagingUnit       Unit
   packagingType       String? // PackagingType id (bag, box, jar...); null = sold loose (Bruno, 09/12)
-  packaging           PackagingType?    @relation(fields: [packagingType], references: [id], onDelete: Restrict)
+  packaging           PackagingType?     @relation(fields: [packagingType], references: [id], onDelete: Restrict)
   referencePriceCents Int
-  producer            Producer          @relation(fields: [producerId], references: [id])
-  product             Product           @relation(fields: [productId], references: [id])
+  producer            Producer           @relation(fields: [producerId], references: [id])
+  product             Product            @relation(fields: [productId], references: [id])
   periodOfferLines    PeriodOfferLine[]
+  subscriptionLines   SubscriptionLine[]
 }
 
 // Basket = composite offer; its composition is a list of lines (Product x quantity, e.g. 2 kg of potato).
 model Basket {
-  id                  String            @id
+  id                  String             @id
   producerId          String
   name                String
   description         String
   photoUrl            String
   referencePriceCents Int
-  producer            Producer          @relation(fields: [producerId], references: [id])
+  producer            Producer           @relation(fields: [producerId], references: [id])
   composition         BasketLine[]
   periodOfferLines    PeriodOfferLine[]
+  subscriptionLines   SubscriptionLine[]
 }
 
 model BasketLine {
@@ -170,11 +172,12 @@ model SubscriptionPeriod {
 
 // A delivery date inside its period; a period cannot have the same date twice (US2, AC3).
 model DeliveryDate {
-  id        String                @id
-  periodId  String
-  date      DateTime              @db.Date
-  period    SubscriptionPeriod    @relation(fields: [periodId], references: [id])
-  lineDates PeriodOfferLineDate[]
+  id                String                @id
+  periodId          String
+  date              DateTime              @db.Date
+  period            SubscriptionPeriod    @relation(fields: [periodId], references: [id])
+  lineDates         PeriodOfferLineDate[]
+  subscriptionLines SubscriptionLine[]
 
   @@unique([periodId, date])
 }
@@ -190,6 +193,7 @@ model PeriodOffer {
   period         SubscriptionPeriod @relation(fields: [periodId], references: [id])
   lines          PeriodOfferLine[]
   paymentOptions PaymentOption[]
+  subscriptions  Subscription[]
 
   @@unique([producerId, periodId])
 }
@@ -228,13 +232,14 @@ enum PaymentSchedule {
 }
 
 model PaymentOption {
-  id            String      @id
+  id            String          @id
   periodOfferId String
   schedule      PaymentSchedule // when the co-producer pays (Bruno, 09/12: replaces the free-text method)
   instalments   Int
   // order in which the producer sent the options (code review P1)
-  position      Int         @default(0)
-  periodOffer   PeriodOffer @relation(fields: [periodOfferId], references: [id], onDelete: Cascade)
+  position      Int             @default(0)
+  periodOffer   PeriodOffer     @relation(fields: [periodOfferId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
 }
 
 // ---- Task T6: authentication and roles (Bruno, 09/12) ------------------------------------------------
@@ -270,11 +275,12 @@ model AMAPManager {
 
 // A CoProducer is a member of one AMAP. Only the membership for now; US4 (subscriptions) builds on it.
 model CoProducer {
-  id       String @id
-  personId String
-  amapId   String
-  person   Person @relation(fields: [personId], references: [id])
-  amap     AMAP   @relation(fields: [amapId], references: [id])
+  id            String         @id
+  personId      String
+  amapId        String
+  person        Person         @relation(fields: [personId], references: [id])
+  amap          AMAP           @relation(fields: [amapId], references: [id])
+  subscriptions Subscription[]
 
   @@unique([personId, amapId])
 }
@@ -317,4 +323,36 @@ model Session {
   person    Person   @relation(fields: [personId], references: [id])
 
   @@index([personId])
+}
+
+// US4: a co-producer's subscription to one producer's PeriodOffer (domain model D9, D15), with the chosen PaymentOption.
+// One per co-producer and offer: changing it replaces its lines. Bruno with Claude Code, 10/12 (Jakub's story).
+model Subscription {
+  id              String             @id
+  coProducerId    String
+  periodOfferId   String
+  paymentOptionId String
+  createdAt       DateTime           @default(now())
+  coProducer      CoProducer         @relation(fields: [coProducerId], references: [id])
+  periodOffer     PeriodOffer        @relation(fields: [periodOfferId], references: [id])
+  paymentOption   PaymentOption      @relation(fields: [paymentOptionId], references: [id])
+  lines           SubscriptionLine[]
+
+  @@unique([coProducerId, periodOfferId])
+}
+
+// One catalogue offer on one delivery date: subscribed quantity (US4) and delivered quantity (US6, null until then).
+model SubscriptionLine {
+  id                 String       @id
+  subscriptionId     String
+  simpleOfferId      String?
+  basketId           String?
+  deliveryDateId     String
+  subscribedQuantity Int
+  deliveredQuantity  Int?
+  position           Int          @default(0)
+  subscription       Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  simpleOffer        SimpleOffer? @relation(fields: [simpleOfferId], references: [id])
+  basket             Basket?      @relation(fields: [basketId], references: [id])
+  deliveryDate       DeliveryDate @relation(fields: [deliveryDateId], references: [id])
 }

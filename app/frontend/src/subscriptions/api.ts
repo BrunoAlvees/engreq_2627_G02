@@ -1,0 +1,75 @@
+// REST client for the co-producer's subscriptions (US4). Types mirror the JSON of the backend.
+// The co-producer's AMAP periods are read with the US2 client (subscriptionPeriods/api.ts).
+import { ApiError } from '../shared/apiError.ts'
+
+export interface Money {
+  cents: number
+  currency: 'EUR'
+}
+export type OfferKind = 'simple' | 'composite'
+export type PaymentSchedule = 'UPFRONT' | 'MONTHLY' | 'PER_DELIVERY'
+export interface PaymentOption {
+  id: string
+  schedule: PaymentSchedule
+  instalments: number
+}
+export interface OfferItem {
+  offerKind: OfferKind
+  offerId: string
+  name: string
+  description: string
+  photoUrl: string
+  referencePrice: Money
+  deliveryDateIds: string[]
+}
+export interface FarmOffer {
+  periodOfferId: string
+  producer: { id: string; name: string; photoUrl: string | null }
+  items: OfferItem[]
+  paymentOptions: PaymentOption[]
+}
+export interface PeriodOffers {
+  periodId: string
+  status: 'DRAFT' | 'OPEN'
+  deliveryDates: { id: string; date: string }[]
+  offers: FarmOffer[]
+}
+export interface LineInput {
+  offerKind: OfferKind
+  offerId: string
+  deliveryDateId: string
+  quantity: number
+}
+export interface Subscription {
+  id: string
+  periodId: string
+  periodOfferId: string
+  producerId: string
+  paymentOptionId: string
+  lines: (Omit<LineInput, 'quantity'> & { subscribedQuantity: number; deliveredQuantity: number | null; referencePrice: Money; value: Money })[]
+  total: Money
+  createdAt: string
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const data = await res.json().catch(() => ({}))
+  // 502-504: the server is restarting (deploy) or not answering, as in the other screens.
+  const fallback = res.status >= 502 && res.status <= 504 ? 'UNAVAILABLE' : 'UNKNOWN'
+  if (!res.ok) throw new ApiError(data?.error?.code ?? fallback, data?.error?.message ?? `Request failed (${res.status})`)
+  return data as T
+}
+
+const enc = encodeURIComponent
+export const subscriptionsApi = {
+  offers: (periodId: string) => call<PeriodOffers>('GET', `/subscription-periods/${enc(periodId)}/period-offers`),
+  mine: (periodId: string) => call<Subscription[]>('GET', `/subscription-periods/${enc(periodId)}/my-subscriptions`),
+  subscribe: (periodId: string, body: { periodOfferId: string; paymentOptionId: string; lines: LineInput[] }) =>
+    call<Subscription>('POST', `/subscription-periods/${enc(periodId)}/subscriptions`, body),
+  change: (id: string, body: { paymentOptionId: string; lines: LineInput[] }) => call<Subscription>('PUT', `/subscriptions/${enc(id)}`, body),
+  cancel: (id: string) => call<void>('DELETE', `/subscriptions/${enc(id)}`),
+}

@@ -6,6 +6,7 @@ import Catalogue from './catalogue/Catalogue.tsx'
 import { useT } from './i18n/language.ts'
 import LanguageSwitch from './i18n/LanguageSwitch.tsx'
 import PeriodOffer from './periodOffers/PeriodOffer.tsx'
+import Subscriptions from './subscriptions/Subscriptions.tsx'
 import { farmsWith, type Me, sessionApi } from './session/api.ts'
 import Login from './session/Login.tsx'
 import { messages } from './session/messages.ts'
@@ -16,7 +17,7 @@ import { ShellSession } from './ui/shellSession.ts'
 
 // Task T6: nothing is shown before sign-in. Then the address picks the screen, if the person's roles allow it:
 // /admin → FAIR administrator (AMAPs and farms), /periods → US2, /accounts → US5 and /kpis → US7 (AMAP Manager), /offer → US3 (a
-// farm's people with OFFER), / → US1 (a farm's people with CATALOGUE). Otherwise the person's first screen.
+// farm's people with OFFER), /coproducer → US4 (co-producers), / → US1 (a farm's people with CATALOGUE). Otherwise the person's first screen.
 type Screen = 'admin' | 'periods' | 'accounts' | 'kpis' | 'offer' | 'catalogue' | 'coproducer'
 
 function screensOf(me: Me): Screen[] {
@@ -61,21 +62,21 @@ function App() {
         {screen === 'kpis' && <Kpis />}
         {screen === 'offer' && <PeriodOffer />}
         {screen === 'catalogue' && <Catalogue />}
-        {(screen === 'coproducer' || !screen) && <CoProducerHome me={me} />}
+        {screen === 'coproducer' && <Subscriptions />}
+        {!screen && <NoRoleHome me={me} />}
       </ShellSession.Provider>
     </SessionContext.Provider>
   )
 }
 
-// Until US4 is built, a co-producer (or a person with no role yet) only sees where they belong.
-function CoProducerHome(props: { me: Me }) {
+// A person with no role yet only sees that (US4 replaced the co-producer placeholder).
+function NoRoleHome(props: { me: Me }) {
   const t = useT(messages)
-  const amaps = props.me.coProducerOf.map((a) => a.name).join(', ')
   return (
-    <AppShell role="coproducer" active="my-subscriptions" user={{ name: props.me.person.name, detail: amaps || '—' }}>
-      <PageHeader eyebrow={t('coProducerArea')} title={amaps ? t('coProducerTitle') : t('noRoleTitle')} actions={<LanguageSwitch />} />
+    <AppShell role="coproducer" active="subscribe" user={{ name: props.me.person.name, detail: '—' }}>
+      <PageHeader eyebrow={t('coProducerArea')} title={t('noRoleTitle')} actions={<LanguageSwitch />} />
       <Card>
-        <p>{amaps ? t('coProducerText', { amaps }) : t('noRoleText')}</p>
+        <p>{t('noRoleText')}</p>
       </Card>
     </AppShell>
   )

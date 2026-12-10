@@ -1,0 +1,336 @@
+import { randomUUID } from 'node:crypto';
+import type { Subscription as SubscriptionForAccounts, SubscriptionSource } from './accountStatement.js';
+import { CalendarDate } from './calendarDate.js';
+import type { CatalogueRepository } from './catalogue.js';
+import { DomainError, invalid, notFound } from './errors.js';
+import type { OfferKind, PaymentOption, PeriodOffer, PeriodOfferLine, PeriodOfferRepository } from './periodOffer.js';
+import type { SubscriptionPeriod, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
+import type { SupplyRepository } from './supply.js';
+import type { Money } from './types.js';
+
+// US4: "As a Co-producer I want to subscribe to the offer created by the Producers, choosing the products and the
+// quantities I want to receive on each date, and the form and splitting of the payment from the options available."
+// Names follow the domain model (D9, D15): a Subscription is made by one CoProducer to one producer's PeriodOffer,
+// with SubscriptionLines (one offer line on one delivery date, subscribed and delivered quantity) and the chosen
+// PaymentOption. A co-producer who buys from two farms has two Subscriptions.
+// Decided by Bruno on 10/12 (report 6.3, O1): a subscription can be changed or cancelled by the co-producer until its
+// first delivery; after that it is a commitment for the period (interviews 06/10 and 10/11), and leaving or changing
+// needs the AMAP management's approval (not built yet: phase 3, otherwise Sprint 2).
+
+export interface SubscriptionLine {
+  offerKind: OfferKind; // which catalogue offer (US1): a SimpleOffer or a Basket, as in the PeriodOfferLine
+  offerId: string;
+  deliveryDateId: string;
+  subscribedQuantity: number; // whole units of the offer (boxes, baskets...), 1 or more
+  deliveredQuantity: number | null; // recorded by the producer in US6; null until then
+}
+
+export interface Subscription {
+  id: string;
+  periodId: string;
+  periodOfferId: string;
+  producerId: string;
+  coProducer: { id: string; name: string }; // the CoProducer (membership of one AMAP), with the person's name
+  paymentOptionId: string;
+  lines: SubscriptionLine[]; // ordered by delivery date
+  createdAt: Date;
+}
+
+// Storage port: PostgreSQL in production, memory in the tests.
+export interface SubscriptionRepository {
+  // Fails with ALREADY_SUBSCRIBED (409) if the co-producer already has a subscription to that offer.
+  add(s: Subscription): Promise<Subscription>;
+  update(s: Subscription): Promise<Subscription>; // replaces the lines and the payment option
+  delete(id: string): Promise<void>;
+  find(id: string): Promise<Subscription | undefined>;
+  listByPeriod(periodId: string): Promise<Subscription[]>;
+  hasSubscriptions(periodOfferId: string): Promise<boolean>;
+}
+
+// Which CoProducer (membership of one AMAP) a signed-in person is (task T6).
+export interface CoProducerDirectory {
+  findCoProducer(personId: string, amapId: string): Promise<{ id: string; name: string } | undefined>;
+}
+
+export interface SubscriptionInput {
+  periodOfferId?: unknown;
+  paymentOptionId?: unknown;
+  lines?: unknown; // [{ offerKind, offerId, deliveryDateId, quantity }]
+}
+
+// What the co-producer sees of an offer: the catalogue item with its name, photo and reference price.
+export interface OfferItem {
+  offerKind: OfferKind;
+  offerId: string;
+  name: string;
+  description: string;
+  photoUrl: string;
+  referencePrice: Money;
+  deliveryDateIds: string[];
+}
+export interface OfferForCoProducer {
+  periodOfferId: string;
+  producer: { id: string; name: string; photoUrl: string | null };
+  items: OfferItem[];
+  paymentOptions: PaymentOption[];
+}
+
+const MAX_QUANTITY = 2_147_483_647; // database column INTEGER
+
+export const alreadySubscribed = () =>
+  new DomainError(409, 'ALREADY_SUBSCRIBED', 'you already subscribed to this offer: change that subscription instead');
+const periodNotOpen = () => new DomainError(409, 'PERIOD_NOT_OPEN', 'subscriptions are only made while the period is open');
+const notACoProducer = () =>
+  new DomainError(403, 'NOT_A_CO_PRODUCER', "only a co-producer of the period's AMAP can subscribe to its offers");
+const locked = () =>
+  new DomainError(
+    409,
+    'SUBSCRIPTION_LOCKED',
+    'the first delivery of this subscription has passed: changing or leaving now needs the AMAP management',
+  );
+
+// Today in Portugal, where the AMAPs are (a delivery date is a day, not an instant).
+export const todayInPortugal = () =>
+  CalendarDate.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date()), 'today');
+
+export class SubscriptionService {
+  constructor(
+    private readonly subscriptions: SubscriptionRepository,
+    private readonly offers: PeriodOfferRepository,
+    private readonly periods: SubscriptionPeriodRepository,
+    private readonly catalogue: CatalogueRepository,
+    private readonly supplies: SupplyRepository,
+    private readonly coProducers: CoProducerDirectory,
+    private readonly today: () => CalendarDate = todayInPortugal,
+  ) {}
+
+  // AC1: the offers of an open period, from the farms that actively supply the AMAP (P6), by farm name.
+  async listOffers(periodId: string): Promise<{ period: SubscriptionPeriod; offers: OfferForCoProducer[] }> {
+    const period = await this.requirePeriod(periodId);
+    if (period.status !== 'OPEN') return { period, offers: [] };
+    const result: OfferForCoProducer[] = [];
+    for (const offer of await this.offersOfPeriod(period)) {
+      const producer = await this.catalogue.findProducer(offer.producerId);
+      if (!producer) continue;
+      const items: OfferItem[] = [];
+      for (const line of offer.lines) {
+        const item = await this.describe(line);
+        if (item) items.push(item);
+      }
+      result.push({
+        periodOfferId: offer.id,
+        producer: { id: producer.id, name: producer.name, photoUrl: producer.photoUrl },
+        items,
+        paymentOptions: offer.paymentOptions,
+      });
+    }
+    result.sort((a, b) => a.producer.name.localeCompare(b.producer.name, 'pt'));
+    return { period, offers: result };
+  }
+
+  // AC6: the signed-in co-producer's own subscriptions in a period.
+  async mine(personId: string, periodId: string): Promise<Subscription[]> {
+    const period = await this.requirePeriod(periodId);
+    const coProducer = await this.coProducers.findCoProducer(personId, period.amapId);
+    if (!coProducer) throw notACoProducer();
+    return (await this.subscriptions.listByPeriod(period.id)).filter((s) => s.coProducer.id === coProducer.id);
+  }
+
+  // AC2 to AC5: subscribe to one producer's offer of an open period.
+  async subscribe(personId: string, periodId: string, input: SubscriptionInput): Promise<Subscription> {
+    const period = await this.requirePeriod(periodId);
+    const coProducer = await this.coProducers.findCoProducer(personId, period.amapId);
+    if (!coProducer) throw notACoProducer();
+    if (period.status !== 'OPEN') throw periodNotOpen();
+    const offer = await this.requireOffer(period, input.periodOfferId);
+    const content = this.parseContent(period, offer, input);
+    return this.subscriptions.add({
+      id: randomUUID(),
+      periodId: period.id,
+      periodOfferId: offer.id,
+      producerId: offer.producerId,
+      coProducer,
+      ...content,
+      createdAt: new Date(),
+    });
+  }
+
+  // AC7: the co-producer changes the lines or the payment option until the subscription's first delivery.
+  async change(personId: string, id: string, input: SubscriptionInput): Promise<Subscription> {
+    const { current, period } = await this.requireOwn(personId, id);
+    if (input.periodOfferId !== undefined && input.periodOfferId !== current.periodOfferId) {
+      throw invalid('INVALID_FIELD', 'periodOfferId cannot be changed: subscribe to the other offer instead');
+    }
+    if (period.status !== 'OPEN') throw periodNotOpen();
+    this.requireNotStarted(period, current);
+    const offer = await this.requireOffer(period, current.periodOfferId);
+    return this.subscriptions.update({ ...current, ...this.parseContent(period, offer, input) });
+  }
+
+  // AC7: the co-producer cancels a subscription until its first delivery.
+  async cancel(personId: string, id: string): Promise<void> {
+    const { current, period } = await this.requireOwn(personId, id);
+    this.requireNotStarted(period, current);
+    await this.subscriptions.delete(current.id);
+  }
+
+  // The value of a subscription with the current catalogue reference prices (plan 2.1), for the screen.
+  async priced(s: Subscription) {
+    const lines = [];
+    let total = 0;
+    for (const l of s.lines) {
+      const referencePrice = await this.priceOf(l.offerKind, l.offerId);
+      const value = Math.round(l.subscribedQuantity * referencePrice.cents);
+      total += value;
+      lines.push({ ...l, referencePrice, value: { cents: value, currency: 'EUR' as const } });
+    }
+    return { ...s, lines, total: { cents: total, currency: 'EUR' as const } };
+  }
+
+  private async offersOfPeriod(period: SubscriptionPeriod): Promise<PeriodOffer[]> {
+    const result: PeriodOffer[] = [];
+    for (const producer of await this.catalogue.listProducers()) {
+      const supply = await this.supplies.find(producer.id, period.amapId);
+      if (!supply?.active) continue; // P6: only the farms that supply this AMAP
+      const offer = await this.offers.findByProducerAndPeriod(producer.id, period.id);
+      if (offer) result.push(offer);
+    }
+    return result;
+  }
+
+  private async describe(line: PeriodOfferLine): Promise<OfferItem | undefined> {
+    if (line.offerKind === 'composite') {
+      const b = await this.catalogue.findBasket(line.offerId);
+      if (!b) return undefined;
+      return { offerKind: 'composite', offerId: b.id, name: b.name, description: b.description, photoUrl: b.photoUrl, referencePrice: b.referencePrice, deliveryDateIds: line.deliveryDateIds };
+    }
+    const o = await this.catalogue.findSimpleOffer(line.offerId);
+    const p = o && (await this.catalogue.findProduct(o.productId));
+    if (!o || !p) return undefined;
+    const packaging = `${String(o.packaging.amount).replace('.', ',')} ${o.packaging.unit}`;
+    return { offerKind: 'simple', offerId: o.id, name: `${p.name} (${packaging})`, description: p.description, photoUrl: p.photoUrl, referencePrice: o.referencePrice, deliveryDateIds: line.deliveryDateIds };
+  }
+
+  async priceOf(kind: OfferKind, id: string): Promise<Money> {
+    const item = kind === 'composite' ? await this.catalogue.findBasket(id) : await this.catalogue.findSimpleOffer(id);
+    return item?.referencePrice ?? { cents: 0, currency: 'EUR' };
+  }
+
+  private async requirePeriod(periodId: unknown): Promise<SubscriptionPeriod> {
+    if (typeof periodId !== 'string' || periodId.trim() === '') throw notFound('Subscription period');
+    const period = await this.periods.findPeriod(periodId);
+    if (!period) throw notFound('Subscription period');
+    return period;
+  }
+
+  private async requireOffer(period: SubscriptionPeriod, periodOfferId: unknown): Promise<PeriodOffer> {
+    if (typeof periodOfferId !== 'string' || periodOfferId.trim() === '') {
+      throw invalid('INVALID_FIELD', 'periodOfferId is required');
+    }
+    const offer = await this.offers.find(periodOfferId);
+    if (!offer || offer.periodId !== period.id) throw notFound('Period offer');
+    const supply = await this.supplies.find(offer.producerId, period.amapId);
+    if (!supply?.active) throw notFound('Period offer'); // P6: a farm that stopped supplying the AMAP
+    return offer;
+  }
+
+  private async requireOwn(personId: string, id: string) {
+    const current = await this.subscriptions.find(id);
+    if (!current) throw notFound('Subscription');
+    const period = await this.requirePeriod(current.periodId);
+    const coProducer = await this.coProducers.findCoProducer(personId, period.amapId);
+    if (!coProducer || coProducer.id !== current.coProducer.id) throw notFound('Subscription');
+    return { current, period };
+  }
+
+  private requireNotStarted(period: SubscriptionPeriod, s: Subscription) {
+    const first = this.firstDelivery(period, s.lines);
+    if (first && first.compareTo(this.today()) <= 0) throw locked();
+  }
+
+  private firstDelivery(period: SubscriptionPeriod, lines: SubscriptionLine[]): CalendarDate | undefined {
+    const dates = lines.map((l) => period.deliveryDates.find((d) => d.id === l.deliveryDateId)?.date).filter((d) => d !== undefined);
+    return dates.sort((a, b) => a.compareTo(b))[0];
+  }
+
+  // AC3 (lines of this offer, its dates, quantities from 1, nothing repeated, no past dates) and AC4 (payment option).
+  private parseContent(period: SubscriptionPeriod, offer: PeriodOffer, input: SubscriptionInput) {
+    const option = offer.paymentOptions.find((o) => o.id === input.paymentOptionId);
+    if (!option) throw invalid('INVALID_PAYMENT_OPTION', 'paymentOptionId must be one of the payment options of this offer');
+    const raw = input.lines;
+    if (!Array.isArray(raw) || raw.length === 0) {
+      throw invalid('EMPTY_SUBSCRIPTION', 'a subscription needs at least one product on one delivery date');
+    }
+    const byDate = new Map(period.deliveryDates.map((d) => [d.id, d.date]));
+    const today = this.today();
+    const seen = new Set<string>();
+    const lines: SubscriptionLine[] = raw.map((item, i) => {
+      const where = `lines[${i}]`;
+      const { offerKind, offerId, deliveryDateId, quantity } = (item ?? {}) as Record<string, unknown>;
+      const offerLine = offer.lines.find((l) => l.offerKind === offerKind && l.offerId === offerId);
+      if (!offerLine) throw invalid('NOT_IN_OFFER', `${where} is not a product of this offer`);
+      if (typeof deliveryDateId !== 'string' || !offerLine.deliveryDateIds.includes(deliveryDateId)) {
+        throw invalid('DATE_NOT_OFFERED', `${where}.deliveryDateId is not a date on which the producer offers this product`);
+      }
+      if (byDate.get(deliveryDateId)!.compareTo(today) <= 0) {
+        throw invalid('DATE_PASSED', `${where}.deliveryDateId is today or already passed`);
+      }
+      if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+        throw invalid('INVALID_QUANTITY', `${where}.quantity must be a whole number from 1`);
+      }
+      const key = `${offerKind}:${offerId}:${deliveryDateId}`;
+      if (seen.has(key)) throw invalid('DUPLICATE_LINE', `${where} repeats a product on the same date`);
+      seen.add(key);
+      return { offerKind: offerKind as OfferKind, offerId: offerId as string, deliveryDateId, subscribedQuantity: quantity, deliveredQuantity: null };
+    });
+    lines.sort((a, b) => byDate.get(a.deliveryDateId)!.compareTo(byDate.get(b.deliveryDateId)!));
+    return { paymentOptionId: option.id, lines };
+  }
+}
+
+// US5 and US7 read the subscriptions through their port (domain/accountStatement.ts), now from US4. Prices are the
+// current catalogue reference prices (plan 2.1). Payments come in phase 2 (Stripe test mode).
+export class RecordedSubscriptionSource implements SubscriptionSource {
+  constructor(
+    private readonly subscriptions: SubscriptionRepository,
+    private readonly service: SubscriptionService,
+    private readonly catalogue: CatalogueRepository,
+  ) {}
+
+  async listSubscriptions(periodId: string): Promise<SubscriptionForAccounts[]> {
+    const result: SubscriptionForAccounts[] = [];
+    for (const s of await this.subscriptions.listByPeriod(periodId)) {
+      const producer = await this.catalogue.findProducer(s.producerId);
+      const lines = [];
+      for (const l of s.lines) {
+        lines.push({
+          deliveryDateId: l.deliveryDateId,
+          subscribedQuantity: l.subscribedQuantity,
+          deliveredQuantity: l.deliveredQuantity,
+          referencePrice: await this.service.priceOf(l.offerKind, l.offerId),
+        });
+      }
+      result.push({
+        id: s.id,
+        periodId: s.periodId,
+        coProducer: s.coProducer,
+        producer: { id: s.producerId, name: producer?.name ?? '' },
+        lines,
+        payments: [],
+      });
+    }
+    return result;
+  }
+}
+
+export const subscriptionToJson = (s: Awaited<ReturnType<SubscriptionService['priced']>>) => ({
+  id: s.id,
+  periodId: s.periodId,
+  periodOfferId: s.periodOfferId,
+  producerId: s.producerId,
+  coProducer: s.coProducer,
+  paymentOptionId: s.paymentOptionId,
+  lines: s.lines,
+  total: s.total,
+  createdAt: s.createdAt.toISOString(),
+});
