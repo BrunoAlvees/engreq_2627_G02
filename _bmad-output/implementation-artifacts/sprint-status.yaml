@@ -25,6 +25,6 @@ development_status:
   1-3-us3-producer-offer: review             # Leonor, due 09/12; merged into main 09/12 with the 5 review patches (approved by Bruno); review decisions D1-D3 open; P6 supplier check on branch p6-producer-amap
   1-4-us4-co-producer-subscription: review   # Jakub, due 10/12; built 10/12 by Bruno with Claude Code on branch us4-co-producer-subscription (subscribe, change or cancel until the first delivery, /coproducer); phase 2 payments with Stripe test mode (card, MB WAY, Multibanco) built 10/12; management approval (phase 3) to do; Jakub to review
   1-5-us5-amounts-and-balances: done         # Bruno, due 11/12; built 08/12 by the hpserver agent; main merged in (P-2), reviewed by Bruno, T6 rule (manager only), merged into main 09/12; reads the US4 subscriptions since 10/12; statements still in memory
-  1-6-us6-delivery-registration: backlog     # Joao, due 11/12; needs US4
+  1-6-us6-delivery-registration: review      # Joao, due 11/12; built on branch us6-delivery-registration (record delivered quantities per delivery date, screen /deliveries; feeds K1 of US7), merged into main on 11/12. not reviewed yet
   1-7-us7-management-kpis: review            # Joao, due 12/12; built 09/12 by Bruno with Claude Code on branch us7-management-kpis (K1, K2, screen /kpis); fed by US4 since 10/12; delivered quantities wait for US6; not reviewed yet
   epic-1-retrospective: optional             # Sprint 1 retrospective (report section 10)
