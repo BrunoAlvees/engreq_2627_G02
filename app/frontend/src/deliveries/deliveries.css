@@ -1,0 +1,29 @@
+/* US6 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.deliv-stack { display: grid; gap: 24px; }
+.deliv-pick { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.deliv-pick .ui-field { flex: 1; min-width: 220px; }
+.deliv-hint { color: var(--muted); margin: 0 0 14px; }
+.deliv-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deliv-pack { color: var(--muted); }
+.deliv-form { display: flex; flex-direction: column; gap: 16px; }
+.deliv-who { display: flex; flex-direction: column; gap: 2px; min-width: 120px; }
+.deliv-qty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.deliv-stepper { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.deliv-stepper .ui-btn { min-width: 44px; min-height: 44px; padding: 0; }
+.deliv-input { width: 56px; min-height: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.deliv-input.is-invalid { border-color: var(--red-700); }
+.deliv-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.deliv-actions .deliv-hint { margin: 0; }
+.deliv-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+.deliv-toast { position: fixed; right: 24px; bottom: 24px; z-index: 30; max-width: min(440px, calc(100vw - 48px)); border-radius: var(--radius); }
+.deliv-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
+.deliv-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }
+@media (max-width: 480px) {
+  .deliv-who { min-width: 90px; }
+  .deliv-stepper { gap: 4px; }
+  .deliv-stepper .ui-btn { min-width: 40px; min-height: 40px; }
+  .deliv-input { width: 44px; min-height: 40px; }
+  .deliv-form .ui-table th, .deliv-form .ui-table td { padding-left: 8px; padding-right: 8px; }
+  .deliv-form .ui-table th:first-child, .deliv-form .ui-table td:first-child { padding-left: 20px; }
+  .deliv-form .ui-table th:last-child, .deliv-form .ui-table td:last-child { padding-right: 16px; }
+}
