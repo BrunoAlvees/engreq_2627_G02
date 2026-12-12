@@ -29,14 +29,14 @@ Activities left to right in the order of the story; tasks below each activity; h
 
 | | 1. Define the period *(AMAP Manager)* | 2. Plan the deliveries *(AMAP Manager)* | 3. Start the process *(AMAP Manager)* | 4. Get the notice *(Producer)* |
 |---|---|---|---|---|
-| **MVP** | Create a period with start and end dates (created as draft) · see the AMAP's periods · periods of one AMAP do not overlap (Q-US2-3) | Add delivery dates inside the period · remove a date while the period is a draft | Open the period (draft → open) | Receive an email with the period and its delivery dates (active producers of the AMAP) · the notification is recorded |
+| **MVP** | Create a period with start and end dates (created as draft) · see the AMAP's periods · periods of one AMAP do not overlap (Q-US2-3) | Add delivery dates inside the period · remove a date while the period is a draft | Open the period (draft → open) | Receive an email with the period and its delivery dates (active producers of the AMAP) · the manager sees which farms were not notified |
 | **MVI1** | Shortcut for the length ("6 months") that fills in the end date · change the start and end while it is a draft | Change dates after the period opens, with a "date change" notice to the producers (SRS FR-35) | — | See past notifications in the app (SRS, use case FR-35) |
 | **MVI2** | — | Suggest the dates from the AMAP's distribution weekday (e.g. every Tuesday; SRS FR-24) | — | Push notifications and the choice of channel (NFR-15, FR-38) |
 | **Backlog** | — | Several pick-up points per date (FR-24, *Could*) · one-off changes to the distribution slot (e.g. public holidays, FR-24) | — | WhatsApp notifications (NFR-15, *Could*) |
 
 **Exceptions and details explored (TP6, "Explore"):** end date on or before the start date · a delivery
 date outside the period · the same date added twice · a period that shares days with another period of the same AMAP · an unknown AMAP · opening a period twice · a
-failed email (recorded, SRS use case FR-35).
+failed email (shown to the manager; storing it, SRS use case FR-35, moves to Sprint 2, backlog B-03).
 
 **Outcome of the MVP slice:** at the end of Sprint 1, an AMAP Manager can set up a period with its
 delivery dates and the producers know they can create their offers.
@@ -53,7 +53,7 @@ delivery dates and the producers know they can create their offers.
 - **MVI1.** Changing dates after opening and the length shortcut make the manager's work easier and
   are expected to happen (the SRS lists "date change" among the notifications), but a first period
   can be run without them: in Sprint 1 the dates are fixed once the period opens (proposal P5). The
-  in-app history of notifications depends on the notification record of the MVP.
+  in-app history of notifications needs each notification to be stored, which moves to Sprint 2 (B-03).
 - **MVI2.** Suggesting dates from the distribution weekday saves time when a period has many dates
   (e.g. 26 Tuesdays in six months). Push notifications need the PWA and the user's consent (NFR-01,
   NFR-15), which the application does not have yet; email already covers the MVP.
@@ -70,7 +70,7 @@ the others are added in the next steps.
 1. **AC1** The AMAP Manager creates a subscription period for their AMAP with a start date and an end date; it starts as draft; an end date on or before the start date is refused.
 2. **AC2** The AMAP Manager adds delivery dates to a draft period; a date outside the period is refused.
 3. **AC3** The same delivery date cannot be added twice to the same period.
-4. **AC4** When the manager opens the period, every active producer of that AMAP receives an email with the period and its delivery dates; each notification is recorded.
+4. **AC4** When the manager opens the period, every active producer of that AMAP receives an email with the period and its delivery dates; the result of each email (sent or failed) is shown, and a failed email does not undo the opening.
 5. **AC5** Only an AMAP Manager of that AMAP can create, change or open its periods (needs authentication, task T6).
 6. **AC6** The periods of an AMAP, with their delivery dates and status, can be listed and seen; dates shown as dd/mm/yyyy.
 7. **AC7** An open period cannot be opened again, and its delivery dates cannot be changed.

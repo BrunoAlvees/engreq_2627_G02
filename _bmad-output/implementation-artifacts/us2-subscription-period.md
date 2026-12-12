@@ -3,8 +3,8 @@
 **Owner:** Liane · **Branch:** `us2-subscription-period` (from `main`, 07/12) · **Sprint:** 1 · **Due:** 07/12/2026
 **Status:** done for Bruno's test (09/12): steps 2 to 6 done. Step 5b completed by Bruno on 09/12: producers (P6), the
 farm's people also emailed (T6), and real email by SMTP through Resend (branch `us2-email-us1-packaging`; the
-`email-sender` branch was never pushed). Still open: whether to store each Notification (Bruno), and the report
-material (step 7)
+`email-sender` branch was never pushed). **Done 12/12** (Liane): storing each Notification moves to Sprint 2
+(backlog B-03, MVI1); report sections 6.1 and 7.2 are in the report
 **Depends on:** T3 domain model (done), T5 code project (done), T6 authentication and roles (done 09/12 by Bruno, see `t6-authentication.md`).
 **Shares with US1:** the **Producer** class. US1 (Leonor, branch `us1-product-catalogue`, in review) already
 creates `Producer`, the domain types (`Quantity`, `Money`, `DomainError`) and a Prisma migration. US2 starts
@@ -124,6 +124,10 @@ pick-up point and a time slot; in US2 the AMAP Manager sets the period's deliver
    - **Open decision:** the SRS records every notification (NOTIFICATION entity), but the TP2 domain model has no
      Notification class ("behaviour belongs to the activity diagrams"). For now the opening answer reports each
      result and nothing is stored. Storing it means adding Notification to the domain model (Bruno)
+   - **Decided 12/12 (Liane, US owner): moved to Sprint 2.** Sprint 1 meets the brief ("notificando de forma
+     automática os produtores") and AC4 (each result reported to the manager). Keeping each notification and its
+     result (SRS FR-35, NOTIFICATION) is backlog item B-03 (MVI1, report section 3.2); the new domain-model class is
+     for Bruno and the group to decide at Sprint 2 Planning
 6. ~~Screens: create period, add dates, open, see the list~~ (07/12): `app/frontend/src/subscriptionPeriods/`.
    One screen: choose or add an AMAP (temporary until T6) · create a period (draft) · list of periods (dd/mm/yyyy,
    number of dates, Draft/Open) · the chosen period's dates, add (the date picker only offers days inside the
@@ -277,6 +281,26 @@ overlapping periods at the same instant could both pass; one manager per AMAP ma
   `subscriptionDeadline`, which the screen does not use and no test covers.
 - Files: `backend/src/domain/subscriptionPeriod.ts`, `backend/src/routes/subscriptionPeriods.ts`,
   `backend/tests/subscriptionPeriod.test.ts` (3 tests), `frontend/src/subscriptionPeriods/messages.ts`. 238 tests pass.
+
+### Review of Bruno's additions of 09/12 (Liane, 12/12)
+
+Commits `a5bba9a` (P6 farms that supply the AMAP), `18787b4` (T6 access rules for periods), `c91e600` (email by SMTP
+through Resend, also to the farm's people), `b596e65` (period forms in modals, repeated delivery dates) and `48e6e97`
+(opening button shows the sending state, emails sent at the same time). Read against the brief, AC1–AC8 and the domain
+model; the 60 US2, supply and email tests pass; the access rules (only the AMAP Manager of that AMAP) are right and the
+SMTP password is only read from the environment.
+
+- **Fixed:** the length shortcut gave a wrong end when the period starts on a day the last month does not have
+  (31/08/2027 + 6 months → 01/03/2028 instead of 29/02/2028; 31/01/2027 + 1 month → 02/03/2027). Now the period ends
+  on that month's last day. `frontend/src/subscriptionPeriods/recurrence.ts`, 4 tests in `recurrence.test.ts`
+  (the first frontend tests: `npm test` now runs the backend and the frontend tests, so CI runs them too).
+- **Fixed:** an out-of-date comment in `backend/src/domain/supply.ts` said anyone could link a farm to an AMAP; since
+  T6 only the AMAP Manager of that AMAP can.
+- **Open, for Liane:** the opening email goes to every person of the farm, also those without the OFFER permission,
+  and it says "Já pode criar a sua oferta". Either only the farm's contact and the people with OFFER, or as it is.
+- **Suggestions for Sprint 2:** the email could carry the link to the platform and the subscription deadline (D17)
+  when there is one. When several repeated dates are added and one request fails, the dates before it stay added
+  (the screen shows the error).
 
 ## Files changed
 

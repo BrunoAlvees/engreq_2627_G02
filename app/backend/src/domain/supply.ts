@@ -44,7 +44,7 @@ export class SupplyService {
   ) {}
 
   // Links a producer to an AMAP, or changes whether it is active there. `active` defaults to true.
-  // AMAPs and producers are created without login until T6 (João), so anyone can call this for now.
+  // Only the AMAP Manager of that AMAP may call it (access rule in `access/policy.ts`, task T6).
   async setSupply(amapId: string, producerId: string, input: SupplyInput): Promise<{ supply: Supply; created: boolean }> {
     await this.requireAmap(amapId);
     await this.requireProducer(producerId);

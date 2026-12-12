@@ -18,11 +18,14 @@ export function weekdayOf(iso: string) {
 }
 
 // The end of a period that lasts `months` from `start`: the day before the same day `months` later
-// (01/01/2027 + 6 months → 30/06/2027).
+// (01/01/2027 + 6 months → 30/06/2027). When that month has no such day, the period ends on its last day
+// (31/08/2027 + 6 months → 29/02/2028, 31/01/2027 + 1 month → 28/02/2027; Liane's review, 12/12): without this,
+// JavaScript turns "31 February" into March.
 export function endAfterMonths(start: string, months: number) {
   const [y, m, d] = start.split('-').map(Number)
-  const sameDay = Date.UTC(y, m - 1 + months, d)
-  return toIso(sameDay - DAY)
+  const lastDayOfMonth = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
+  if (d > lastDayOfMonth) return toIso(Date.UTC(y, m - 1 + months, lastDayOfMonth))
+  return toIso(Date.UTC(y, m - 1 + months, d) - DAY)
 }
 
 // The first `weekday` on or after `from`.
