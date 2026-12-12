@@ -47,7 +47,6 @@ export class CalendarDate {
   }
 }
 
-// Start and end of something, both included (e.g. a subscription period).
 // Same day n months later (the last day of the month when that day does not exist). Monthly instalments (US3, US4).
 export function addMonths(d: CalendarDate, n: number): CalendarDate {
   const month0 = d.month - 1 + n;
@@ -65,6 +64,7 @@ export function monthlyInstalmentsBy(first: CalendarDate, last: CalendarDate): n
   return n;
 }
 
+// Start and end of something, both included (e.g. a subscription period).
 export class DateRange {
   private constructor(readonly start: CalendarDate, readonly end: CalendarDate) {}
 

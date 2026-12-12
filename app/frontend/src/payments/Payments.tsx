@@ -44,7 +44,8 @@ export default function Payments() {
     return () => { current = false }
   }, [amapId])
 
-  const load = (id: string) => paymentsApi.list(id).then((list) => setRows({ periodId: id, list }))
+  // A list that loads clears the error of an earlier failed load.
+  const load = (id: string) => paymentsApi.list(id).then((list) => { setRows({ periodId: id, list }); setError(undefined) })
   useEffect(() => {
     if (periodId) load(periodId).catch(setError)
   }, [periodId])

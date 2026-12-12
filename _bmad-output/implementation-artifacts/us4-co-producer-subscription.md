@@ -136,6 +136,11 @@ The TP1 SRS already asks for it: FR-17 (Must) a subscription deadline per cycle,
 Subscribe to a farm (grid, "same on all", payment option with its amount), see "My subscriptions" with the
 total, change the subscription, PT/EN, phone size. Cancel is covered by the tests (it asks for confirmation).
 
+## Code review (Jakub, 12/12)
+
+`us4-co-producer-subscription-review.md`: 8 patches applied on branch `fix/00000-us4-code-review` (280 tests pass),
+12 decisions open (D1 to D12), 5 deferred.
+
 ## Open points
 
 - Phase 3: management approval to change or leave after the first delivery (Sprint 2 if no time).

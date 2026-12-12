@@ -8,16 +8,27 @@ import type { CheckoutStatus, PaymentGateway } from '../domain/subscriptionPayme
 // Without it, paying answers 503 PAYMENTS_NOT_CONFIGURED and the rest of the platform works as before.
 const API = 'https://api.stripe.com/v1';
 
+// 503, not 502: Cloudflare (in front of the published app) replaces a 502 answer with its own error page.
+const providerError = () =>
+  new DomainError(503, 'PAYMENT_PROVIDER_ERROR', 'the payment provider refused the payment; try again later');
+
 export class StripeGateway implements PaymentGateway {
   readonly ready = true;
   constructor(private readonly secretKey: string) {}
 
   private async call(method: 'GET' | 'POST', path: string, form?: Record<string, string>) {
-    const res = await fetch(`${API}${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${this.secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: form ? new URLSearchParams(form).toString() : undefined,
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${API}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${this.secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form ? new URLSearchParams(form).toString() : undefined,
+      });
+    } catch (e) {
+      // Network or DNS failure: Stripe could not be reached.
+      console.error(`Stripe could not be reached: ${(e as Error).message}`);
+      throw providerError();
+    }
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     return { status: res.status, data };
   }
@@ -51,15 +62,17 @@ export class StripeGateway implements PaymentGateway {
         continue;
       }
       console.error(`Stripe refused the checkout session (${status}): ${error.message ?? ''}`);
-      // 503, not 502: Cloudflare (in front of the published app) replaces a 502 answer with its own error page.
-      throw new DomainError(503, 'PAYMENT_PROVIDER_ERROR', 'the payment provider refused the payment; try again later');
+      throw providerError();
     }
   }
 
   async findCheckout(id: string) {
     const { status, data } = await this.call('GET', `/checkout/sessions/${encodeURIComponent(id)}`);
     if (status === 404) return undefined;
-    if (status !== 200) throw new Error(`Stripe did not return the checkout session (${status})`);
+    if (status !== 200) {
+      console.error(`Stripe did not return the checkout session (${status})`);
+      throw providerError();
+    }
     const metadata = (data.metadata ?? {}) as Record<string, string>;
     // complete + unpaid: a Multibanco reference was issued and is waiting to be paid.
     const checkout: CheckoutStatus =

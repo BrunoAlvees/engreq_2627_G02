@@ -137,8 +137,8 @@ export function OrderForm(props: {
       }
       await props.onSaved()
     } catch (e) {
+      // Stay on the form with the error (onSaved goes to "My subscriptions" with the "saved" message).
       setError(props.errorText(e))
-      await props.onSaved().catch(() => {})
     } finally {
       setBusy(false)
     }
@@ -261,7 +261,8 @@ function Stepper(p: { t: (k: Key) => string; value: number | null; label: string
       <button type="button" aria-label={`${p.t('less')}: ${p.label}`} disabled={p.disabled || (p.value ?? 0) <= 0}
         onClick={() => p.onChange((p.value ?? 1) - 1)}>−</button>
       <output aria-live="polite">{p.value ?? p.t('varies')}</output>
-      <button type="button" aria-label={`${p.t('more')}: ${p.label}`} disabled={p.disabled}
+      {/* Different quantities on different dates (null): change them per date, "+" would set every date to 1. */}
+      <button type="button" aria-label={`${p.t('more')}: ${p.label}`} disabled={p.disabled || p.value === null}
         onClick={() => p.onChange((p.value ?? 0) + 1)}>+</button>
     </div>
   )

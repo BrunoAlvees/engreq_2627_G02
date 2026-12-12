@@ -5,6 +5,7 @@ import { AccessService } from '../src/domain/access.js';
 import { AccountStatementService } from '../src/domain/accountStatement.js';
 import { CalendarDate } from '../src/domain/calendarDate.js';
 import { CatalogueService } from '../src/domain/catalogue.js';
+import { DomainError } from '../src/domain/errors.js';
 import { ManagementKpiService } from '../src/domain/managementKpis.js';
 import { PeriodOfferService } from '../src/domain/periodOffer.js';
 import { RecordedSubscriptionSource, SubscriptionService } from '../src/domain/subscription.js';
@@ -41,10 +42,12 @@ let oil: string;
 let bioOptions: { id: string; schedule: string }[];
 let serrinhaOption: string;
 let bioGoods: string;
+let serrinha: string;
 let bioOfferService: PeriodOfferService;
 // Fake Stripe: sessions created here; the test marks one paid as Stripe would after the card is accepted.
 let sessions: Map<string, { subscriptionId: string; amount: { cents: number; currency: 'EUR' }; status: CheckoutStatus; successUrl: string }>;
 let gatewayReady: boolean;
+let stripeDown: boolean; // Stripe not answering (findCheckout fails as the real gateway does: 503)
 const fakeStripe: PaymentGateway = {
   get ready() {
     return gatewayReady;
@@ -55,6 +58,7 @@ const fakeStripe: PaymentGateway = {
     return { id, url: `https://checkout.stripe.test/${id}` };
   },
   async findCheckout(id) {
+    if (stripeDown) throw new DomainError(503, 'PAYMENT_PROVIDER_ERROR', 'Stripe is not answering');
     return sessions.get(id);
   },
 };
@@ -84,6 +88,7 @@ beforeEach(async () => {
   access = new AccessService(accessRepository, catalogueRepository, periodRepository);
   sessions = new Map();
   gatewayReady = true;
+  stripeDown = false;
   const paymentRepository = new InMemoryPaymentRepository();
   const subscriptions = new SubscriptionService(
     subscriptionRepository, offerRepository, periodRepository, catalogueRepository, supplyRepository, accessRepository, () => today,
@@ -101,7 +106,7 @@ beforeEach(async () => {
   porto = (await periods.createAmap({ name: 'AMAP Porto' })).id;
   const braga = (await periods.createAmap({ name: 'AMAP Braga' })).id;
   bioGoods = (await catalogue.createProducer({ name: 'BioGoods' })).id;
-  const serrinha = (await catalogue.createProducer({ name: 'Quinta da Serrinha' })).id;
+  serrinha = (await catalogue.createProducer({ name: 'Quinta da Serrinha' })).id;
   await supplies.setSupply(porto, bioGoods, { active: true });
   await supplies.setSupply(porto, serrinha, { active: true });
   await access.makeAmapManager(await person('Gestora Porto', 'gestao@porto.example'), porto);
@@ -171,6 +176,18 @@ describe('AC1 the co-producer sees the offers of the open period, by farm', () =
       expect.objectContaining({ offerKind: 'simple', name: 'Eggs', packaging: { amount: 1, unit: 'DOZEN' }, referencePrice: { cents: 350, currency: 'EUR' }, deliveryDateIds: [dates[0]] }),
     ]);
     expect(bio.paymentOptions.map((o: { schedule: string }) => o.schedule)).toEqual(['UPFRONT', 'MONTHLY']);
+  });
+
+  it('leaves out a farm that no longer supplies the AMAP (P6), and its offer answers 404', async () => {
+    const manager = await signIn('gestao@porto.example');
+    expect((await manager.put(`/api/amaps/${porto}/producers/${serrinha}`).send({ active: false })).status).toBe(200);
+    const luisa = await signIn('luisa@example.org');
+    const res = await luisa.get(`/api/subscription-periods/${period}/period-offers`);
+    expect(res.body.offers.map((o: { producer: { name: string } }) => o.producer.name)).toEqual(['BioGoods']);
+    const subscribed = await luisa.post(`/api/subscription-periods/${period}/subscriptions`).send({
+      periodOfferId: serrinhaOffer, paymentOptionId: serrinhaOption, lines: [line('simple', oil, dates[1])],
+    });
+    expect(subscribed.status).toBe(404);
   });
 });
 
@@ -260,6 +277,27 @@ describe('AC5 only a co-producer of the period AMAP subscribes, and only to an o
     expect((await luisa.post('/api/subscription-periods/nope/subscriptions').send({})).status).toBe(404);
     const res = await luisa.post(`/api/subscription-periods/${period}/subscriptions`).send({ periodOfferId: 'nope', paymentOptionId: 'x', lines: [] });
     expect(res.status).toBe(404);
+    // A real offer of the same farm, but in another period of the AMAP.
+    const manager = await signIn('gestao@porto.example');
+    const autumn = (await manager.post(`/api/amaps/${porto}/subscription-periods`).send({ start: '2027-07-01', end: '2027-12-31' })).body.id;
+    const autumnDate = (await manager.post(`/api/subscription-periods/${autumn}/delivery-dates`).send({ date: '2027-07-13' })).body.id;
+    expect((await manager.post(`/api/subscription-periods/${autumn}/opening`).send()).status).toBe(200);
+    const autumnOffer = await bioOfferService.create(bioGoods, {
+      periodId: autumn, lines: [{ offerKind: 'composite', offerId: basket, deliveryDateIds: [autumnDate] }], paymentOptions: [{ schedule: 'UPFRONT' }],
+    });
+    const other = await luisa.post(`/api/subscription-periods/${period}/subscriptions`).send({
+      periodOfferId: autumnOffer.id, paymentOptionId: autumnOffer.paymentOptions[0].id, lines: [line('composite', basket, autumnDate)],
+    });
+    expect(other.status).toBe(404);
+  });
+
+  it('refuses to subscribe in a period that is not open yet (409 PERIOD_NOT_OPEN)', async () => {
+    const manager = await signIn('gestao@porto.example');
+    const draft = (await manager.post(`/api/amaps/${porto}/subscription-periods`).send({ start: '2027-07-01', end: '2027-12-31' })).body.id;
+    const luisa = await signIn('luisa@example.org');
+    const res = await luisa.post(`/api/subscription-periods/${draft}/subscriptions`).send({ periodOfferId: bioOffer, paymentOptionId: bioOptions[0].id, lines: [] });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_NOT_OPEN');
   });
 });
 
@@ -282,6 +320,15 @@ describe('AC7 changing or cancelling until the first delivery; then it is a comm
     expect(changed.status).toBe(200);
     expect(changed.body.paymentOptionId).toBe(bioOptions[0].id);
     expect(changed.body.total.cents).toBe(2 * 1650);
+  });
+
+  it('refuses to move a subscription to another farm offer (422 INVALID_FIELD)', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const moved = await luisa.put(`/api/subscriptions/${res.body.id}`).send({
+      periodOfferId: serrinhaOffer, paymentOptionId: serrinhaOption, lines: [line('simple', oil, dates[1])],
+    });
+    expect(moved.status).toBe(422);
+    expect(moved.body.error.code).toBe('INVALID_FIELD');
   });
 
   it('cancels it (204)', async () => {
@@ -459,6 +506,19 @@ describe('AC10 paying the amount due now by card (Stripe test mode); US5 counts 
     expect(mine.payment).toMatchObject({ paid: { cents: 1767 }, pending: { cents: 0 } });
   });
 
+  it('when Stripe does not answer, the subscriptions still load and the reference stays pending', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const { sessionId } = await pay(luisa, res.body.id);
+    sessions.get(sessionId)!.status = 'pending';
+    await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId });
+    stripeDown = true;
+    const mine = await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`);
+    expect(mine.status).toBe(200);
+    expect(mine.body[0].payment).toMatchObject({ paid: { cents: 0 }, pending: { cents: 1767 } });
+    const manager = await signIn('gestao@porto.example');
+    expect((await manager.get(`/api/subscription-periods/${period}/subscriptions`)).status).toBe(200);
+  });
+
   it('an expired Multibanco reference is forgotten, so the amount is due again', async () => {
     const { luisa, res } = await luisaSubscribesToBioGoods();
     const { sessionId } = await pay(luisa, res.body.id);
@@ -556,6 +616,20 @@ describe('AC7 subscription deadline of the period (FR-17): no subscribing, chang
     const removed = await setDeadline(null);
     expect(removed.status).toBe(200);
     expect(removed.body.subscriptionDeadline).toBeUndefined();
+  });
+
+  it('can be given when opening the period; a deadline not before the first delivery leaves the period a draft (422)', async () => {
+    const manager = await signIn('gestao@porto.example');
+    const autumn = (await manager.post(`/api/amaps/${porto}/subscription-periods`).send({ start: '2027-07-01', end: '2027-12-31' })).body.id;
+    await manager.post(`/api/subscription-periods/${autumn}/delivery-dates`).send({ date: '2027-07-13' });
+    const refused = await manager.post(`/api/subscription-periods/${autumn}/opening`).send({ subscriptionDeadline: '2027-07-13' });
+    expect(refused.status).toBe(422);
+    expect(refused.body.error.code).toBe('DEADLINE_AFTER_FIRST_DELIVERY');
+    expect((await manager.get(`/api/subscription-periods/${autumn}`)).body.status).toBe('DRAFT');
+    const opened = await manager.post(`/api/subscription-periods/${autumn}/opening`).send({ subscriptionDeadline: '2027-07-06' });
+    expect(opened.status).toBe(200);
+    const stored = (await manager.get(`/api/subscription-periods/${autumn}`)).body;
+    expect(stored).toMatchObject({ status: 'OPEN', subscriptionDeadline: '2027-07-06' });
   });
 
   it('on the deadline day everything is still allowed; the day after, subscribe, change and cancel answer 409', async () => {
