@@ -9,6 +9,7 @@ import { PaymentService } from './domain/subscriptionPayment.js';
 import { paymentGatewayFromEnv } from './payments/stripeGateway.js';
 import { PrismaPaymentRepository } from './repositories/prismaPaymentRepository.js';
 import { CatalogueService } from './domain/catalogue.js';
+import { DeliveryService } from './domain/delivery.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { PhotoService } from './domain/photo.js';
 import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
@@ -84,6 +85,9 @@ const accounts = new AccountStatementService(periodRepository, subscriptions, ne
 // US7: the management KPIs, calculated from the same subscriptions as US5 (US4).
 const kpis = new ManagementKpiService(periodRepository, subscriptions);
 
-createApp({ catalogue, periods, periodOffers, supplies, access, photos, accounts, kpis, subscriptions: subscriptionService, payments, appUrl: process.env.APP_URL?.trim() || undefined }).listen(port, () => {
+// US6: the producer records the delivered quantities in the subscriptions (PostgreSQL), which K1 (US7) reads.
+const deliveries = new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository);
+
+createApp({ catalogue, periods, periodOffers, supplies, access, photos, accounts, kpis, deliveries, subscriptions: subscriptionService, payments, appUrl: process.env.APP_URL?.trim() || undefined }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

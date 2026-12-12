@@ -15,6 +15,7 @@ import { sessionToken } from './cookies.js';
 //   with CATALOGUE (or FAIR);
 // - an AMAP's periods, delivery dates, opening (US2), producers (P6) and amounts and balances (US5): its AMAPManagers;
 // - subscribing to a period's offers (US4): the co-producers of the period's AMAP, each only their own;
+// - a farm's deliveries (US6): its FarmMembers with DELIVERIES, reading and recording (co-producer names, NFR-04);
 // - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR.
 // Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
 // must add its rule here.
@@ -142,6 +143,10 @@ export function accessPolicy(deps: {
   rule('post', '/subscription-periods/:id/subscriptions/:subscriptionId/payments', managesPeriodAmap);
   // US7: the management KPIs of a period (values per producer and co-producer).
   rule('get', '/subscription-periods/:id/kpis', managesPeriodAmap);
+  // US6: a farm reads and records its own deliveries (who gets what): its people with DELIVERIES.
+  rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries', farm('DELIVERIES'));
+  rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId', farm('DELIVERIES'));
+  rule('put', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId', farm('DELIVERIES'));
 
   // 3. Changes without a rule are refused (login is public).
   router.use((req: Request, _res: Response, next: NextFunction) => {
