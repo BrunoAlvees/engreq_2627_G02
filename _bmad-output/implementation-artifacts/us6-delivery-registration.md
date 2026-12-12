@@ -1,6 +1,6 @@
 # Story 1.6: US6 – Delivery Registration
 
-Status: review
+Status: done
 
 **Owner:** João Mata· **Branch:** `us6-delivery-registration` · **Sprint:** 1 · **Due:** 11/12/2026
 **Depends on:** US2 periods and delivery dates, US3 offers, US4 subscriptions, T6 roles (all in `main`). Feeds US7 (K1).
@@ -93,6 +93,19 @@ absences, swaps, compensation text, exclusions, notifying co-producers.
   repositories need `prisma generate`, as before).
 - Frontend: `tsc -b`, `vite build` and `oxlint` pass with no warnings.
 - Browser: whole demo step 9 done on the screen; the US7 screen then shows K1 = 33,00 € for BioGoods on 12/01.
+
+## Code review (12/12, Bruno with Claude Code)
+
+Backend, tests and access rules checked against AC1–AC5; the delivered quantity is saved by the PostgreSQL repository
+too. Fixes applied in `main`:
+
+- R1: the screen listed only the AMAPs the farm still supplies, so assumption A2 (a farm that stopped supplying still
+  records the deliveries already subscribed) could not be done on the screen. It now lists every AMAP the farm supplied.
+- R2: changing the farm or the AMAP kept the previous AMAPs or periods in the lists until the new ones came.
+- R3: an error message stayed on screen after the next action succeeded; opening or saving a delivery now clears it.
+
+Left as they are (to discuss): A3 and A4 above; the totals "subscritos / entregues" add units of different offers
+(baskets and dozens), as mockup D06 does, so they count items, not a quantity of one product.
 
 ## Next steps
 

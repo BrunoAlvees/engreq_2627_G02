@@ -38,7 +38,8 @@ export default function Deliveries() {
   const amapName = amaps.find((a) => a.id === amapId)?.name ?? ''
   const period = periods.find((p) => p.id === periodId)
 
-  // The AMAPs this farm actively supplies (P6); one is taken directly.
+  // The AMAPs this farm supplies (P6), also those it stopped supplying: their deliveries already subscribed are
+  // still recorded (story A2). One is taken directly.
   useEffect(() => {
     let current = true
     if (producerId)
@@ -46,9 +47,9 @@ export default function Deliveries() {
         .amapsOf(producerId)
         .then((supplies) => {
           if (!current) return
-          const active = supplies.filter((s) => s.active).map((s) => s.amap)
-          setAmaps(active)
-          if (active.length === 1) setAmapId((chosen) => chosen || active[0].id)
+          const supplied = supplies.map((s) => s.amap)
+          setAmaps(supplied)
+          if (supplied.length === 1) setAmapId((chosen) => chosen || supplied[0].id)
         })
         .catch((e) => current && setError(e))
     return () => {
@@ -108,6 +109,7 @@ export default function Deliveries() {
   // what changed (a recorded one starts with what was recorded, to correct it).
   const openDelivery = (dateId: string) => {
     setSavedDate(undefined)
+    setError(undefined)
     deliveriesApi
       .get(producerId, periodId, dateId)
       .then((delivery) =>
@@ -130,6 +132,7 @@ export default function Deliveries() {
     if (!open || !allValid) return
     const d = open.delivery
     setSaving(true)
+    setError(undefined)
     deliveriesApi
       .record(producerId, periodId, d.deliveryDate.id, d.lines.map((l) => ({
         subscriptionId: l.subscriptionId, offerKind: l.offerKind, offerId: l.offerId, deliveredQuantity: quantityOf(open.values[lineKey(l)])!,
@@ -165,13 +168,13 @@ export default function Deliveries() {
         <Card>
           <div className="deliv-pick">
             {farms.length > 1 && (
-              <SelectField label={t('farm')} value={producerId} onChange={(e) => { setProducerId(e.target.value); setAmapId(''); setPeriodId('') }}>
+              <SelectField label={t('farm')} value={producerId} onChange={(e) => { setProducerId(e.target.value); setAmaps([]); setAmapId(''); setPeriods([]); setPeriodId('') }}>
                 <option value="">{t('chooseFarm')}</option>
                 {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </SelectField>
             )}
             {amaps.length > 1 && (
-              <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriodId('') }}>
+              <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriods([]); setPeriodId('') }}>
                 <option value="">{t('chooseAmap')}</option>
                 {amaps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </SelectField>
