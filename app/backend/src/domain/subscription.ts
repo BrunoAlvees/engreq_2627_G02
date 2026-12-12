@@ -3,7 +3,7 @@ import type { Subscription as SubscriptionForAccounts, SubscriptionSource } from
 import { CalendarDate } from './calendarDate.js';
 import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
-import type { OfferKind, PaymentOption, PeriodOffer, PeriodOfferLine, PeriodOfferRepository } from './periodOffer.js';
+import { instalmentCount, type OfferKind, type PaymentOption, type PeriodOffer, type PeriodOfferLine, type PeriodOfferRepository } from './periodOffer.js';
 import type { SubscriptionPeriod, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
 import type { SupplyRepository } from './supply.js';
 import type { Money, Quantity } from './types.js';
@@ -69,11 +69,14 @@ export interface OfferItem {
   referencePrice: Money;
   deliveryDateIds: string[];
 }
+// MONTHLY options also say how many instalments there really are for each possible first delivery (D18, review D5),
+// so the form shows the plan the server will make.
+export type OptionForCoProducer = PaymentOption & { instalmentsByFirstDelivery?: Record<string, number> };
 export interface OfferForCoProducer {
   periodOfferId: string;
   producer: { id: string; name: string; photoUrl: string | null };
   items: OfferItem[];
-  paymentOptions: PaymentOption[];
+  paymentOptions: OptionForCoProducer[];
 }
 
 const MAX_QUANTITY = 2_147_483_647; // database column INTEGER
@@ -92,6 +95,12 @@ const locked = () =>
 
 const alreadyPaid = () =>
   new DomainError(409, 'SUBSCRIPTION_PAID', 'this subscription has payments: to leave it, talk to the AMAP management');
+const belowPaid = (paid: number) =>
+  new DomainError(
+    409,
+    'TOTAL_BELOW_PAID',
+    `the new total would be less than what is already paid (${(paid / 100).toFixed(2)} EUR): to lower it, talk to the AMAP management`,
+  );
 
 // Today in Portugal, where the AMAPs are (a delivery date is a day, not an instant).
 export const todayInPortugal = () =>
@@ -106,8 +115,10 @@ export class SubscriptionService {
     private readonly supplies: SupplyRepository,
     private readonly coProducers: CoProducerDirectory,
     private readonly today: () => CalendarDate = todayInPortugal,
-    // Phase 2: a subscription with payments can no longer be cancelled by the co-producer (the money is the farm's).
-    private readonly hasPayments: (subscriptionId: string) => Promise<boolean> = async () => false,
+    // Phase 2: what is paid or pending (Multibanco reference) on a subscription, in cents. With payments, the
+    // co-producer can no longer cancel, and a change cannot bring the total below that amount (the money is the farm's;
+    // US4 review D1, Jakub 12/12).
+    private readonly paidOrPending: (subscriptionId: string) => Promise<number> = async () => 0,
   ) {}
 
   // The signed-in co-producer's own subscription (404 for anyone else's), for the payments (phase 2).
@@ -132,7 +143,11 @@ export class SubscriptionService {
         periodOfferId: offer.id,
         producer: { id: producer.id, name: producer.name, photoUrl: producer.photoUrl },
         items,
-        paymentOptions: offer.paymentOptions,
+        paymentOptions: offer.paymentOptions.map((o) =>
+          o.schedule === 'MONTHLY'
+            ? { ...o, instalmentsByFirstDelivery: Object.fromEntries(period.deliveryDates.map((d) => [d.id, instalmentCount(o, d.date, period.dates.end)])) }
+            : o,
+        ),
       });
     }
     result.sort((a, b) => a.producer.name.localeCompare(b.producer.name, 'pt'));
@@ -181,7 +196,8 @@ export class SubscriptionService {
     });
   }
 
-  // AC7: the co-producer changes the lines or the payment option until the subscription's first delivery.
+  // AC7: the co-producer changes the lines or the payment option until the subscription's first delivery; once
+  // something is paid, the new total cannot be less than that (review D1).
   async change(personId: string, id: string, input: SubscriptionInput): Promise<Subscription> {
     const { current, period } = await this.requireOwn(personId, id);
     if (input.periodOfferId !== undefined && input.periodOfferId !== current.periodOfferId) {
@@ -191,7 +207,10 @@ export class SubscriptionService {
     this.requireBeforeDeadline(period);
     this.requireNotStarted(period, current);
     const offer = await this.requireOffer(period, current.periodOfferId);
-    return this.subscriptions.update({ ...current, ...this.parseContent(period, offer, input) });
+    const changed = { ...current, ...this.parseContent(period, offer, input) };
+    const paid = await this.paidOrPending(current.id);
+    if (paid > 0 && (await this.priced(changed)).total.cents < paid) throw belowPaid(paid);
+    return this.subscriptions.update(changed);
   }
 
   // AC7: the co-producer cancels a subscription until its first delivery.
@@ -199,7 +218,7 @@ export class SubscriptionService {
     const { current, period } = await this.requireOwn(personId, id);
     this.requireBeforeDeadline(period);
     this.requireNotStarted(period, current);
-    if (await this.hasPayments(current.id)) throw alreadyPaid();
+    if ((await this.paidOrPending(current.id)) > 0) throw alreadyPaid();
     await this.subscriptions.delete(current.id);
   }
 

@@ -9,7 +9,7 @@ import { DomainError } from '../src/domain/errors.js';
 import { ManagementKpiService } from '../src/domain/managementKpis.js';
 import { PeriodOfferService } from '../src/domain/periodOffer.js';
 import { RecordedSubscriptionSource, SubscriptionService } from '../src/domain/subscription.js';
-import { type CheckoutStatus, type PaymentGateway, PaymentService, paymentPlan, planStatus } from '../src/domain/subscriptionPayment.js';
+import { type CheckoutStatus, type PaymentGateway, PaymentService, paidOrPendingIn, paymentPlan, planStatus } from '../src/domain/subscriptionPayment.js';
 import { InMemoryPaymentRepository } from '../src/repositories/inMemoryPaymentRepository.js';
 import { SubscriptionPeriodService } from '../src/domain/subscriptionPeriod.js';
 import { SupplyService } from '../src/domain/supply.js';
@@ -92,7 +92,7 @@ beforeEach(async () => {
   const paymentRepository = new InMemoryPaymentRepository();
   const subscriptions = new SubscriptionService(
     subscriptionRepository, offerRepository, periodRepository, catalogueRepository, supplyRepository, accessRepository, () => today,
-    async (id) => (await paymentRepository.listBySubscription(id)).length > 0,
+    paidOrPendingIn(paymentRepository),
   );
   const payments = new PaymentService(subscriptions, offerRepository, paymentRepository, fakeStripe, catalogueRepository, periodRepository, () => today);
   const source = new RecordedSubscriptionSource(subscriptionRepository, subscriptions, catalogueRepository, paymentRepository);
@@ -176,6 +176,9 @@ describe('AC1 the co-producer sees the offers of the open period, by farm', () =
       expect.objectContaining({ offerKind: 'simple', name: 'Eggs', packaging: { amount: 1, unit: 'DOZEN' }, referencePrice: { cents: 350, currency: 'EUR' }, deliveryDateIds: [dates[0]] }),
     ]);
     expect(bio.paymentOptions.map((o: { schedule: string }) => o.schedule)).toEqual(['UPFRONT', 'MONTHLY']);
+    // Review D5: the real number of instalments for each first delivery, so the form shows the server's plan.
+    expect(bio.paymentOptions[1].instalmentsByFirstDelivery).toEqual({ [dates[0]]: 3, [dates[1]]: 3, [dates[2]]: 3 });
+    expect(bio.paymentOptions[0].instalmentsByFirstDelivery).toBeUndefined();
   });
 
   it('leaves out a farm that no longer supplies the AMAP (P6), and its offer answers 404', async () => {
@@ -537,6 +540,42 @@ describe('AC10 paying the amount due now by card (Stripe test mode); US5 counts 
     const cancelled = await luisa.delete(`/api/subscriptions/${res.body.id}`);
     expect(cancelled.status).toBe(409);
     expect(cancelled.body.error.code).toBe('SUBSCRIPTION_PAID');
+  });
+
+  // Review D1 (Jakub, 12/12): after paying, a change may add but not bring the total below what is paid.
+  it('a paid subscription can still change, but not to a total below what is paid (409 TOTAL_BELOW_PAID)', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const { sessionId } = await pay(luisa, res.body.id); // 17,67 €
+    sessions.get(sessionId)!.status = 'paid';
+    await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId });
+    const below = await luisa.put(`/api/subscriptions/${res.body.id}`).send({ paymentOptionId: bioOptions[1].id, lines: [line('composite', basket, dates[0])] });
+    expect(below.status).toBe(409); // 16,50 € < 17,67 €
+    expect(below.body.error.code).toBe('TOTAL_BELOW_PAID');
+    const fine = await luisa.put(`/api/subscriptions/${res.body.id}`).send({ paymentOptionId: bioOptions[1].id, lines: [line('composite', basket, dates[0], 2)] });
+    expect(fine.status).toBe(200);
+    expect(fine.body.total.cents).toBe(3300);
+  });
+
+  it('a pending Multibanco reference counts as paid for that rule', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const { sessionId } = await pay(luisa, res.body.id);
+    sessions.get(sessionId)!.status = 'pending';
+    await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId });
+    const below = await luisa.put(`/api/subscriptions/${res.body.id}`).send({ paymentOptionId: bioOptions[0].id, lines: [line('simple', eggs, dates[0])] });
+    expect(below.body.error.code).toBe('TOTAL_BELOW_PAID');
+  });
+
+  // Review D12: Stripe refuses a charge under 0,50 €; the app says so before asking Stripe.
+  it('refuses to pay less than 0,50 € in the app (409 BELOW_PAYMENT_MINIMUM)', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const manager = await signIn('gestao@porto.example');
+    await manager.post(`/api/subscription-periods/${period}/subscriptions/${res.body.id}/payments`).send({ amount: { cents: 5260 }, method: 'CASH' });
+    for (const scope of ['NEXT', 'ALL']) {
+      const started = await luisa.post(`/api/subscriptions/${res.body.id}/checkout`).send({ scope });
+      expect(started.status).toBe(409);
+      expect(started.body.error.code).toBe('BELOW_PAYMENT_MINIMUM');
+    }
+    expect(sessions.size).toBe(0);
   });
 });
 

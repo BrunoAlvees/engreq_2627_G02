@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { monthlyInstalmentsBy } from './calendarDate.js';
+import { type CalendarDate, monthlyInstalmentsBy } from './calendarDate.js';
 import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
 import type { SubscriptionPeriod, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
@@ -45,6 +45,14 @@ export interface PaymentOption {
 }
 
 const MAX_INSTALMENTS = 2_147_483_647; // database column INTEGER
+
+// How many payments an option really has for a subscription whose first delivery is `firstDelivery` (US4, D18): no
+// instalment is due after the period's end, so a late start gives fewer, larger instalments (at least one). The payment
+// plan (US4) and the order form (through the offers answer, review D5) both use this one rule.
+export function instalmentCount(option: PaymentOption, firstDelivery: CalendarDate, periodEnd: CalendarDate): number {
+  if (option.schedule !== 'MONTHLY') return 1;
+  return Math.max(1, Math.min(option.instalments, monthlyInstalmentsBy(firstDelivery, periodEnd)));
+}
 
 // Storage port: the service does not know whether data lives in PostgreSQL or in memory (tests).
 export interface PeriodOfferRepository {

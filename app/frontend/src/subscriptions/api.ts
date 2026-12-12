@@ -12,6 +12,8 @@ export interface PaymentOption {
   id: string
   schedule: PaymentSchedule
   instalments: number
+  // MONTHLY, in the offers: how many instalments there really are for each first delivery date (D18, review D5)
+  instalmentsByFirstDelivery?: Record<string, number>
 }
 export interface OfferItem {
   offerKind: OfferKind

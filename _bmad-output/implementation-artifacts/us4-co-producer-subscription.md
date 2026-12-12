@@ -138,10 +138,33 @@ total, change the subscription, PT/EN, phone size. Cancel is covered by the test
 
 ## Code review (Jakub, 12/12)
 
-`us4-co-producer-subscription-review.md`: 8 patches applied on branch `fix/00000-us4-code-review` (280 tests pass),
-12 decisions open (D1 to D12), 5 deferred.
+`us4-co-producer-subscription-review.md`: 8 patches and 4 decisions applied on branch `fix/00000-us4-code-review`
+(288 tests pass), 5 deferred.
+- D1: once something is paid (or a Multibanco reference is pending), a change cannot bring the total below it:
+  409 `TOTAL_BELOW_PAID`. Adding is still free; reducing goes through the AMAP management.
+- D5: the offers answer gives each monthly option its real number of instalments per first delivery date
+  (`instalmentsByFirstDelivery`, D18), so the form shows the plan the server makes (`instalmentCount`, one rule).
+- D6: a save that only partly succeeds says which farms were saved and keeps the others' unsaved quantities.
+- D12: a payment under 0,50 € (Stripe's minimum) answers 409 `BELOW_PAYMENT_MINIMUM` before Stripe is called; it is
+  paid to the farm and recorded by the management.
 
 ## Open points
+
+Moved to Sprint 2 by the review (Jakub, 12/12; details and options in the review file):
+- Store each Stripe checkout session when it starts (new table, migration). On it: expire the earlier open session
+  when a new one starts, so an instalment cannot be paid twice (review D2); find payments whose browser never came back
+  from Stripe, and check them before US5 calculates (D3); a webhook after that.
+- Multibanco reference that expires: check in the Stripe sandbox what the session says, then read the PaymentIntent
+  (D4). Needs the Stripe key on the server (Bruno).
+- Payments recorded by the management: who recorded it and when, and removing a wrong one (D8); `Payment.method` and
+  `status` as database enums in the same migration (D9).
+- The AC8 and "paid" rules as required constructor parameters, so the composition cannot leave them out (D10); changes
+  the US1, US3 and US6 tests: ask Leonor and João.
+- Question for the client: what happens to the subscriptions of a farm that stops supplying the AMAP during a period
+  (D7).
+- Waiting for Leonor: the PT/EN text for `OFFER_HAS_SUBSCRIPTIONS` on her US3 screen (D11), ready in the review file.
+
+Open before the review:
 
 - Phase 3: management approval to change or leave after the first delivery (Sprint 2 if no time).
 - A webhook would confirm Multibanco payments without waiting for the co-producer to open the screen.

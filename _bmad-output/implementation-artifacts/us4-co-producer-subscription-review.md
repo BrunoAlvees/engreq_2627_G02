@@ -10,9 +10,9 @@ Code (story file); D9 asks for a review by another member.
 **Diff:** `app/` only, 45 files, about 4,170 diff lines. `docs/`, the story file and the sprint status were left out.
 
 **Result:** 12 decisions needed · 8 patches · 5 defer · 16 rejected. **The 8 patches are applied** on the fixes branch.
-280 backend tests pass (27 of them new, see P6). The backend type-checks and the frontend
-builds. **The frontend changes were not checked in the browser.** **The 12 decisions are open: they are for Jakub and the
-group to take.**
+**Decisions (Jakub, 12/12):** D1, D5, D6 and D12 done in this sprint; D2, D3, D4, D7, D8, D9 and D10 moved to Sprint 2
+(see the story's open points); D11 waits for Leonor. 288 backend tests pass (35 of them new). The backend type-checks and the frontend
+builds. **The frontend changes were not checked in the browser.** 
 
 What is good:
 - Domain names follow the model (Subscription, SubscriptionLine, PaymentOption, CoProducer).
@@ -24,7 +24,7 @@ What is good:
 
 ## Decision needed (for Jakub / the group: not decided by the reviewer)
 
-- [ ] **[Decision D1] A co-producer can still change a paid subscription** [`src/domain/subscription.ts` `change`]
+- [x] **[Decision D1] A co-producer can still change a paid subscription** [`src/domain/subscription.ts` `change`]
   - **The problem:** `cancel` refuses a subscription with payments (409 `SUBSCRIPTION_PAID`, "the money is the farm's"),
     but `change` does not. Someone who paid upfront can cut the lines down to one product, or switch from monthly to per
     delivery halfway through. The total then falls below what was paid, and US5 shows a credit. The story does not say
@@ -33,6 +33,7 @@ What is good:
     not below what is paid; (c) keep it and accept the credit (US5 already carries it to the next period).
   - **Recommendation: (b).** It keeps the co-producer free to add things, while the farm keeps the money it was paid.
     (a) is the simplest if the group prefers.
+  - **Decided (Jakub, 12/12): (b), done.** `change` refuses 409 `TOTAL_BELOW_PAID` when the new total is below what is paid or pending (a Multibanco reference counts). Adding stays free; reducing goes through the AMAP management. The callback `hasPayments` became `paidOrPending` (cents, `paidOrPendingIn` in `subscriptionPayment.ts`). PT/EN text. 2 tests.
 - [ ] **[Decision D2] Two open Stripe checkouts can charge the same instalment twice** [`src/domain/subscriptionPayment.ts` `checkout`, `confirm`]
   - **The problem:** each checkout is computed from what is paid at that moment. Two tabs, or "Pay 17,67 €" and then
     "Pay everything", give two sessions that can both be paid. `confirm` records each one. The UI hides the credit
@@ -40,6 +41,7 @@ What is good:
   - **Options:** (a) store the open session when it is created and refuse (or reuse) a second one; (b) expire the earlier
     open session at Stripe when a new one starts; (c) accept it as a credit for US5 and show the credit on the screen.
   - **Recommendation: (b)** if the Stripe sandbox allows it (one API call); otherwise (c) for Sprint 1.
+  - **Moved to Sprint 2 (Jakub, 12/12), together with D3.** Both need the checkout session stored when it starts (a new table and a migration). Option (b), expiring the earlier session, is then one Stripe call. Until then, a double payment shows up as a credit in US5.
 - [ ] **[Decision D3] A card payment is recorded only if the browser comes back from Stripe** [`subscriptionPayment.ts`, `Subscriptions.tsx`]
   - **The problem:** if the tab is closed or the network drops after Stripe has charged, no Payment is recorded. Paid
     Multibanco references are found only when the co-producer or the management opens their screen. US5 statements do not
@@ -49,6 +51,7 @@ What is good:
     needs a public URL and a signing secret on the server; (b) store the session id at checkout and check open sessions
     in `refreshPending` and before US5 calculates; (c) leave it for Sprint 2 and say so in the report.
   - **Recommendation: (b)** for Sprint 1, because it needs no new server configuration; (a) in Sprint 2.
+  - **Moved to Sprint 2 (Jakub, 12/12):** option (b) on the same stored sessions as D2; the webhook (a) after it. Patch P3 already lets a failed return be retried by reloading the page.
 - [ ] **[Decision D4] An expired Multibanco reference may stay PENDING forever** [`stripeGateway.ts` `findCheckout`, `refreshPending`]
   - **The problem:** the code forgets a reference when the session's status is `expired`. With Stripe, a session whose
     Multibanco voucher was issued is already `complete`. When the voucher expires, the session most likely stays
@@ -57,51 +60,60 @@ What is good:
   - **To settle it:** let a Multibanco test voucher expire in the sandbox and read the session and its PaymentIntent.
   - **Options:** (a) also read the PaymentIntent (status `canceled`, or the voucher's `expires_at`) in `findCheckout`;
     (b) let the management remove a PENDING reference by hand.
-- [ ] **[Decision D5] The order form shows a monthly amount that is not the real plan** [`frontend/src/subscriptions/OrderForm.tsx` `paymentDetail`, `optionLabel`]
+  - **Moved to Sprint 2 (Jakub, 12/12):** first the sandbox check, by whoever holds the Stripe key on the server (Bruno), then (a).
+- [x] **[Decision D5] The order form shows a monthly amount that is not the real plan** [`frontend/src/subscriptions/OrderForm.tsx` `paymentDetail`, `optionLabel`]
   - **The problem:** the form shows `Math.round(total / instalments)` and "In 3 monthly instalments". The server rounds up
     and caps the number of instalments at the period's end (D18). A co-producer whose first delivery is late is told
     "3 × X" and then gets 2 larger instalments.
   - **Options:** (a) copy the server's rule into the form (round up, and cap by the period end, which the offers answer
     would have to include); (b) have the server send the plan for each option with the offers.
   - **Recommendation: (b).** There is then one rule, in the domain, and the form cannot drift from it.
-- [ ] **[Decision D6] Saving several farms at once can half-succeed** [`OrderForm.tsx` `save`]
+  - **Decided (Jakub, 12/12): (b), done in a light form.** The server keeps the one rule (`instalmentCount` in `periodOffer.ts`, used by the payment plan). The offers answer gives each monthly option its real number of instalments for every possible first delivery date (`instalmentsByFirstDelivery`). The form uses it for the label and rounds up like the server. "My subscriptions" shows the number of instalments of the subscription's own plan. A full preview call on every quantity change was not needed. 2 tests.
+- [x] **[Decision D6] Saving several farms at once can half-succeed** [`OrderForm.tsx` `save`]
   - **The problem:** the farms are saved one after the other. If the second fails, the first is saved. After patch P1 the
     form shows the error, but it still thinks the first farm is not subscribed. Confirming again gives 409
     `ALREADY_SUBSCRIBED` for it.
   - **Options:** (a) after an error, reload "my subscriptions" while keeping the unsaved quantities of the farms that
     failed; (b) one API call that saves every farm in one transaction; (c) say in the error which farms were saved.
   - **Recommendation: (a).** It is a frontend change only.
+  - **Decided (Jakub, 12/12): (a), done.** After a save that only partly succeeds, the form says which farms were saved, loads "my subscriptions" again and keeps the unsaved quantities of the other farms, so confirming again only sends those. PT/EN text. Frontend only, not tested automatically (no test runner).
 - [ ] **[Decision D7] What happens to subscriptions of a farm that stops supplying the AMAP (P6)**
   - **The problem:** the offer disappears from the list and changing it answers 404, but the subscription still counts in
     US5 and US7 and keeps its payment plan. "My subscriptions" shows it without the farm's name or an edit link.
   - **Options:** (a) keep it as a commitment (show it normally, read-only); (b) end it and let the management settle the
     money; (c) refuse to deactivate a farm that has subscriptions in an open period. This is a question for the client.
+  - **Moved to Sprint 2 (Jakub, 12/12): question for the client** (interview), then the rule.
 - [ ] **[Decision D8] Payments recorded by the management keep no author and cannot be corrected** [`subscriptionPayment.ts` `record`]
   - **The problem:** a payment entered by hand keeps only its amount, method and day, not who recorded it or when. A wrong
     entry cannot be undone. It also blocks the co-producer from cancelling (`SUBSCRIPTION_PAID`).
   - **Options:** (a) store `recordedBy` and `recordedAt` and add "remove a recorded payment" for the management;
     (b) Sprint 2 backlog item.
+  - **Moved to Sprint 2 (Jakub, 12/12):** option (a), in the same migration as D9.
 - [ ] **[Decision D9] `Payment.method` and `Payment.status` are free text in the database** [`schema.prisma`, `prismaPaymentRepository.ts`]
   - **The problem:** AGENTS.md asks for enums, not strings, where a domain type exists. `PaymentSchedule` already is a
     Prisma enum. `toPayment` quietly turns an unknown value into STRIPE / PAID.
   - **Options:** (a) Prisma enums with a migration (checks the data already on the server); (b) leave it and record it.
+  - **Moved to Sprint 2 (Jakub, 12/12):** option (a), with D8, checking the data on the server first.
 - [ ] **[Decision D10] Two US4 rules depend on optional constructor callbacks** [`PeriodOfferService`, `SubscriptionService`]
   - **The problem:** "an offer with subscriptions cannot change" (AC8) and "a paid subscription cannot be cancelled" are on
     only because `app.ts` and `server.ts` pass a callback. The default is `async () => false`. Leaving one out still
     compiles and every test passes.
   - **Options:** (a) make both parameters required. This changes how the US1, US3 and US6 tests build the services
     (other members' files). (b) Leave it.
+  - **Moved to Sprint 2 (Jakub, 12/12):** option (a), once Leonor (US1, US3) and João (US6) agree to the change in their tests.
 - [ ] **[Decision D11] A producer who saves an offer with subscriptions sees "Something went wrong"** [`frontend/src/periodOffers/messages.ts`]
   - **The problem:** US4 added 409 `OFFER_HAS_SUBSCRIPTIONS`, but the US3 screen has no text for it.
   - **Fix ready:** add `err_OFFER_HAS_SUBSCRIPTIONS` in PT and EN, for example "Esta oferta já tem subscrições: já não
     pode ser alterada." / "This offer already has subscriptions: it can no longer be changed." The file is Leonor's
     (US3), so it was not changed without her agreement.
-- [ ] **[Decision D12] Amounts under 0,50 € cannot be paid through Stripe** [`subscriptionPayment.ts` `checkout`]
+  - **Open (Jakub, 12/12): ask Leonor.** The text above is ready; apply it if she agrees.
+- [x] **[Decision D12] Amounts under 0,50 € cannot be paid through Stripe** [`subscriptionPayment.ts` `checkout`]
   - **The problem:** Stripe refuses a charge under 0,50 € in EUR, and the co-producer gets the generic "payment service
     refused" text. This can happen after a partial payment recorded by the management.
   - **Options:** (a) refuse it before calling Stripe, with a clear message ("pay it to the farm"); (b) add it to the
     next payment.
 
+  - **Decided (Jakub, 12/12): (a), done.** A checkout under 0,50 € answers 409 `BELOW_PAYMENT_MINIMUM` before Stripe is called, with a PT/EN text ("pay it to the farm at the delivery"); the management records it. 1 test.
 ## Patch (clear fix): applied
 
 - [x] **[Patch P1] A failed save showed "Subscription saved"** [`frontend/src/subscriptions/OrderForm.tsx`]
