@@ -5,7 +5,7 @@ import { AccessService } from './domain/access.js';
 import { AccountStatementService } from './domain/accountStatement.js';
 import { ManagementKpiService } from './domain/managementKpis.js';
 import { RecordedSubscriptionSource, SubscriptionService, todayInPortugal } from './domain/subscription.js';
-import { PaymentService } from './domain/subscriptionPayment.js';
+import { PaymentService, paidOrPendingIn } from './domain/subscriptionPayment.js';
 import { paymentGatewayFromEnv } from './payments/stripeGateway.js';
 import { PrismaPaymentRepository } from './repositories/prismaPaymentRepository.js';
 import { CatalogueService } from './domain/catalogue.js';
@@ -61,6 +61,9 @@ const access = new AccessService(accessRepository, catalogueRepository, periodRe
 // US1: photos of products and baskets, in PostgreSQL.
 const photos = new PhotoService(new PrismaPhotoRepository(db));
 
+// US4 phase 2: the payments of the subscriptions, in PostgreSQL.
+const paymentRepository = new PrismaPaymentRepository(db);
+
 // US4: subscriptions in PostgreSQL. US5 (amounts) and US7 (KPIs) read them through their port; the statements
 // themselves stay in memory for now (US5 A6).
 const subscriptionService = new SubscriptionService(
@@ -71,11 +74,10 @@ const subscriptionService = new SubscriptionService(
   supplyRepository,
   accessRepository,
   todayInPortugal,
-  async (id) => (await paymentRepository.listBySubscription(id)).length > 0,
+  paidOrPendingIn(paymentRepository),
 );
 // US4 phase 2: card payments through Stripe Checkout in test mode (STRIPE_SECRET_KEY); off without a key.
 // APP_URL is where the browser comes back to from Stripe (e.g. https://fairamap.b-host.me).
-const paymentRepository = new PrismaPaymentRepository(db);
 const stripe = paymentGatewayFromEnv(process.env);
 console.log(`Card payments: ${stripe.description}`);
 const payments = new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, stripe.gateway, catalogueRepository, periodRepository);

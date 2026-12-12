@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import { weekday } from '../subscriptionPeriods/api.ts'
 import { Badge, Button, Notice, formatDate, formatMoney } from '../ui'
@@ -28,9 +28,10 @@ const draftFrom = (farms: FarmOffer[], mine: Subscription[]): Draft =>
 export function OrderForm(props: {
   offers: PeriodOffers
   mine: Subscription[]
-  optionLabel: (o: PaymentOption) => string
+  optionLabel: (o: PaymentOption, instalments?: number) => string
   errorText: (e: unknown) => string
   onSaved: () => Promise<void>
+  onReload: () => void // loads "my subscriptions" again (after a save that only partly succeeded)
 }) {
   const { lang } = useLanguage()
   const t = useT(messages)
@@ -39,7 +40,17 @@ export function OrderForm(props: {
   const [perDate, setPerDate] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
-  useEffect(() => setDraft(draftFrom(offers.offers, mine)), [offers, mine])
+  // Farms whose unsaved quantities survive the next reload (they failed to save, review D6).
+  const keep = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    const kept = keep.current
+    keep.current = new Set()
+    setDraft((before) => {
+      const next = draftFrom(offers.offers, mine)
+      for (const id of kept) if (before[id]) next[id] = before[id]
+      return next
+    })
+  }, [offers, mine])
   // From "My subscriptions" (#farm-…): go to that farm.
   useEffect(() => {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' })
@@ -100,12 +111,19 @@ export function OrderForm(props: {
     const k = `unit_${unit}${plural}`
     return `${amount.toLocaleString(lang === 'pt' ? 'pt-PT' : 'en-GB')} ${k in messages[lang] ? t(k as Key) : unit.toLowerCase()}`
   }
+  const firstChosen = (f: FarmOffer) => offers.deliveryDates.find((d) => f.items.some((i) => qty(f, i, d.id) > 0))
+  // The real number of instalments, as the server will plan them (fewer when the first delivery is late, D18).
+  const instalments = (f: FarmOffer, o: PaymentOption) => {
+    const first = firstChosen(f)
+    return (first && o.instalmentsByFirstDelivery?.[first.id]) || o.instalments
+  }
   const paymentDetail = (f: FarmOffer, o: PaymentOption) => {
     const total = farmTotal(f)
     if (total === 0) return ''
-    if (o.schedule === 'MONTHLY') return t('perInstalment', { value: formatMoney(Math.round(total / o.instalments)) })
+    // Same rounding as the server: up, the last instalment takes the rest.
+    if (o.schedule === 'MONTHLY') return t('perInstalment', { value: formatMoney(Math.ceil(total / instalments(f, o))) })
     if (o.schedule === 'PER_DELIVERY') {
-      const first = offers.deliveryDates.find((d) => f.items.some((i) => qty(f, i, d.id) > 0))
+      const first = firstChosen(f)
       const value = first ? f.items.reduce((sum, i) => sum + qty(f, i, first.id) * i.referencePrice.cents, 0) : 0
       return t('firstDelivery', { value: formatMoney(value) })
     }
@@ -125,6 +143,7 @@ export function OrderForm(props: {
     }
     const leaving = toSave.filter((f) => existing(f) && linesOf(f).length === 0)
     if (leaving.length > 0 && !confirm(t('confirmLeave', { farms: leaving.map((f) => f.producer.name).join(', ') }))) return
+    const saved: FarmOffer[] = []
     try {
       setBusy(true)
       for (const f of toSave) {
@@ -134,11 +153,18 @@ export function OrderForm(props: {
         if (s && lines.length === 0) await subscriptionsApi.cancel(s.id)
         else if (s) await subscriptionsApi.change(s.id, body)
         else if (lines.length > 0) await subscriptionsApi.subscribe(offers.periodId, { periodOfferId: f.periodOfferId, ...body })
+        saved.push(f)
       }
       await props.onSaved()
     } catch (e) {
-      setError(props.errorText(e))
-      await props.onSaved().catch(() => {})
+      // Stay on the form with the error (onSaved goes to "My subscriptions" with the "saved" message).
+      if (saved.length === 0) setError(props.errorText(e))
+      else {
+        // Farms are saved one by one: say which were, reload them from the server and keep the others' changes.
+        setError(`${props.errorText(e)} ${t('partlySaved', { farms: saved.map((f) => f.producer.name).join(', ') })}`)
+        keep.current = new Set(toSave.filter((f) => !saved.includes(f)).map((f) => f.periodOfferId))
+        props.onReload()
+      }
     } finally {
       setBusy(false)
     }
@@ -208,7 +234,7 @@ export function OrderForm(props: {
                     <label key={o.id} className={o.id === draft[f.periodOfferId]?.optionId ? 'is-chosen' : undefined}>
                       <input type="radio" name={`pay-${f.periodOfferId}`} checked={o.id === draft[f.periodOfferId]?.optionId}
                         onChange={() => setOption(f, o.id)} />
-                      <span>{props.optionLabel(o)}</span>
+                      <span>{props.optionLabel(o, instalments(f, o))}</span>
                       <small>{paymentDetail(f, o)}</small>
                     </label>
                   ))}
@@ -231,7 +257,7 @@ export function OrderForm(props: {
               : farmTotal(f) === 0 ? t('leaving') : t('wasValue', { value: formatMoney(savedTotal(f)) })
             return (
               <li key={f.periodOfferId} className={pending ? 'is-changed' : undefined}>
-                <span>{f.producer.name}{o && farmTotal(f) > 0 && <small>{props.optionLabel(o)}</small>}
+                <span>{f.producer.name}{o && farmTotal(f) > 0 && <small>{props.optionLabel(o, instalments(f, o))}</small>}
                   {what && <small className="sub-was">{what}</small>}</span>
                 <strong>{formatMoney(farmTotal(f))}</strong>
               </li>
@@ -261,7 +287,8 @@ function Stepper(p: { t: (k: Key) => string; value: number | null; label: string
       <button type="button" aria-label={`${p.t('less')}: ${p.label}`} disabled={p.disabled || (p.value ?? 0) <= 0}
         onClick={() => p.onChange((p.value ?? 1) - 1)}>−</button>
       <output aria-live="polite">{p.value ?? p.t('varies')}</output>
-      <button type="button" aria-label={`${p.t('more')}: ${p.label}`} disabled={p.disabled}
+      {/* Different quantities on different dates (null): change them per date, "+" would set every date to 1. */}
+      <button type="button" aria-label={`${p.t('more')}: ${p.label}`} disabled={p.disabled || p.value === null}
         onClick={() => p.onChange((p.value ?? 0) + 1)}>+</button>
     </div>
   )

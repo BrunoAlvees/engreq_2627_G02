@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { addMonths, CalendarDate, monthlyInstalmentsBy } from './calendarDate.js';
+import { addMonths, CalendarDate } from './calendarDate.js';
 import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
-import type { PaymentOption, PeriodOfferRepository } from './periodOffer.js';
+import { instalmentCount, type PaymentOption, type PeriodOfferRepository } from './periodOffer.js';
 import { type Subscription, type SubscriptionService, todayInPortugal } from './subscription.js';
 import type { SubscriptionPeriodRepository } from './subscriptionPeriod.js';
 import type { Money } from './types.js';
@@ -90,6 +90,11 @@ const aboveRemaining = () => new DomainError(409, 'AMOUNT_ABOVE_REMAINING', 'the
 const notConfigured = () => new DomainError(503, 'PAYMENTS_NOT_CONFIGURED', 'card payments are not configured on this server');
 const nothingToPay = () => new DomainError(409, 'NOTHING_TO_PAY', 'there is nothing to pay on this subscription now');
 const notCompleted = () => new DomainError(409, 'PAYMENT_NOT_COMPLETED', 'the payment was not completed');
+// Stripe refuses a charge under 0,50 € (its minimum for EUR): such an amount is paid to the farm, and the AMAP
+// management records it (US4 review D12, Jakub 12/12).
+export const STRIPE_MINIMUM_CENTS = 50;
+const belowMinimum = () =>
+  new DomainError(409, 'BELOW_PAYMENT_MINIMUM', 'amounts under 0.50 EUR cannot be paid in the app: pay them to the farm');
 
 type Priced = Awaited<ReturnType<SubscriptionService['priced']>>;
 
@@ -110,7 +115,7 @@ export function paymentPlan(
   const first = deliveries[0].dueDate;
   if (option?.schedule === 'PER_DELIVERY') return deliveries;
   if (option?.schedule === 'MONTHLY') {
-    const count = periodEnd ? Math.max(1, Math.min(option.instalments, monthlyInstalmentsBy(first, periodEnd))) : option.instalments;
+    const count = periodEnd ? instalmentCount(option, first, periodEnd) : option.instalments;
     const each = Math.ceil(total / count);
     const plan = [];
     for (let k = 0, left = total; k < count && left > 0; k++, left -= each) plan.push({ dueDate: addMonths(first, k), cents: Math.min(each, left) });
@@ -207,7 +212,8 @@ export class PaymentService {
     const list = await this.payments.listBySubscription(subscriptionId);
     if (!this.gateway.ready || !list.some((p) => p.status === 'PENDING')) return list;
     for (const p of list.filter((x) => x.status === 'PENDING' && x.checkoutSessionId)) {
-      const session = await this.gateway.findCheckout(p.checkoutSessionId!);
+      // Stripe not answering: the reference stays PENDING and is asked again next time (the screens still load).
+      const session = await this.gateway.findCheckout(p.checkoutSessionId!).catch(() => undefined);
       if (session?.status === 'paid') await this.payments.markPaid(p.id, new Date());
       else if (session?.status === 'expired') await this.payments.remove(p.id);
     }
@@ -223,6 +229,7 @@ export class PaymentService {
     const summary = await this.summary(s);
     const amount = scope === 'ALL' ? eur(summary.remaining.cents - summary.pending.cents) : summary.dueNow;
     if (amount.cents <= 0) throw nothingToPay();
+    if (amount.cents < STRIPE_MINIMUM_CENTS) throw belowMinimum();
     const session = await this.gateway.createCheckout({
       subscriptionId: s.id,
       amount,
@@ -249,8 +256,9 @@ export class PaymentService {
     return { ...recorded, status };
   }
 
-  // hasPayments counts PENDING too: a Multibanco reference was issued for this subscription.
-  async hasPayments(subscriptionId: string) {
-    return (await this.payments.listBySubscription(subscriptionId)).length > 0;
-  }
 }
+
+// What is paid or pending on a subscription, in cents: PENDING counts too (a Multibanco reference was issued). Wired
+// into SubscriptionService (cancel and change, review D1).
+export const paidOrPendingIn = (payments: PaymentRepository) => async (subscriptionId: string) =>
+  (await payments.listBySubscription(subscriptionId)).reduce((sum, p) => sum + p.amount.cents, 0);

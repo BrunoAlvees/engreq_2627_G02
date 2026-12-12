@@ -29,7 +29,7 @@ export default function Subscriptions() {
   const [offers, setOffers] = useState<PeriodOffers>()
   const [mine, setMine] = useState<Subscription[]>([])
   const [loading, setLoading] = useState(true)
-  const [toast, setToast] = useState<'saved' | 'cancelled' | { paid: number }>()
+  const [toast, setToast] = useState<'saved' | 'cancelled' | 'referenceIssued' | { paid: number }>()
   const [paying, setPaying] = useState('')
   const [refresh, setRefresh] = useState(0) // reloads after a payment is recorded
   const [error, setError] = useState<unknown>()
@@ -58,9 +58,15 @@ export default function Subscriptions() {
     const id = params.get('subscription')
     const session = params.get('checkout')
     if (!id || !session) return
-    window.history.replaceState(null, '', location.pathname)
+    // The session id stays in the address until the server has recorded the payment: if this call fails, reloading
+    // the page tries again (recording the same session twice gives the same payment).
     subscriptionsApi.confirmPayment(id, session)
-      .then((p) => { setToast({ paid: p.amount.cents }); setRefresh((n) => n + 1) })
+      .then((p) => {
+        window.history.replaceState(null, '', location.pathname)
+        // PENDING: a Multibanco reference was issued; the money is not in yet.
+        setToast(p.status === 'PENDING' ? 'referenceIssued' : { paid: p.amount.cents })
+        setRefresh((n) => n + 1)
+      })
       .catch(setError)
   }, [])
 
@@ -95,8 +101,9 @@ export default function Subscriptions() {
   const closed = !!offers?.subscriptionDeadline && offers.subscriptionDeadline < today()
   const locked = (s: Subscription) =>
     closed || (s.lines.length > 0 && s.lines.map((l) => dateOf(l.deliveryDateId)).sort()[0] <= today())
-  const optionLabel = (o: PaymentOption) =>
-    o.schedule === 'UPFRONT' ? t('payUpfront') : o.schedule === 'MONTHLY' ? t('payMonthly', { n: o.instalments }) : t('payPerDelivery')
+  // instalments: the real number for this subscription when known (fewer than the option's when it starts late, D18).
+  const optionLabel = (o: PaymentOption, instalments = o.instalments) =>
+    o.schedule === 'UPFRONT' ? t('payUpfront') : o.schedule === 'MONTHLY' ? t('payMonthly', { n: instalments }) : t('payPerDelivery')
 
   const period = periods.find((p) => p.id === periodId)
   const amaps = me.coProducerOf.map((a) => a.name).join(', ')
@@ -122,7 +129,7 @@ export default function Subscriptions() {
             {closed && offers?.subscriptionDeadline && <Notice>{t('closedNotice', { date: formatDate(offers.subscriptionDeadline) })}</Notice>}
             {offers.offers.length === 0 ? <Notice>{t('noOffers')}</Notice> : (
               <OrderForm offers={offers} mine={mine} optionLabel={optionLabel} errorText={errorText}
-                onSaved={async () => window.location.assign('/coproducer/mine?saved=1')} />
+                onSaved={async () => window.location.assign('/coproducer/mine?saved=1')} onReload={() => setRefresh((n) => n + 1)} />
             )}
           </>
         )}
@@ -141,7 +148,7 @@ export default function Subscriptions() {
                 const name = (offerId: string) => farm?.items.find((i) => i.offerId === offerId)?.name ?? '—'
                 return (
                   <Card key={s.id} title={farm?.producer.name ?? '—'}
-                    aside={<>{option && <Badge>{t('paymentOf', { option: optionLabel(option) })}</Badge>}{' '}
+                    aside={<>{option && <Badge>{t('paymentOf', { option: optionLabel(option, s.payment?.plan.length || undefined) })}</Badge>}{' '}
                       {farm && <Button variant="link" onClick={() => window.location.assign(`/coproducer#farm-${farm.periodOfferId}`)}>{locked(s) ? t('viewOnly') : t('view')}</Button>}</>}>
                     <Table columns={[t('colDate'), t('product'), t('colQuantity'), t('colValue')]}>
                       {s.lines.map((l) => (
@@ -184,7 +191,7 @@ export default function Subscriptions() {
 function PaymentPanel(props: {
   p: PaymentSummary
   option: PaymentOption | undefined
-  optionLabel: (o: PaymentOption) => string
+  optionLabel: (o: PaymentOption, instalments?: number) => string
   busy: boolean
   onPay: (scope: 'NEXT' | 'ALL') => void
 }) {
@@ -210,7 +217,7 @@ function PaymentPanel(props: {
       )}
       {p.plan.length > 0 && (
         <div className="sub-plan">
-          <h3>{t('planTitle')}{option && <small> · {props.optionLabel(option)}</small>}</h3>
+          <h3>{t('planTitle')}{option && <small> · {props.optionLabel(option, p.plan.length)}</small>}</h3>
           <p className="sub-hint">{option?.schedule === 'MONTHLY' ? t('planMonthly') : option?.schedule === 'PER_DELIVERY' ? t('planPerDelivery') : t('planUpfront')}</p>
           <ul>
             {p.plan.map((i, n) => (

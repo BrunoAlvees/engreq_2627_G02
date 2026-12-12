@@ -4,7 +4,7 @@ import { AccessService, type Authenticator } from './domain/access.js';
 import { AccountStatementService } from './domain/accountStatement.js';
 import { ManagementKpiService } from './domain/managementKpis.js';
 import { RecordedSubscriptionSource, SubscriptionService, todayInPortugal } from './domain/subscription.js';
-import { PaymentService } from './domain/subscriptionPayment.js';
+import { PaymentService, paidOrPendingIn } from './domain/subscriptionPayment.js';
 import { paymentsOff } from './payments/stripeGateway.js';
 import { InMemoryPaymentRepository } from './repositories/inMemoryPaymentRepository.js';
 import { CatalogueService } from './domain/catalogue.js';
@@ -88,7 +88,7 @@ export function createApp(
     options.subscriptions ??
     new SubscriptionService(
       subscriptionRepository, periodOfferRepository, periodRepository, catalogueRepository, supplyRepository, accessRepository,
-      todayInPortugal, async (id) => (await paymentRepository.listBySubscription(id)).length > 0,
+      todayInPortugal, paidOrPendingIn(paymentRepository),
     );
   const payments =
     options.payments ?? new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, paymentsOff, catalogueRepository, periodRepository);

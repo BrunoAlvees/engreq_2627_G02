@@ -12,6 +12,8 @@ export interface PaymentOption {
   id: string
   schedule: PaymentSchedule
   instalments: number
+  // MONTHLY, in the offers: how many instalments there really are for each first delivery date (D18, review D5)
+  instalmentsByFirstDelivery?: Record<string, number>
 }
 export interface OfferItem {
   offerKind: OfferKind
@@ -96,5 +98,5 @@ export const subscriptionsApi = {
   checkout: (id: string, scope: 'NEXT' | 'ALL' = 'NEXT') =>
     call<{ checkoutUrl: string; amount: Money }>('POST', `/subscriptions/${enc(id)}/checkout`, { scope }),
   confirmPayment: (id: string, checkoutSessionId: string) =>
-    call<{ id: string; amount: Money }>('POST', `/subscriptions/${enc(id)}/payments`, { checkoutSessionId }),
+    call<{ id: string; amount: Money; status: 'PAID' | 'PENDING' }>('POST', `/subscriptions/${enc(id)}/payments`, { checkoutSessionId }),
 }

@@ -22,3 +22,11 @@
 
 - Periods created before the no-overlap rule (Q-US2-3) may already overlap in the deployed database; any date change to either period would then return 409. Unverified: list each AMAP's periods on `fairamap.b-host.me` and check for shared days.
 - Report 7.2 still says only AC1 and AC6 have automated tests; update with the final US2 status.
+
+## Deferred from: code review of us4-co-producer-subscription (2026-12-12)
+
+- `PrismaSubscriptionRepository` and `PrismaPaymentRepository` have no automated test (same CI proposal as US2 and US3).
+- The frontend has no automated test: the US4 review patches P1, P2, P3 and P5 are checked by the build only.
+- `SubscriptionLine` catalogue foreign keys are `ON DELETE SET NULL` with no CHECK: switch to `RESTRICT` when US1 gets a delete.
+- Unverified: a Stripe 400 that names `mb_way` or `multibanco` for another reason (e.g. an amount limit) turns that method off until the server restarts. Check the sandbox logs.
+- Check-then-act races in recording payments, cancelling and the AC8 offer lock: needs a transaction with a row lock.

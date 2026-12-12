@@ -113,11 +113,11 @@ export class PrismaSubscriptionPeriodRepository implements SubscriptionPeriodRep
     });
   }
 
-  // Conditional update: only one of two simultaneous "open" requests changes the row, so producers are emailed once.
   async setSubscriptionDeadline(id: string, deadline: CalendarDate | null) {
     const { count } = await this.db.subscriptionPeriod.updateMany({ where: { id }, data: { subscriptionDeadline: deadline?.toUtcDate() ?? null } });
     return count === 1;
   }
+  // Conditional update: only one of two simultaneous "open" requests changes the row, so producers are emailed once.
   async openPeriod(id: string) {
     const { count } = await this.db.subscriptionPeriod.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'OPEN' } });
     return count === 1;
