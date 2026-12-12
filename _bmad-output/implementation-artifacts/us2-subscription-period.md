@@ -260,6 +260,24 @@ overlapping periods at the same instant could both pass; one manager per AMAP ma
   says "A abrir e a enviar os emails…" and is disabled, and the emails go out at the same time (one per farm).
 - Liane (US2 owner) not consulted yet.
 
+### Subscription deadline on the period (Bruno, 10/12; reviewed by Liane, 12/12)
+
+- Bruno added the optional **subscription deadline** (TP1 FR-17, domain model D17) to SubscriptionPeriod while
+  building US4 (answer to Q-US2-6): `PUT /api/subscription-periods/{id}/subscription-deadline` with `{ "date" }`,
+  only the AMAP's managers, before the first delivery (422 `DEADLINE_AFTER_FIRST_DELIVERY`); the "Data-limite das
+  subscrições" box on `/periods` (`subscriptions/SubscriptionDeadline.tsx`). After it, US4 answers 409
+  `SUBSCRIPTIONS_CLOSED`.
+- Liane's review (12/12, branch `us2-deadline-fixes`), two fixes with tests in `tests/subscriptionPeriod.test.ts`:
+  1. A delivery date on or before the deadline is refused (422 `DELIVERY_NOT_AFTER_DEADLINE`, PT/EN message on
+     the screen); before, adding an earlier date left the deadline after the first delivery.
+  2. A `PUT` without `date` (missing, other name, empty) is refused (422 `INVALID_FIELD`) and keeps the deadline;
+     only `{ "date": null }` removes it. Before, a mistyped request removed it with 200.
+- Left for the group: the deadline can still be changed once the period is open, even after it has passed (this
+  reopens or closes subscriptions without telling the co-producers), and `POST .../opening` also accepts
+  `subscriptionDeadline`, which the screen does not use and no test covers.
+- Files: `backend/src/domain/subscriptionPeriod.ts`, `backend/src/routes/subscriptionPeriods.ts`,
+  `backend/tests/subscriptionPeriod.test.ts` (3 tests), `frontend/src/subscriptionPeriods/messages.ts`. 238 tests pass.
+
 ## Files changed
 
 - 09/12 (Bruno), real email and the farm's people: `src/notifications/smtpEmailSender.ts` (new),

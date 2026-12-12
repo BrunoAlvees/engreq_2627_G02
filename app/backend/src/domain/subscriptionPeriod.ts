@@ -168,6 +168,11 @@ export class SubscriptionPeriodService {
       throw invalid('DATE_OUTSIDE_PERIOD', `${date.toDisplay()} is outside the period ${period.dates.start.toDisplay()} to ${period.dates.end.toDisplay()}`);
     }
     if (period.deliveryDates.some((d) => d.date.compareTo(date) === 0)) throw duplicateDeliveryDate(date);
+    // D17 (Liane's review, 12/12): the subscription deadline stays before the first delivery, also when an earlier
+    // delivery date is added after the deadline was set.
+    if (period.subscriptionDeadline && date.compareTo(period.subscriptionDeadline) <= 0) {
+      throw invalid('DELIVERY_NOT_AFTER_DEADLINE', `${date.toDisplay()} is not after the subscription deadline ${period.subscriptionDeadline.toDisplay()}`);
+    }
     return this.repo.addDeliveryDate({ id: randomUUID(), periodId, date });
   }
 
@@ -225,10 +230,15 @@ export class SubscriptionPeriodService {
 
   // Q-US2-3: no two periods of the same AMAP share a day (the period being changed is left out).
   // FR-17: set, change or remove (null) the subscription deadline of a period, draft or open.
-  async setSubscriptionDeadline(id: string, value: unknown): Promise<SubscriptionPeriod> {
+  // Only an explicit `{ "date": null }` removes it: a missing or empty `date` is refused (Liane's review, 12/12), so a
+  // mistyped request cannot remove the deadline without an error.
+  async setSubscriptionDeadline(id: string, input: { date?: unknown }): Promise<SubscriptionPeriod> {
     const period = await this.getPeriod(id);
-    const deadline = value === null ? null : this.deadline(period, value);
-    await this.repo.setSubscriptionDeadline(id, deadline ?? null);
+    if (input.date === undefined || input.date === '') {
+      throw invalid('INVALID_FIELD', 'date is required: YYYY-MM-DD, or null to remove the deadline');
+    }
+    const deadline = input.date === null ? null : (this.deadline(period, input.date) ?? null);
+    await this.repo.setSubscriptionDeadline(id, deadline);
     return this.getPeriod(id);
   }
 

@@ -59,7 +59,7 @@ export function subscriptionPeriodRouter(service: SubscriptionPeriodService): Ro
 
   // FR-17 (Bruno, 10/12): the subscription deadline, set or changed at any time; null removes it.
   router.put('/subscription-periods/:id/subscription-deadline', async (req, res) => {
-    res.json(periodToJson(await service.setSubscriptionDeadline(req.params.id, req.body?.date ?? null)));
+    res.json(periodToJson(await service.setSubscriptionDeadline(req.params.id, req.body ?? {})));
   });
 
   return router;
