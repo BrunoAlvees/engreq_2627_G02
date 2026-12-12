@@ -29,7 +29,7 @@ export default function Subscriptions() {
   const [offers, setOffers] = useState<PeriodOffers>()
   const [mine, setMine] = useState<Subscription[]>([])
   const [loading, setLoading] = useState(true)
-  const [toast, setToast] = useState<'saved' | 'cancelled' | { paid: number }>()
+  const [toast, setToast] = useState<'saved' | 'cancelled' | 'referenceIssued' | { paid: number }>()
   const [paying, setPaying] = useState('')
   const [refresh, setRefresh] = useState(0) // reloads after a payment is recorded
   const [error, setError] = useState<unknown>()
@@ -58,9 +58,15 @@ export default function Subscriptions() {
     const id = params.get('subscription')
     const session = params.get('checkout')
     if (!id || !session) return
-    window.history.replaceState(null, '', location.pathname)
+    // The session id stays in the address until the server has recorded the payment: if this call fails, reloading
+    // the page tries again (recording the same session twice gives the same payment).
     subscriptionsApi.confirmPayment(id, session)
-      .then((p) => { setToast({ paid: p.amount.cents }); setRefresh((n) => n + 1) })
+      .then((p) => {
+        window.history.replaceState(null, '', location.pathname)
+        // PENDING: a Multibanco reference was issued; the money is not in yet.
+        setToast(p.status === 'PENDING' ? 'referenceIssued' : { paid: p.amount.cents })
+        setRefresh((n) => n + 1)
+      })
       .catch(setError)
   }, [])
 

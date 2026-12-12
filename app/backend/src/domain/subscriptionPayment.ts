@@ -207,7 +207,8 @@ export class PaymentService {
     const list = await this.payments.listBySubscription(subscriptionId);
     if (!this.gateway.ready || !list.some((p) => p.status === 'PENDING')) return list;
     for (const p of list.filter((x) => x.status === 'PENDING' && x.checkoutSessionId)) {
-      const session = await this.gateway.findCheckout(p.checkoutSessionId!);
+      // Stripe not answering: the reference stays PENDING and is asked again next time (the screens still load).
+      const session = await this.gateway.findCheckout(p.checkoutSessionId!).catch(() => undefined);
       if (session?.status === 'paid') await this.payments.markPaid(p.id, new Date());
       else if (session?.status === 'expired') await this.payments.remove(p.id);
     }

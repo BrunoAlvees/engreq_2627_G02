@@ -228,7 +228,6 @@ export class SubscriptionPeriodService {
     return { period: opened, notifications };
   }
 
-  // Q-US2-3: no two periods of the same AMAP share a day (the period being changed is left out).
   // FR-17: set, change or remove (null) the subscription deadline of a period, draft or open.
   // Only an explicit `{ "date": null }` removes it: a missing or empty `date` is refused (Liane's review, 12/12), so a
   // mistyped request cannot remove the deadline without an error.
@@ -254,6 +253,7 @@ export class SubscriptionPeriodService {
     return date;
   }
 
+  // Q-US2-3: no two periods of the same AMAP share a day (the period being changed is left out).
   private async refuseOverlap(amapId: string, dates: DateRange, exceptId?: string): Promise<void> {
     const other = (await this.repo.listPeriods(amapId)).find((p) => p.id !== exceptId && p.dates.overlaps(dates));
     if (other) throw periodOverlap(other);
