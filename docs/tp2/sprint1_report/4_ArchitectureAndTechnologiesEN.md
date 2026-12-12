@@ -18,21 +18,21 @@ FAIR-AMAP is a web application with three parts built by the group (web app, web
 three external systems. Every user (AMAP Manager, Producer, Co-producer, FAIR Administrator) uses the same web app in
 a browser, on a computer or a phone.
 
-| Component | Responsibility | User stories |
-|---|---|---|
-| **Web app** (React + Vite) | Screens, in Portuguese and English (NFR-13). It holds no business rules: every rule is checked by the REST API | US1–US7, T6 |
-| **Web server** (nginx) | Serves the built web app and forwards every `/api` request to the REST API, so the browser sees a single address | — |
-| **REST API** (Node.js + Express) | The only entry point to the data. Inside it: | US1–US7 |
-| · Access control | Runs first on every request: session cookie after sign-in; a rule per resource says which role may use it, and only for its own AMAP or farm (NFR-04, NFR-22). Then the route handles the request cookie after sign-in; a rule per resource says which role may use it, and only for its own AMAP or farm (NFR-04, NFR-22) | T6 |
-| · Routes | Map REST resources and HTTP verbs to the domain services; answer JSON with HTTP status codes | |
-| · Domain services | The business rules, one service per area of the domain model (section 5), with the same names | US1–US7 |
-| · Repositories | Read and write the domain objects in PostgreSQL through Prisma | |
-| · Email sender | Sends the emails by SMTP; without SMTP settings it only writes them to the log (development and tests) | US2 |
-| · Payment gateway | Creates and checks Stripe Checkout sessions; payments are off without a Stripe test key | US4 |
-| **PostgreSQL** | Stores all the platform's data, photos included, for every AMAP (NFR-22) | US1–US7 |
-| **Cloudflare Tunnel** (external) | Publishes the server at https://fairamap.b-host.me with HTTPS (NFR-05) without opening ports on the home router | — |
-| **Resend** (external) | Delivers the emails sent to the producers when a subscription period opens | US2 |
-| **Stripe** (external, test mode) | Payment provider: hosts the Checkout page where the co-producer pays (card, MB WAY, Multibanco) | US4 |
+| Component | Responsibility |
+|---|---|
+| **Web app** (React + Vite) | Screens, in Portuguese and English (NFR-13). It holds no business rules: every rule is checked by the REST API |
+| **Web server** (nginx) | Serves the built web app and forwards every `/api` request to the REST API, so the browser sees a single address |
+| **REST API** (Node.js + Express) | The only entry point to the data. Inside it: |
+| · Access control | Runs first on every request: session cookie after sign-in; a rule per resource says which role may use it, and only for its own AMAP or farm (NFR-04, NFR-22). Then the route handles the request |
+| · Routes | Map REST resources and HTTP verbs to the domain services; answer JSON with HTTP status codes |
+| · Domain services | The business rules, one service per area of the domain model (section 5), with the same names |
+| · Repositories | Read and write the domain objects in PostgreSQL through Prisma |
+| · Email sender | Sends the emails to the producers when a period opens (US2) by SMTP; without SMTP settings it only writes them to the log (development and tests) |
+| · Payment gateway | Creates and checks the Stripe Checkout sessions of the co-producers' payments (US4); payments are off without a Stripe test key |
+| **PostgreSQL** | Stores all the platform's data, photos included, for every AMAP (NFR-22) |
+| **Cloudflare Tunnel** (external) | Publishes the server at https://fairamap.b-host.me with HTTPS (NFR-05) without opening ports on the home router |
+| **Resend** (external) | Delivers the emails sent to the producers when a subscription period opens (US2) |
+| **Stripe** (external, test mode) | Payment provider (US4): hosts the Checkout page where the co-producer pays (card, MB WAY, Multibanco) |
 
 **How a request flows.** The browser calls the public address over HTTPS; Cloudflare forwards it through the tunnel to
 nginx, which serves the web app or passes `/api` calls to the REST API. There, access control checks the session and
