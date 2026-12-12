@@ -448,3 +448,46 @@ describe('AMAP (support for US2 until T6): an AMAP needs a name', () => {
     expect(res.body).toEqual([{ id: amapId, name: 'AMAP Porto' }]);
   });
 });
+
+// D17 (subscription deadline, Bruno 10/12), fixes from Liane's review (12/12): the deadline stays before the first
+// delivery, and only an explicit null removes it.
+describe('D17 subscription deadline of a period: kept before the first delivery', () => {
+  const setDeadline = (periodId: string, body: unknown) =>
+    request(app).put(`/api/subscription-periods/${periodId}/subscription-deadline`).send(body as object);
+  const draftWithDeadline = async () => {
+    const id = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
+    await addDate(id, '2027-01-26');
+    expect((await setDeadline(id, { date: '2027-01-20' })).body.subscriptionDeadline).toBe('2027-01-20');
+    return id;
+  };
+
+  it('a delivery date on or before the deadline → 422 DELIVERY_NOT_AFTER_DEADLINE; after it → 201', async () => {
+    const id = await draftWithDeadline();
+    for (const date of ['2027-01-12', '2027-01-20']) {
+      const res = await addDate(id, date);
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('DELIVERY_NOT_AFTER_DEADLINE');
+    }
+    expect((await addDate(id, '2027-01-21')).status).toBe(201);
+    const period = (await request(app).get(`/api/subscription-periods/${id}`)).body;
+    expect(period.deliveryDates.map((d: { date: string }) => d.date)).toEqual(['2027-01-21', '2027-01-26']);
+  });
+
+  it('without a deadline, any date inside the period is still accepted', async () => {
+    const id = (await newPeriod(amapId, '2027-01-01', '2027-06-30')).body.id;
+    expect((await addDate(id, '2027-01-02')).status).toBe(201);
+  });
+
+  it('a request without "date" (missing, wrong name or empty) → 422 and the deadline is kept; null removes it', async () => {
+    const id = await draftWithDeadline();
+    for (const body of [{}, { deadline: '2027-01-05' }, { date: '' }]) {
+      const res = await setDeadline(id, body);
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('INVALID_FIELD');
+    }
+    expect((await request(app).get(`/api/subscription-periods/${id}`)).body.subscriptionDeadline).toBe('2027-01-20');
+    const removed = await setDeadline(id, { date: null });
+    expect(removed.status).toBe(200);
+    expect(removed.body.subscriptionDeadline).toBeUndefined();
+  });
+});
