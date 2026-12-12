@@ -103,6 +103,10 @@ too. Fixes applied in `main`:
   records the deliveries already subscribed) could not be done on the screen. It now lists every AMAP the farm supplied.
 - R2: changing the farm or the AMAP kept the previous AMAPs or periods in the lists until the new ones came.
 - R3: an error message stayed on screen after the next action succeeded; opening or saving a delivery now clears it.
+- R4: in the delivery window the first cell of each row was `display: flex`, so its row lines did not meet the others.
+
+Checked in the browser (local, PostgreSQL) on 12/12: demo step 9 recorded and corrected, K1 = 33,00 € for BioGoods on
+12/01, amounts (US5) unchanged, and every role's screens open (admin, manager, farm, co-producer).
 
 Left as they are (to discuss): A3 and A4 above; the totals "subscritos / entregues" add units of different offers
 (baskets and dozens), as mockup D06 does, so they count items, not a quantity of one product.

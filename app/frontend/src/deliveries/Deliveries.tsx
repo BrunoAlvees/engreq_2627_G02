@@ -234,9 +234,11 @@ export default function Deliveries() {
                 const diff = q === undefined ? 0 : q - l.subscribedQuantity
                 return (
                   <tr key={key}>
-                    <td className="deliv-who">
-                      <strong>{l.coProducer.name}</strong>
-                      <span className="deliv-pack">{l.name} · {packaging(l)}</span>
+                    <td>
+                      <div className="deliv-who">
+                        <strong>{l.coProducer.name}</strong>
+                        <span className="deliv-pack">{l.name} · {packaging(l)}</span>
+                      </div>
                     </td>
                     <td className="deliv-num">{l.subscribedQuantity}</td>
                     <td>
