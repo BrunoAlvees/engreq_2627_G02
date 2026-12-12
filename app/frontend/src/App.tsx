@@ -4,6 +4,7 @@ import Kpis from './kpis/Kpis.tsx'
 import Payments from './payments/Payments.tsx'
 import Admin from './admin/Admin.tsx'
 import Catalogue from './catalogue/Catalogue.tsx'
+import Deliveries from './deliveries/Deliveries.tsx'
 import { useT } from './i18n/language.ts'
 import LanguageSwitch from './i18n/LanguageSwitch.tsx'
 import PeriodOffer from './periodOffers/PeriodOffer.tsx'
@@ -18,8 +19,8 @@ import { ShellSession } from './ui/shellSession.ts'
 
 // Task T6: nothing is shown before sign-in. Then the address picks the screen, if the person's roles allow it:
 // /admin → FAIR administrator (AMAPs and farms), /periods → US2, /payments → US4 payments, /accounts → US5 and /kpis → US7 (AMAP Manager), /offer → US3 (a
-// farm's people with OFFER), /coproducer → US4 (co-producers), / → US1 (a farm's people with CATALOGUE). Otherwise the person's first screen.
-type Screen = 'admin' | 'periods' | 'payments' | 'accounts' | 'kpis' | 'offer' | 'catalogue' | 'coproducer'
+// farm's people with OFFER), /deliveries → US6 (a farm's people with DELIVERIES), /coproducer → US4 (co-producers), / → US1 (a farm's people with CATALOGUE). Otherwise the person's first screen.
+type Screen = 'admin' | 'periods' | 'payments' | 'accounts' | 'kpis' | 'offer' | 'deliveries' | 'catalogue' | 'coproducer'
 
 function screensOf(me: Me): Screen[] {
   const screens: Screen[] = []
@@ -27,13 +28,14 @@ function screensOf(me: Me): Screen[] {
   if (me.managedAmaps.length > 0) screens.push('periods', 'payments', 'accounts', 'kpis')
   if (farmsWith(me, 'CATALOGUE').length > 0) screens.push('catalogue')
   if (farmsWith(me, 'OFFER').length > 0) screens.push('offer')
+  if (farmsWith(me, 'DELIVERIES').length > 0) screens.push('deliveries')
   if (me.coProducerOf.length > 0) screens.push('coproducer')
   return screens
 }
 
-const PATHS: Record<Screen, string> = { admin: '/admin', periods: '/periods', payments: '/payments', accounts: '/accounts', kpis: '/kpis', offer: '/offer', catalogue: '/', coproducer: '/coproducer' }
+const PATHS: Record<Screen, string> = { admin: '/admin', periods: '/periods', payments: '/payments', accounts: '/accounts', kpis: '/kpis', offer: '/offer', deliveries: '/deliveries', catalogue: '/', coproducer: '/coproducer' }
 const requested = (path: string): Screen =>
-  path.startsWith('/admin') ? 'admin' : path.startsWith('/periods') ? 'periods' : path.startsWith('/payments') ? 'payments' : path.startsWith('/accounts') ? 'accounts' : path.startsWith('/kpis') ? 'kpis' : path.startsWith('/offer') ? 'offer' : path.startsWith('/coproducer') ? 'coproducer' : 'catalogue'
+  path.startsWith('/admin') ? 'admin' : path.startsWith('/periods') ? 'periods' : path.startsWith('/payments') ? 'payments' : path.startsWith('/accounts') ? 'accounts' : path.startsWith('/kpis') ? 'kpis' : path.startsWith('/offer') ? 'offer' : path.startsWith('/deliveries') ? 'deliveries' : path.startsWith('/coproducer') ? 'coproducer' : 'catalogue'
 
 function App() {
   // undefined: still asking the API; null: not signed in.
@@ -63,6 +65,7 @@ function App() {
         {screen === 'accounts' && <Accounts />}
         {screen === 'kpis' && <Kpis />}
         {screen === 'offer' && <PeriodOffer />}
+        {screen === 'deliveries' && <Deliveries />}
         {screen === 'catalogue' && <Catalogue />}
         {screen === 'coproducer' && <Subscriptions />}
         {!screen && <NoRoleHome me={me} />}

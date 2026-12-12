@@ -19,7 +19,7 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
   producer: { area: { pt: 'Área do produtor', en: 'Producer area' }, items: [
     { id: 'catalogue', label: { pt: 'Cabaz e catálogo', en: 'Basket and catalogue' }, path: '/', icon: <ShoppingBasket size={20} /> },
     { id: 'offer', label: { pt: 'Oferta do período', en: 'Period offer' }, path: '/offer', icon: <CalendarDays size={20} /> },
-    { id: 'deliveries', label: { pt: 'Entregas', en: 'Deliveries' }, icon: <Truck size={20} /> },
+    { id: 'deliveries', label: { pt: 'Entregas', en: 'Deliveries' }, path: '/deliveries', icon: <Truck size={20} /> },
   ] },
   manager: { area: { pt: 'Gestão da AMAP', en: 'AMAP management' }, items: [
     { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, path: '/periods', icon: <CalendarDays size={20} /> },

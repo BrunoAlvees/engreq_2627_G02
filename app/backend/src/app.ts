@@ -8,6 +8,7 @@ import { PaymentService } from './domain/subscriptionPayment.js';
 import { paymentsOff } from './payments/stripeGateway.js';
 import { InMemoryPaymentRepository } from './repositories/inMemoryPaymentRepository.js';
 import { CatalogueService } from './domain/catalogue.js';
+import { DeliveryService } from './domain/delivery.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { PhotoService } from './domain/photo.js';
 import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
@@ -26,6 +27,7 @@ import { InMemorySupplyRepository } from './repositories/inMemorySupplyRepositor
 import { accountStatementRouter } from './routes/accountStatements.js';
 import { managementKpiRouter } from './routes/managementKpis.js';
 import { catalogueRouter } from './routes/catalogue.js';
+import { deliveryRouter } from './routes/deliveries.js';
 import { healthRouter } from './routes/health.js';
 import { periodOfferRouter } from './routes/periodOffers.js';
 import { photoRouter } from './routes/photos.js';
@@ -45,6 +47,7 @@ export function createApp(
     photos?: PhotoService;
     accounts?: AccountStatementService;
     kpis?: ManagementKpiService;
+    deliveries?: DeliveryService; // US6
     subscriptions?: SubscriptionService;
     // US4 phase 2: card payments (Stripe test mode) and the address the browser comes back to from Stripe.
     payments?: PaymentService;
@@ -93,6 +96,8 @@ export function createApp(
   const accounts =
     options.accounts ?? new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository());
   const kpis = options.kpis ?? new ManagementKpiService(periodRepository, subscriptions);
+  // US6: the producer records the delivered quantities in the same subscriptions (US4), which US7 (K1) reads.
+  const deliveries = options.deliveries ?? new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository);
   const app = express();
   app.use(express.json());
   // Every /api call goes through the access rules first (src/access/policy.ts).
@@ -106,6 +111,7 @@ export function createApp(
   app.use('/api', supplyRouter(supplies));
   app.use('/api', accountStatementRouter(accounts));
   app.use('/api', managementKpiRouter(kpis));
+  app.use('/api', deliveryRouter(deliveries));
   app.use('/api', subscriptionRouter(subscriptionService, payments, options.appUrl));
 
   // Domain errors become the matching HTTP status (401 / 403 / 404 / 409 / 422); anything else is a 500.
