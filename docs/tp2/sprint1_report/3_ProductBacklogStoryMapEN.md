@@ -66,6 +66,11 @@ Poker at Sprint 2 Planning (14/12).
 | B-16 | MVI2 | US5 | Payment requests and late-payment notices | Co-producer, AMAP Manager | Section 7.5; FR-31, FR-33 |
 | B-17 | MVI2 | US6 | Absences and collection confirmation | Co-producer, Producer | Section 7.6; FR-27, FR-28 |
 | B-18 | MVI2 | US6 | Compensate a missing item in a later delivery | Producer | Section 7.6; FR-26 |
+| B-19 | MVI1 | US1 | Rename and delete product families and types (refused if a product still uses one) | Producer, FAIR | Sprint Review F5 |
+| B-20 | MVI1 | US1 | The FAIR screen creates, renames and deletes product families and types | FAIR administrator | Sprint Review F5 |
+| B-21 | MVI1 | US3 | Units shown in the interface language in the period offer ("1 dúzia", not "1 DOZEN") | Producer | Sprint Review F2 |
+| B-22 | MVI1 | US6 | Decide whether a delivery may be recorded before its date | Producer | Sprint Review F3 |
+| B-23 | MVI1 | US4 | Decide whether monthly instalments end at the co-producer's last delivery | Co-producer, AMAP Manager | Sprint Review F4 |
 
 When the brief publishes the Sprint 2 user stories, they enter this backlog and are prioritised together with these
 items.

@@ -84,3 +84,50 @@ period of AMAP Porto, from the catalogue to the KPIs.
 
 **During the review, write down** (for report section 2.2 and the conclusion): who attended, which steps were shown and
 which failed, the feedback on the group's decisions (point 4), and any feedback or new request (it goes to the backlog).
+
+## Result of the review (13/12/2026)
+
+**How it was run.** There was no meeting with the client or the lecturer before the report was due, so a group member ran
+the demo on 13/12, on their PC, on a local copy of the version in `main` (commit 3a02926): an empty database with
+test accounts of the six personas (`.test` emails). The browser steps were carried out by an AI agent (Claude Code)
+while that member watched (logged in the AI-usage log). During the 12 steps, emails were only printed in the server log;
+card payments used Stripe in test mode (a group member's own test key, kept only in the local `.env`), so no real
+payment was made. Real email sending was tested after the steps (see below).
+
+| # | Result | Note |
+|---|---|---|
+| 1 | Passed | AMAP Porto, BioGoods and Quinta da Serrinha listed. |
+| 2 | Passed | 4 products with photo; offers "eggs, tray, 1 dozen, 3.00 €" and "potato, bag, 1 kg, 1.20 €"; basket 2 kg potato + 1 kg onion + 1 kg pumpkin, 8.00 €. |
+| 3 | Passed | Daniel sees only his catalogue: olive oil, bottle, 0.75 L, 9.50 €. |
+| 4 | Passed, with **defect F1** | Period 01/01–30/06/2027 ("6 months" fills the end date 30/06); 13 Tuesdays every 2 weeks (12/01 … 29/06); no deadline (default: eve of the first delivery). "Period opened. 2 of 2 producers notified by email"; the server log shows both emails (farm contact and farm people). **F1:** adding a farm *with* a contact email fails ("You do not have permission"): the screen saves the email before linking the farm to the AMAP, and only the manager of an AMAP the farm already supplies may change that email. Adding the farm first and the email after works. |
+| 5 | Passed | Basket on every date, eggs on 12/01 and 09/02, 6 monthly instalments. |
+| 6 | Passed | Olive oil on 26/01, paid in full before the first delivery. |
+| 7 | Passed | Luisa: 107.00 € to BioGoods (6 instalments: 5 × 17.84 € + 17.80 €) and 9.50 € to Serrinha; total 116.50 €. First instalment paid with the Stripe test card: instalment 1 "Paid", 17.84 € paid, 89.16 € left. (Locally, Stripe returned to the API port instead of the web app; this comes from the local dev setup, where the return address is taken from the request, and was handled by opening the same address on the app.) |
+| 8 | Passed | 9.50 € recorded as paid in cash; the line shows "Paid". |
+| 9 | Passed | Second co-producer: basket on 12/01 and 26/01, 16.00 €. |
+| 10 | Passed | Delivery of 12/01: 3 subscribed, 2 delivered, "1 with change" (Luisa's eggs 0). |
+| 11 | Passed | Co-producers owe 107.00 € (Luisa, after 9.50 € paid) and 16.00 €; BioGoods receives 123.00 €, Serrinha settled. The missing eggs do not change the amounts (shared risk). |
+| 12 | Passed | K1 = 16.00 € (two baskets delivered on 12/01); K2 = 132.50 € / 2 = 66.25 €. PT/EN switch works. |
+
+**Findings for the Sprint 2 backlog**
+- **F1 (defect, US2):** adding a farm with its contact email in one go is refused (step 4); **fixed on 13/12** after the
+  review (the farm is linked first, then its email is saved; 2 new tests).
+- **F2 (minor, US3):** the period-offer screen shows unit codes ("1 DOZEN", "1 KG") instead of "1 dúzia", "1 kg".
+- **F3 (question):** a delivery dated 12/01/2027 could be recorded on 13/12/2026, before its date.
+- **F4 (question for Sprint 2 Planning):** a co-producer whose last delivery is 26/01 still pays monthly instalments
+  until 12/06, because instalments follow the period, not the deliveries subscribed.
+- **F5 (gap, US1):** product families and types cannot be renamed or deleted, in the screen or in the API (only
+  created and listed). They are shared by all farms (decision A7 of US1), so a typing mistake made by one farm (for
+  example a family typed as "´legumes") stays visible to every farm. The FAIR administrator may create them through
+  the API (checked on 13/12: 201), but the FAIR screen has no option for it; today only farm people create them, from
+  the product form.
+  **For Sprint 2:** the domain model stays as it is (families and types common to all farms). Two items go to the
+  backlog: (1) families and types can be renamed and deleted (deleting one that a product still uses must be refused);
+  (2) the FAIR screen lets the administrator create, rename and delete families and types.
+
+**Email test (after the 12 steps).** The local server was then set to send through Resend (the same SMTP path as the
+published site; free plan, sender `onboarding@resend.dev`, which may only send to the account owner's address). A
+third test farm was given that address as its contact, and the manager created and opened a second period,
+01/07–31/12/2027, every 4 weeks on Tuesday. Result: the email arrived in the inbox with the 7 dates (13/07 … 28/12);
+the screen showed "1 of 3 producers notified by email" and named the two farms whose email failed (Resend refused
+their `.test` addresses), and the period opened anyway. So the sending and the reporting of failures both work.

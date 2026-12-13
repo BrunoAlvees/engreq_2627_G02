@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { useT } from '../i18n/language.ts'
 import { Badge, Button, Card, SelectField, Table, TextField } from '../ui'
+import { addSupplier } from './addSupplier.ts'
 import { type AmapSupplier, api, type Producer } from './api.ts'
 import { messages } from './messages.ts'
 
@@ -52,8 +53,7 @@ export default function AmapProducers(props: {
     const producerId = field(form, 'producer')
     const contact = email(field(form, 'email'))
     void act('add', async () => {
-      if (contact !== null) await api.setProducerEmail(producerId, contact)
-      await api.setSupplier(amapId, producerId, true)
+      await addSupplier(api, amapId, producerId, contact)
       form.reset()
     })
   }

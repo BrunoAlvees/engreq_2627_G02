@@ -302,6 +302,15 @@ SMTP password is only read from the environment.
   when there is one. When several repeated dates are added and one request fails, the dates before it stay added
   (the screen shows the error).
 
+### Sprint 1 Review fix F1 (Liane, 13/12)
+
+The Sprint 1 Review demo (`docs/tp2/SprintReview1EN.md`, step 4) found that adding a farm to the AMAP together with
+its contact email was refused ("You do not have permission"): the screen saved the email before linking the farm, and
+the access rule lets an AMAP Manager change a farm's email only once the farm supplies that AMAP. Fix: the add action
+moved to `addSupplier.ts`, which links the farm first and saves the email after; 2 tests in `addSupplier.test.ts`.
+Checked in the browser on the local review database: PUT link 201, then PATCH email 200, farm shown active with its
+email.
+
 ## Files changed
 
 - 09/12 (Bruno), real email and the farm's people: `src/notifications/smtpEmailSender.ts` (new),
@@ -340,3 +349,4 @@ SMTP password is only read from the environment.
   taken from main (Bruno's base components; only the logo changed in `ui/index.tsx` and `ui/ui.css`);
   `public/logo.png` (mockup logo); `src/layout/` removed
 - 09/12 (Bruno): `subscriptionPeriods/SubscriptionPeriods.tsx`, `RepeatedDates.tsx`, `recurrence.ts`, `messages.ts`, `subscriptionPeriods.css`; `ui/index.tsx`, `ui/ui.css`, `ui/README.md` (`Modal`)
+- 13/12 (Liane, Review fix F1): `subscriptionPeriods/addSupplier.ts` and `addSupplier.test.ts` (new), `AmapProducers.tsx`
