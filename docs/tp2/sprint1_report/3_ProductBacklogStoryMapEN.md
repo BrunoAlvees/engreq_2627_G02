@@ -86,15 +86,22 @@ items.
 ## 3.3 Prioritisation
 
 **Technique.** Story mapping, which orders the work along one subscription period, combined with **MoSCoW**, which the
-TP1 SRS already used (plan decision D4). The lecture on negotiation presents both and recommends combining techniques
-(lecture T4, prioritisation).
+TP1 SRS already used (plan decision D4). The lecture on negotiation lists both among the prioritisation methods and
+notes that teams usually combine techniques (lecture T4, prioritisation). They complement each other: story mapping
+finds the MVP along the user's journey but does not weigh business value or complexity (its main limit in class TP6),
+and MoSCoW states how much each item is needed. RICE (class TP5), the other option in D4, does not consider
+dependencies (its main limit in TP5), while the seven user stories of the brief form one chain.
 
 | Slice | MoSCoW | Rule |
 |---|---|---|
 | MVP | Must | A task of a brief user story, needed to run one whole subscription period |
 | MVI1 | Must / Should | Makes a story safe or complete for its persona; needed soon or cheap |
 | MVI2 | Could | Saves manual work; the period runs without it |
-| Backlog | Won't (this project) | No need in the pilot, or depends on an open client question |
+| Backlog | Won't (this project) | No need in the pilot, or depends on a rule that neither the brief nor the TP1 elicitation gives |
+
+**Target outcome of the MVP slice** (class TP6 asks for one per release): AMAP Porto runs one whole subscription
+period on the platform. Its success test is the Sprint Review demo (plan, section 2.2): it passes when every step,
+from the catalogue to the KPIs, works on the screen for the persona named.
 
 **Why the MVP holds these tasks.**
 
@@ -114,7 +121,4 @@ what a farm and a co-producer need first; basket content per date (B-01) follows
 MVP: the email of US2 for B-02, B-03 and B-10, the delivered quantities of US6 for B-11.
 
 **Why MVI2.** These items save manual work, but the period runs without them. Most depend on an MVI1 item (B-13 on
-B-03) or on rules still to agree with the client (absences, compensations, reminders).
-
-**Open questions for the client (Sprint 2 Planning).** Where and when does each farm deliver (B-04)? Who is told when a
-delivery changes, and through which channel (B-10, B-13)? Is collection confirmation needed in Sprint 2 (B-17)?
+B-03) or on rules the group still has to decide (absences, compensations, reminders).
