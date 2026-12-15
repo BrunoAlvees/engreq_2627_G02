@@ -4,6 +4,8 @@
 .accounts-hint { color: var(--muted); margin: 0 0 14px; }
 .accounts-stack { display: grid; gap: 24px; }
 .accounts-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The four money columns: the header sits over its right-aligned values (Bruno, 15/12, demo rehearsal). */
+.accounts-stack .ui-table th:nth-child(n+2):nth-child(-n+5) { text-align: right; }
 .accounts-total td { font-weight: 600; background: var(--cream-50); }
 .accounts-toast { position: fixed; right: 24px; bottom: 24px; z-index: 10; max-width: min(440px, calc(100vw - 48px)); border-radius: var(--radius); }
 .accounts-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
