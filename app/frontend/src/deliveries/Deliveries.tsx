@@ -196,7 +196,7 @@ export default function Deliveries() {
             {list.deliveries.length === 0 ? (
               <p className="deliv-hint">{t('noDeliveries')}</p>
             ) : (
-              <Table columns={[t('colDate'), t('colCoProducers'), t('colSubscribed'), t('colDelivered'), t('colChanges'), t('colStatus'), t('colAction')]}>
+              <Table numeric={[1, 2, 3]} columns={[t('colDate'), t('colCoProducers'), t('colSubscribed'), t('colDelivered'), t('colChanges'), t('colStatus'), t('colAction')]}>
                 {list.deliveries.map((d) => (
                   <tr key={d.deliveryDate.id}>
                     <td>{dateLabel(d.deliveryDate.date)}</td>
@@ -227,7 +227,7 @@ export default function Deliveries() {
         >
           <form className="deliv-form" onSubmit={(e) => { e.preventDefault(); save() }}>
             <p className="deliv-hint">{open.delivery.recorded ? t('listHint') : t('prefilled')}</p>
-            <Table columns={[t('colWho'), t('colSubscribed'), t('colDelivered')]}>
+            <Table numeric={[1]} columns={[t('colWho'), t('colSubscribed'), t('colDelivered')]}>
               {open.delivery.lines.map((l) => {
                 const key = lineKey(l)
                 const q = quantityOf(open.values[key])

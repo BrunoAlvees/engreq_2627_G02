@@ -204,11 +204,12 @@ export function Tabs<T extends string>(props: { options: { value: T; label: stri
 }
 
 // Table inside a Card; columns are plain headers, rows are <tr> elements.
-export function Table(props: { columns: string[]; children: ReactNode }) {
+// numeric: positions (from 0) of the columns whose values are right-aligned numbers, so the header sits over them.
+export function Table(props: { columns: string[]; numeric?: number[]; children: ReactNode }) {
   return (
     <div className="ui-table-wrap">
       <table className="ui-table">
-        <thead><tr>{props.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <thead><tr>{props.columns.map((c, i) => <th key={c} className={props.numeric?.includes(i) ? 'ui-th-num' : undefined}>{c}</th>)}</tr></thead>
         <tbody>{props.children}</tbody>
       </table>
     </div>

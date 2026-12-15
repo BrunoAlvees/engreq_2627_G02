@@ -150,7 +150,7 @@ export default function Subscriptions() {
                   <Card key={s.id} title={farm?.producer.name ?? '—'}
                     aside={<>{option && <Badge>{t('paymentOf', { option: optionLabel(option, s.payment?.plan.length || undefined) })}</Badge>}{' '}
                       {farm && <Button variant="link" onClick={() => window.location.assign(`/coproducer#farm-${farm.periodOfferId}`)}>{locked(s) ? t('viewOnly') : t('view')}</Button>}</>}>
-                    <Table columns={[t('colDate'), t('product'), t('colQuantity'), t('colValue')]}>
+                    <Table numeric={[2, 3]} columns={[t('colDate'), t('product'), t('colQuantity'), t('colValue')]}>
                       {s.lines.map((l) => (
                         <tr key={key(l.offerId, l.deliveryDateId)}>
                           <td>{formatDate(dateOf(l.deliveryDateId))}</td>

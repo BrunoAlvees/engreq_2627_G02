@@ -97,7 +97,7 @@ export default function Accounts() {
         {rows.length === 0 ? (
           <p className="accounts-hint">{t('none')}</p>
         ) : (
-          <Table columns={[holderCol, t('colPrevious'), t('colPeriod'), paidCol, t('colBalance'), t('colStatus')]}>
+          <Table numeric={[1, 2, 3, 4]} columns={[holderCol, t('colPrevious'), t('colPeriod'), paidCol, t('colBalance'), t('colStatus')]}>
             {rows.map((s) => (
               <tr key={s.id}>
                 <td><strong>{s.holder.name}</strong></td>

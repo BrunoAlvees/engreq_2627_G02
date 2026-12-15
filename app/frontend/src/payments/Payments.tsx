@@ -103,7 +103,7 @@ export default function Payments() {
               {shown.length === 0 ? (
                 <p className="pay-hint">{filter === 'late' ? t('noneLate') : t('none')}</p>
               ) : (
-                <Table columns={[t('colCoProducer'), t('colFarm'), t('colTotal'), t('colPaid'), t('colStatus'), '']}>
+                <Table numeric={[2, 3]} columns={[t('colCoProducer'), t('colFarm'), t('colTotal'), t('colPaid'), t('colStatus'), '']}>
                   {shown.map((s) => (
                     <tr key={s.id}>
                       <td><strong>{s.coProducer.name}</strong></td>

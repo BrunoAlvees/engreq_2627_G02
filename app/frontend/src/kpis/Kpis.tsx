@@ -138,7 +138,7 @@ export default function Kpis() {
               {k1.length === 0 ? (
                 <p className="kpis-hint">{t('noProducers')}</p>
               ) : (
-                <Table columns={[t('colDelivery'), ...k1.map((p) => p.producer.name), t('colTotal')]}>
+                <Table numeric={k1.map((_, i) => i + 1).concat(k1.length + 1)} columns={[t('colDelivery'), ...k1.map((p) => p.producer.name), t('colTotal')]}>
                   {data.deliveryDates.map((d, i) => (
                     <tr key={d.id}>
                       <td>{dateLabel(d.date)}</td>
@@ -168,7 +168,7 @@ export default function Kpis() {
 
             <Card title={t('k2Title')}>
               <p className="kpis-hint">{t('k2Hint')}</p>
-              <Table columns={[t('colDelivery'), t('colSubscribed'), t('colCoProducers'), t('colAverage')]}>
+              <Table numeric={[1, 2, 3]} columns={[t('colDelivery'), t('colSubscribed'), t('colCoProducers'), t('colAverage')]}>
                 {data.averageByDelivery.map((a) => (
                   <tr key={a.deliveryDate.id}>
                     <td>{dateLabel(a.deliveryDate.date)}</td>
