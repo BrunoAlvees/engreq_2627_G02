@@ -58,6 +58,10 @@ export function OrderForm(props: {
 
   const now = today()
   const dateOf = (id: string) => offers.deliveryDates.find((d) => d.id === id)?.date ?? ''
+  // The item's delivery dates as dd/mm, in order, shown under each product (Bruno, 15/12: the co-producer chooses
+  // "em cada data", US4, so the dates must be visible without opening "Quantidades diferentes por data").
+  const datesText = (item: OfferItem) =>
+    item.deliveryDateIds.map(dateOf).filter(Boolean).sort().map((iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`).join(' · ')
   const existing = (f: FarmOffer) => mine.find((s) => s.periodOfferId === f.periodOfferId)
   // FR-17: after the period's subscription deadline nothing can be subscribed, changed or cancelled.
   const closed = !!offers.subscriptionDeadline && offers.subscriptionDeadline < now
@@ -203,6 +207,7 @@ export function OrderForm(props: {
                             {open ? t('hideDates') : t('adjustDates')}</button></>
                         )}
                       </small>
+                      <small className="sub-item-dates">{t('onDates', { dates: datesText(item) })}</small>
                     </div>
                     <div className="sub-item-qty">
                       {!open && <Stepper t={t} value={per} label={`${item.name}, ${t('perDelivery')}`} disabled={dates.length === 0}
