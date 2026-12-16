@@ -60,8 +60,14 @@
 .sub-summary .ui-btn { width: 100%; }
 @media (max-width: 960px) {
   .sub-order { grid-template-columns: 1fr; padding-bottom: 150px; }
-  .sub-summary { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40; border-radius: 20px 20px 0 0; padding: 16px; gap: 8px; }
-  .sub-summary h2, .sub-summary ul, .sub-summary > small { display: none; }
+  /* Phone: a low bar with the total on the left and the button on the right, so the products stay visible (Bruno, 16/12). */
+  .sub-summary { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40; border-radius: 20px 20px 0 0;
+    flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .sub-summary h2, .sub-summary ul, .sub-summary > small, .sub-summary > .sub-hint { display: none; }
+  .sub-summary-total { flex: 1 1 auto; flex-direction: column; align-items: flex-start; font-size: 13px; color: var(--muted); }
+  .sub-summary-total .sub-total { font-size: 24px; line-height: 1.1; }
+  .sub-summary .ui-notice { flex: 1 1 100%; order: -1; padding: 8px 12px; font-size: 14px; }
+  .sub-summary .ui-btn { width: auto; flex: 0 0 auto; padding: 11px 18px; }
   .sub-item { grid-template-columns: 56px minmax(0, 1fr); padding: 12px 16px; }
   .sub-item-photo { width: 56px; height: 56px; }
   .sub-item-qty { grid-column: 2; flex-direction: row; justify-content: flex-start; gap: 8px; }

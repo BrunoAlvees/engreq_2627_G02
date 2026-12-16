@@ -103,8 +103,13 @@
   .ui-sidebar { padding: 14px 16px; gap: 12px; min-width: 0; }
   /* One column on a phone: two columns of at least 380 px do not fit (Liane, 07/12). */
   .ui-grid-2 { grid-template-columns: minmax(0, 1fr); }
-  .ui-nav { flex-direction: row; overflow-x: auto; }
-  .ui-nav a, .ui-nav button { white-space: nowrap; }
+  /* Logo and "Sair" share the first row; the menu is the second row and scrolls sideways when it does not fit (Bruno, 16/12). */
+  .ui-sidebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .ui-brand { grid-column: 1; grid-row: 1; font-size: 20px; }
+  .ui-signout, .ui-shell.is-collapsed .ui-signout { grid-column: 2; grid-row: 1; align-self: center; padding: 8px 4px; }
+  .ui-nav { grid-column: 1 / -1; grid-row: 2; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .ui-nav::-webkit-scrollbar { display: none; }
+  .ui-nav a, .ui-nav button, .ui-shell.is-collapsed .ui-nav button { white-space: nowrap; flex: 0 0 auto; padding: 10px; gap: 8px; font-size: 15px; }
   .ui-user { display: none; }
   .ui-main { padding: 24px 16px; }
   .ui-modal-overlay { padding: 0; }
