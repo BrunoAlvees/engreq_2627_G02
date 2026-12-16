@@ -1,5 +1,6 @@
 /* US4 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
-.sub-stack { display: grid; gap: 24px; }
+/* minmax(0, 1fr): a wide table scrolls inside its card instead of widening the page on a phone (Bruno, 16/12). */
+.sub-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .sub-hint { color: var(--muted); margin: 0; }
 .sub-farm-head { display: flex; gap: 12px; align-items: center; }
 .sub-farm-head img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; background: var(--cream-50); }
@@ -22,7 +23,17 @@
 .sub-plan p { margin: 4px 0 8px; }
 .sub-plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 560px; }
 .sub-plan li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 16px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
-@media (max-width: 600px) { .sub-plan li { grid-template-columns: 1fr auto; } }
+@media (max-width: 600px) {
+  .sub-plan li { grid-template-columns: 1fr auto; }
+  /* Tighter cells, so the four columns of "As minhas subscrições" fit a phone without scrolling. */
+  .sub-stack .ui-table th, .sub-stack .ui-table td { padding: 10px 6px; font-size: 14px; }
+  .sub-stack .ui-table th { font-size: 13px; }
+  .sub-stack .ui-table th:first-child, .sub-stack .ui-table td:first-child { padding-left: 16px; }
+  .sub-stack .ui-table th:last-child, .sub-stack .ui-table td:last-child { padding-right: 16px; }
+  .sub-stack .ui-card { padding: 20px 16px; }
+  .sub-stack .ui-table-wrap { margin: 0 -16px -20px; }
+  .sub-stack .ui-table-wrap:not(:last-child) { margin-bottom: 16px; }
+}
 .sub-pay-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
 /* Subscription form (OrderForm.tsx), mockup D10 / M06: farms on the left, summary on the right (bottom on a phone). */
