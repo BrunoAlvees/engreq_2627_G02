@@ -20,6 +20,7 @@ for a real person, and it answers the professor's questions at the Sprint 1 pres
 | TP1 FR-05 | Registration requires accepting the AMAP's terms |
 | TP1 FR-06 | The AMAP management assigns the roles inside its AMAP; one person may have several roles |
 | TP1 FR-07 | A co-producer may belong to several AMAPs; leaving is recorded |
+| TP1 FR-08 | A producer applies to an AMAP or is invited by its management, which approves or rejects the application |
 | TP1 NFR-04, NFR-22 | Access by role; several AMAPs with separate data |
 
 ## What exists today and what is missing
@@ -33,6 +34,8 @@ for a real person, and it answers the professor's questions at the Sprint 1 pres
 | Joining and leaving dates | Not stored | Both |
 | Forgotten password | Nothing: the script shows a password once, and only it can set a new one | The person asks for a new password by email |
 | Roles inside an AMAP | Set by the script | The management adding a manager or accepting a co-producer on a screen |
+| First manager of an AMAP, first person of a farm | Set by the script | The FAIR administrator names them when creating the AMAP or the farm (FR-06) |
+| A farm supplying an AMAP | The AMAP's manager picks the farm from the list and marks it active; the farm is not asked | The farm applies or is invited, and the other side accepts (FR-08) |
 
 ## Questions for the client, with the assumption used if there is no answer
 
@@ -45,6 +48,8 @@ for a real person, and it answers the professor's questions at the Sprint 1 pres
 | Q-T7-5 | A person in several AMAPs: do they choose the AMAP when signing in, or change inside the application? | After sign-in the application opens on the last AMAP used; the AMAP is shown at the top and can be changed there. With one AMAP there is nothing to choose |
 | Q-T7-6 | Who records that a co-producer left, and when? | The AMAP management, with the leaving date; withdrawal in the middle of a period with refunds (FR-07) stays in the backlog |
 | Q-T7-7 | How does a person who forgot the password get in again? | A link sent to the account's email, valid for a short time and usable once; the answer is the same whether or not the email has an account |
+| Q-T7-8 | Who starts a farm's entry into an AMAP: the farm, the AMAP, or either? | Either: the farm applies or the manager invites; the other side accepts, and only then is the farm an active supplier |
+| Q-T7-9 | Does a farm's application need documents (certificates) or a visit? | Not in Sprint 2: a short text on what it produces and how; documents and the visit stay in the backlog |
 
 ## Proposed acceptance criteria
 
@@ -59,19 +64,25 @@ for a real person, and it answers the professor's questions at the Sprint 1 pres
 | AC7 | A manager records that a co-producer left the AMAP, with the date; the person can no longer subscribe there | FR-07; brief v2 US7 |
 | AC8 | A person without any AMAP sees how to find one (the public page of US10) instead of an empty screen | Professor (16/12) |
 | AC9 | A person who forgot the password asks for a link by email and sets a new password with it; the link works once and expires; the open sessions of that person end | Bruno (26/12): basic for any account; TP1 NFR-04 |
+| AC10 | When creating an AMAP, the FAIR administrator names its first manager by email; a person without an account receives a link to create one | FR-06 |
+| AC11 | When creating a farm, the FAIR administrator names its first person the same way; that person gets the farm's management role (T6) | FR-06; D6 |
+| AC12 | A manager adds another manager to their AMAP, and a farm's person with the members permission adds another person to the farm | FR-06 |
+| AC13 | A farm applies to supply an AMAP, saying what it produces and how; the AMAP's managers approve or reject | FR-08 |
+| AC14 | A manager invites a farm to supply the AMAP; the farm accepts or declines. In both cases the farm becomes an active supplier only after the acceptance | FR-08 |
 
 ## Proposed slices
 
 | Slice | Content |
 |---|---|
-| MVP (Sprint 2) | AC1 to AC9 |
+| MVP (Sprint 2) | AC1 to AC14 |
 | MVI1 | Waiting list and maximum capacity (FR-03, FR-14); the management invites a person by email |
-| MVI2 | Trial deliveries (FR-03); a producer applies to an AMAP (FR-08); an AMAP registers itself with documents (FR-01) |
+| MVI2 | Trial deliveries (FR-03); documents and the farm visit in a producer's application (FR-08); an AMAP registers itself with documents (FR-01) |
 | Backlog | Consents and data rights (FR-05); withdrawal with refunds (FR-07); an AMAP leaving the platform (FR-10) |
 
 ## Impact to agree with the group
 
-- **Domain model:** a joining request with its state; joining and leaving dates on the co-producer (Bruno).
+- **Domain model:** a joining request with its state; joining and leaving dates on the co-producer; a state on the link between a farm and an AMAP (applied, invited, active, inactive) (Bruno).
+- **US2 (Liane):** the manager's list of farms changes from "pick and activate" to "invite, or answer an application".
 - **Access rules (T6, Bruno):** creating an account and asking for a password link are public routes; requests are read only by the AMAP's managers.
 - **Shared layout (`src/ui`):** where the current AMAP is shown and changed.
 - **Report:** these are not user stories of the brief, so they belong in section 3 (backlog and story map, Jakub) and
