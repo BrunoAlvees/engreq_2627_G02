@@ -20,6 +20,8 @@ for a real person, and it answers the professor's questions at the Sprint 1 pres
 | TP1 FR-05 | Registration requires accepting the AMAP's terms |
 | TP1 FR-06 | The AMAP management assigns the roles inside its AMAP; one person may have several roles |
 | TP1 FR-07 | A co-producer may belong to several AMAPs; leaving is recorded |
+| Domain model D6 (professor, 02/12); TP1 defence, recommendation 6 | The producer is a farm, with **configurable roles** given to its people; consider the people who work in the field |
+| T6, assumption A3 | The farm's first person has the role "Gestão"; later they create the farm's other people with the roles the farm defines |
 | TP1 FR-08 | A producer applies to an AMAP or is invited by its management, which approves or rejects the application |
 | TP1 NFR-04, NFR-22 | Access by role; several AMAPs with separate data |
 
@@ -35,6 +37,7 @@ for a real person, and it answers the professor's questions at the Sprint 1 pres
 | Forgotten password | Nothing: the script shows a password once, and only it can set a new one | The person asks for a new password by email |
 | Roles inside an AMAP | Set by the script | The management adding a manager or accepting a co-producer on a screen |
 | First manager of an AMAP, first person of a farm | Set by the script | The FAIR administrator names them when creating the AMAP or the farm (FR-06) |
+| The people and roles of a farm | In the model and in the access rules (permissions: catalogue, offer, deliveries, members), but with no route or screen; the script always gives the role "Gestão" | A screen for the farm to see its people, add or remove one, and define its roles |
 | A farm supplying an AMAP | The AMAP's manager picks the farm from the list and marks it active; the farm is not asked | The farm applies or is invited, and the other side accepts (FR-08) |
 
 ## Questions for the client, with the assumption used if there is no answer
@@ -69,12 +72,15 @@ for a real person, and it answers the professor's questions at the Sprint 1 pres
 | AC12 | A manager adds another manager to their AMAP, and a farm's person with the members permission adds another person to the farm | FR-06 |
 | AC13 | A farm applies to supply an AMAP, saying what it produces and how; the AMAP's managers approve or reject | FR-08 |
 | AC14 | A manager invites a farm to supply the AMAP; the farm accepts or declines. In both cases the farm becomes an active supplier only after the acceptance | FR-08 |
+| AC15 | A farm's person with the members permission sees the farm's people and the roles of each | D6; T6 A3 |
+| AC16 | That person creates a role for the farm by choosing its permissions (catalogue, offer, deliveries, members), and changes or deletes a role no one has | D6 |
+| AC17 | That person changes the roles of a farm's person or removes the person from the farm; the farm always keeps at least one person with the members permission | D6; NFR-04 |
 
 ## Proposed slices
 
 | Slice | Content |
 |---|---|
-| MVP (Sprint 2) | AC1 to AC14 |
+| MVP (Sprint 2) | AC1 to AC17 |
 | MVI1 | Waiting list and maximum capacity (FR-03, FR-14); the management invites a person by email |
 | MVI2 | Trial deliveries (FR-03); documents and the farm visit in a producer's application (FR-08); an AMAP registers itself with documents (FR-01) |
 | Backlog | Consents and data rights (FR-05); withdrawal with refunds (FR-07); an AMAP leaving the platform (FR-10) |
