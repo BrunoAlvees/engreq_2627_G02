@@ -39,17 +39,17 @@ of payments made by the co-producers and by the AMAP to the producers. The rest 
 With C co-producers who each subscribe to P producers, there are up to C × P payments today. With aggregation there
 are C payments to the AMAP and P payments from the AMAP.
 
-## Questions for the client (the group asks, not the AI)
+## Questions for the client, with the assumption used if there is no answer
 
-| # | Question | Why it matters |
+| # | Question | Provisional assumption (group decision, to record in the report) |
 |---|---|---|
-| Q-US5-1 | The brief makes the AMAP the intermediary; TP1 NFR-19 and NFR-20 (validated in E-8) say the system does not hold money and is not a commercial intermediary. Is this right: the **AMAP** receives and pays in its own account, and the system only calculates and records? | Decides whether NFR-19 and NFR-20 stay as written or are revised |
-| Q-US5-2 | Is aggregation the only way to pay, or does each AMAP choose (NFR-24, rules per AMAP)? The brief says "deve permitir" | Decides whether direct payments to a producer (US4, Sprint 1) remain |
-| Q-US5-3 | When does the AMAP pay the producers: only what it has already collected, or the full amount due? | Decides the amount of each payment to a producer |
-| Q-US5-4 | A co-producer has a credit from one producer and a debt to another. Do they cancel out? | Today they do in the co-producer's statement; confirm it is wanted |
-| Q-US5-5 | Does the AMAP keep any amount (fee, costs)? | If yes, a new rule in the calculation |
+| Q-US5-1 | The brief makes the AMAP the intermediary; TP1 NFR-19 and NFR-20 (validated in E-8) say the system does not hold money and is not a commercial intermediary. Does the **AMAP** receive and pay in its own account, while the system only calculates and records? | Yes. NFR-19 and NFR-20 stay: they are about the system, not about the AMAP |
+| Q-US5-2 | Is aggregation the only way to pay, or does each AMAP choose (NFR-24, rules per AMAP)? The brief says "deve permitir" | Each AMAP chooses; payments made to a producer in Sprint 1 keep counting |
+| Q-US5-3 | When does the AMAP pay the producers: only what it has already collected, or the full amount due? | The calculation shows the amount due to each producer; the manager records what was actually paid |
+| Q-US5-4 | A co-producer has a credit from one producer and a debt to another. Do they cancel out? | Yes, as in the co-producer's statement today |
+| Q-US5-5 | Does the AMAP keep any amount (fee, costs)? | No |
 
-## Proposed acceptance criteria (to confirm after the answers)
+## Proposed acceptance criteria
 
 | # | Criterion | Source |
 |---|---|---|
