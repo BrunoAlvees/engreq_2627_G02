@@ -217,7 +217,10 @@ describe('AC7 consult: the manager reads the statements of a period', () => {
   it('200 with calculatedAt null and empty lists before the first calculation', async () => {
     const res = await statements(await period('p1', '2027-01-01', '2027-06-30'));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ periodId: 'p1', calculatedAt: null, coProducers: [], producers: [] });
+    expect(res.body).toEqual({
+      periodId: 'p1', calculatedAt: null, coProducers: [], producers: [],
+      amap: null, paymentCounts: { withAggregation: 0, withoutAggregation: 0 }, // Sprint 2 (account aggregation)
+    });
   });
 
   it('404 for a period that does not exist (read and calculate)', async () => {

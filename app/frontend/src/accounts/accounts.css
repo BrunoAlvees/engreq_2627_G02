@@ -21,3 +21,11 @@
 .accounts-how { color: var(--muted); }
 .accounts-how summary { cursor: pointer; font-weight: 600; color: var(--green-900); }
 .accounts-how p { margin: 8px 0 0; max-width: 760px; }
+/* Sprint 2 (account aggregation): the AMAP's account, the payment counts, the payments list and the form. */
+.accounts-counts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.accounts-sub { margin: 20px 0 8px; font-size: 17px; }
+.accounts-payments { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.accounts-payments li { display: grid; grid-template-columns: 100px 1fr auto auto; gap: 12px; align-items: baseline; }
+.accounts-form { display: grid; gap: 14px; }
+.accounts-buttons { display: flex; justify-content: flex-end; gap: 12px; }
+@media (max-width: 640px) { .accounts-payments li { grid-template-columns: 1fr auto; } }

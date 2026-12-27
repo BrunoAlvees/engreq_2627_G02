@@ -191,6 +191,23 @@ describe('T6 who may change what', () => {
     expect((await request(app).post(`/api/subscription-periods/${own.id}/account-statements`).send()).status).toBe(401);
   });
 
+  it("only a manager of the period's AMAP records and reads the payments through the AMAP (US5 Sprint 2)", async () => {
+    const own = await periods.createPeriod(porto, { start: '2027-01-01', end: '2027-06-30' });
+    const other = await periods.createPeriod(braga, { start: '2027-01-01', end: '2027-06-30' });
+    const manager = await signIn('gestao@porto.example');
+    // allowed: an empty body then gives 422 (the US5 tests check the rest)
+    expect((await manager.post(`/api/subscription-periods/${own.id}/amap-payments`).send({})).status).toBe(422);
+    expect((await manager.get(`/api/subscription-periods/${own.id}/amap-payments`)).status).toBe(200);
+    expect((await manager.post(`/api/subscription-periods/${other.id}/amap-payments`).send({})).status).toBe(403);
+    expect((await manager.get(`/api/subscription-periods/${other.id}/amap-payments`)).status).toBe(403);
+    for (const email of ['sofia@biogoods.example', 'luisa@example.org', 'admin@fair.example']) {
+      const someone = await signIn(email);
+      expect((await someone.post(`/api/subscription-periods/${own.id}/amap-payments`).send({})).status).toBe(403);
+      expect((await someone.get(`/api/subscription-periods/${own.id}/amap-payments`)).status).toBe(403);
+    }
+    expect((await request(app).get(`/api/subscription-periods/${own.id}/amap-payments`)).status).toBe(401);
+  });
+
   it("only a manager of the period's AMAP reads its management KPIs (US7, AC3)", async () => {
     const own = await periods.createPeriod(porto, { start: '2027-01-01', end: '2027-06-30' });
     const other = await periods.createPeriod(braga, { start: '2027-01-01', end: '2027-06-30' });

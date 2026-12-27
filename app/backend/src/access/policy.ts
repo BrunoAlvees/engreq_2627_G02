@@ -129,6 +129,9 @@ export function accessPolicy(deps: {
   // US5: calculating and reading the amounts to pay and to receive of a period (personal financial data).
   rule('post', '/subscription-periods/:id/account-statements', managesPeriodAmap);
   rule('get', '/subscription-periods/:id/account-statements', managesPeriodAmap);
+  // US5 Sprint 2: payments through the AMAP (account aggregation), recorded and read by the AMAP's managers.
+  rule('post', '/subscription-periods/:id/amap-payments', managesPeriodAmap);
+  rule('get', '/subscription-periods/:id/amap-payments', managesPeriodAmap);
   // US4: a co-producer subscribes to an offer of a period of their AMAP; they change or cancel only their own
   // subscriptions (the service answers 404 for anyone else's).
   rule('post', '/subscription-periods/:id/subscriptions', coProducerOfPeriodAmap);

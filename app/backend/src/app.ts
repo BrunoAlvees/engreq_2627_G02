@@ -18,6 +18,7 @@ import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory
 import { ConsoleEmailSender } from './notifications/consoleEmailSender.js';
 import { InMemoryAccessRepository } from './repositories/inMemoryAccessRepository.js';
 import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
+import { InMemoryAMAPPaymentRepository } from './repositories/inMemoryAMAPPaymentRepository.js';
 import { InMemoryCatalogueRepository } from './repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from './repositories/inMemoryPeriodOfferRepository.js';
 import { InMemoryPhotoRepository } from './repositories/inMemoryPhotoRepository.js';
@@ -94,7 +95,7 @@ export function createApp(
     options.payments ?? new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, paymentsOff, catalogueRepository, periodRepository);
   const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
   const accounts =
-    options.accounts ?? new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository());
+    options.accounts ?? new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository(), new InMemoryAMAPPaymentRepository());
   const kpis = options.kpis ?? new ManagementKpiService(periodRepository, subscriptions);
   // US6: the producer records the delivered quantities in the same subscriptions (US4), which US7 (K1) reads.
   const deliveries = options.deliveries ?? new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository);

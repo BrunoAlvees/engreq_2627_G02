@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { locale, useLanguage, useT } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { type AMAP, api, periodName, type SubscriptionPeriod } from '../subscriptionPeriods/api.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
-import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, formatMoney } from '../ui'
-import { type AccountStatement, accountsApi, type PeriodStatements } from './api.ts'
+import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, formatDate, formatMoney } from '../ui'
+import { parseCents, paymentsSaved, suggestedAmount } from './aggregation.ts'
+import { type AccountStatement, type AMAPPayment, type AMAPPaymentMethod, accountsApi, type PeriodStatements } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './accounts.css'
 
@@ -13,6 +14,12 @@ import './accounts.css'
 // of a subscription period, with the balances carried over from the previous period.
 // Built with the base components in src/ui; look of the TP1 mockups D08 (payments table) and D12 (per co-producer).
 // Content from the domain model (AccountStatement). T6: only the AMAPs the signed-in person manages.
+// Sprint 2 (account aggregation, brief v2): the manager records a payment from a co-producer to the AMAP or from
+// the AMAP to a producer on each row (AC12), sees the AMAP's own account (AC13) and how many payments the period
+// needs with and without aggregation (AC14).
+const METHODS: AMAPPaymentMethod[] = ['BANK_TRANSFER', 'MB_WAY', 'CASH']
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date())
+
 export default function Accounts() {
   const { lang } = useLanguage()
   const t = useT(messages)
@@ -29,6 +36,14 @@ export default function Accounts() {
   const [loaded, setLoaded] = useState<PeriodStatements>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
+  const [payments, setPayments] = useState<{ periodId: string; list: AMAPPayment[] }>()
+  const [recording, setRecording] = useState<AccountStatement>()
+  const [toast, setToast] = useState<{ periodId: string; text: string }>()
+  // The period on screen now, read after an await (the manager may have chosen another one meanwhile).
+  const shown = useRef(periodId)
+  useEffect(() => {
+    shown.current = periodId
+  }, [periodId])
 
   // Only open periods can be calculated (a draft has no subscriptions yet).
   useEffect(() => {
@@ -50,8 +65,12 @@ export default function Accounts() {
   useEffect(() => {
     let current = true
     if (periodId) {
-      accountsApi.statements(periodId)
-        .then((d) => { if (current) setLoaded(d) })
+      Promise.all([accountsApi.statements(periodId), accountsApi.amapPayments(periodId)])
+        .then(([d, list]) => {
+          if (!current) return
+          setLoaded(d)
+          setPayments({ periodId, list })
+        })
         .catch((e) => { if (current) setError(e) })
     }
     return () => { current = false }
@@ -72,7 +91,26 @@ export default function Accounts() {
     }
   }
 
-  const errorText = (e: unknown) => {
+  // AC12: after a payment through the AMAP is recorded, the window closes and the period is recalculated so the
+  // tables show it. If the recalculation fails, the page says the payment is saved (so it is not recorded twice).
+  const onRecorded = async (chosen: string) => {
+    setRecording(undefined)
+    try {
+      setBusy(true)
+      const [result, list] = await Promise.all([accountsApi.calculate(chosen), accountsApi.amapPayments(chosen)])
+      if (shown.current !== chosen) return
+      setLoaded(result)
+      setPayments({ periodId: chosen, list })
+      setToast({ periodId: chosen, text: t('recorded') })
+    } catch (e) {
+      if (shown.current === chosen) setError(new SavedButNotRecalculated(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const errorText = (e: unknown): string => {
+    if (e instanceof SavedButNotRecalculated) return `${t('savedNotRecalculated')} ${errorText(e.cause)}`
     const key = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
     return key in messages[lang] ? t(key as Key) : t('err_UNKNOWN')
   }
@@ -97,7 +135,7 @@ export default function Accounts() {
         {rows.length === 0 ? (
           <p className="accounts-hint">{t('none')}</p>
         ) : (
-          <Table numeric={[1, 2, 3, 4]} columns={[holderCol, t('colPrevious'), t('colPeriod'), paidCol, t('colBalance'), t('colStatus')]}>
+          <Table numeric={[1, 2, 3, 4]} columns={[holderCol, t('colPrevious'), t('colPeriod'), paidCol, t('colBalance'), t('colStatus'), t('colActions')]}>
             {rows.map((s) => (
               <tr key={s.id}>
                 <td><strong>{s.holder.name}</strong></td>
@@ -106,6 +144,11 @@ export default function Accounts() {
                 <td className="accounts-num">{formatMoney(s.payments.cents)}</td>
                 <td className="accounts-num"><strong>{formatMoney(s.balance.cents)}</strong></td>
                 <td>{status(s)}</td>
+                <td>
+                  <Button variant="secondary" onClick={() => setRecording(s)}>
+                    {s.holder.kind === 'PRODUCER' ? t('recordFromAmap') : t('recordToAmap')}
+                  </Button>
+                </td>
               </tr>
             ))}
             <tr className="accounts-total">
@@ -114,6 +157,7 @@ export default function Accounts() {
               <td className="accounts-num">{formatMoney(sum((s) => s.periodAmount.cents))}</td>
               <td className="accounts-num">{formatMoney(sum((s) => s.payments.cents))}</td>
               <td className="accounts-num">{formatMoney(sum((s) => s.balance.cents))}</td>
+              <td />
               <td />
             </tr>
           </Table>
@@ -127,10 +171,23 @@ export default function Accounts() {
   // Summary: what is still to be paid / received (positive balances only; a credit is not money owed).
   const owed = (rows: AccountStatement[]) => rows.filter((s) => s.balance.cents > 0)
   const owedSum = (rows: AccountStatement[]) => owed(rows).reduce((sum, s) => sum + s.balance.cents, 0)
+  const periodPayments = payments?.periodId === periodId ? payments.list : []
+  // The AMAP's account is shown once it is used (each AMAP chooses whether to pay through it, Q-US5-2).
+  const amapUsed = !!data?.amap && (periodPayments.length > 0 ||
+    [data.amap.previousBalance, data.amap.periodAmount, data.amap.payments, data.amap.balance].some((m) => m.cents !== 0))
 
   return (
     <AppShell role="manager" active="accounts" user={{ name: t('manager'), detail: amapName || '—' }}>
       <PageHeader eyebrow={`${t('kicker')}${amapName ? ` · ${amapName}` : ''}`} title={t('title')} actions={<LanguageSwitch />} />
+
+      {toast?.periodId === periodId && (
+        <div className="accounts-toast">
+          <Notice>
+            <span>{toast.text}</span>
+            <Button variant="link" aria-label={t('closeMessage')} onClick={() => setToast(undefined)}>×</Button>
+          </Notice>
+        </div>
+      )}
 
       {error !== undefined && (
         <div className="accounts-toast">
@@ -209,9 +266,56 @@ export default function Accounts() {
                 </div>
                 {statementTable(t('coProducers'), t('colCoProducer'), t('colPaid'), data.coProducers)}
                 {statementTable(t('producers'), t('colProducer'), t('colReceived'), data.producers)}
+                <Card title={t('amapAccount')}>
+                    <p className="accounts-hint">{t('amapAccountHint')}</p>
+                    {amapUsed && data.amap && (
+                      <Table numeric={[0, 1, 2, 3]} columns={[t('colPrevious'), t('colCollected'), t('colPaidToProducers'), t('colHeld')]}>
+                        <tr>
+                          <td className="accounts-num">{formatMoney(data.amap.previousBalance.cents)}</td>
+                          <td className="accounts-num">{formatMoney(data.amap.periodAmount.cents)}</td>
+                          <td className="accounts-num">{formatMoney(data.amap.payments.cents)}</td>
+                          <td className="accounts-num"><strong>{formatMoney(data.amap.balance.cents)}</strong></td>
+                        </tr>
+                      </Table>
+                    )}
+                    <div className="accounts-counts">
+                      <strong>{t('paymentCounts')}:</strong>
+                      <Badge tone="success">{t('paymentCountsWith', { n: data.paymentCounts.withAggregation })}</Badge>
+                      <Badge tone="neutral">{t('paymentCountsWithout', { n: data.paymentCounts.withoutAggregation })}</Badge>
+                      {paymentsSaved(data.paymentCounts) > 0 && (
+                        <span className="accounts-hint">{t('paymentCountsSaved', { n: paymentsSaved(data.paymentCounts) })}</span>
+                      )}
+                    </div>
+                    <h3 className="accounts-sub">{t('amapPayments')}</h3>
+                    {periodPayments.length === 0 ? (
+                      <p className="accounts-hint">{t('noAmapPayments')}</p>
+                    ) : (
+                      <ul className="accounts-payments">
+                        {periodPayments.map((p) => (
+                          <li key={p.id}>
+                            <span>{formatDate(p.paidAt)}</span>
+                            <span>{p.holder.kind === 'PRODUCER' ? t('paidByAmap', { name: p.holder.name }) : t('paidToAmap', { name: p.holder.name })}</span>
+                            <span>{t(`method_${p.method}`)}</span>
+                            <strong className="accounts-num">{formatMoney(p.amount.cents)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                </Card>
               </>
             )}
           </>
+        )}
+
+        {recording && period && (
+          <RecordPayment
+            key={recording.id}
+            statement={recording}
+            periodId={period.id}
+            errorText={errorText}
+            onClose={() => setRecording(undefined)}
+            onRecorded={() => onRecorded(period.id)}
+          />
         )}
 
         {period && data && (
@@ -222,5 +326,71 @@ export default function Accounts() {
         )}
       </div>
     </AppShell>
+  )
+}
+
+// A payment was saved but the recalculation after it failed: the message says so, with the reason.
+class SavedButNotRecalculated extends Error {
+  constructor(cause: unknown) {
+    super('saved, not recalculated', { cause })
+  }
+}
+
+// AC12: the form of a payment through the AMAP (co-producer → AMAP, or AMAP → producer), in a window.
+function RecordPayment(props: {
+  statement: AccountStatement
+  periodId: string
+  errorText: (e: unknown) => string
+  onClose: () => void
+  onRecorded: () => Promise<void>
+}) {
+  const t = useT(messages)
+  const { lang } = useLanguage()
+  const { holder, balance } = props.statement
+  const [amount, setAmount] = useState(() => suggestedAmount(balance.cents, lang))
+  const [method, setMethod] = useState<AMAPPaymentMethod>('BANK_TRANSFER')
+  const [paidOn, setPaidOn] = useState(today())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const kind = holder.kind === 'PRODUCER' ? 'PRODUCER' : 'CO_PRODUCER'
+
+  const save = async () => {
+    const cents = parseCents(amount)
+    if (cents === null) {
+      setError(t('invalidAmount'))
+      return
+    }
+    try {
+      setBusy(true)
+      setError(undefined)
+      await accountsApi.recordAmapPayment(props.periodId, { holder: { kind, id: holder.id }, amount: { cents, currency: 'EUR' }, method, paidOn })
+      await props.onRecorded()
+    } catch (e) {
+      setError(props.errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={kind === 'PRODUCER' ? t('recordFromAmapTitle', { name: holder.name }) : t('recordToAmapTitle', { name: holder.name })}
+      hint={t('recordHint')}
+      closeLabel={t('close')}
+      onClose={props.onClose}
+    >
+      <form className="accounts-form" onSubmit={(e) => { e.preventDefault(); save() }}>
+        <TextField label={t('amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+        <SelectField label={t('method')} value={method} onChange={(e) => setMethod(e.target.value as AMAPPaymentMethod)}>
+          {METHODS.map((m) => <option key={m} value={m}>{t(`method_${m}`)}</option>)}
+        </SelectField>
+        <TextField label={t('paidOn')} type="date" max={today()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} required />
+        {error && <Notice tone="error">{error}</Notice>}
+        <div className="accounts-buttons">
+          <Button type="button" variant="secondary" onClick={props.onClose}>{t('cancel')}</Button>
+          <Button type="submit" disabled={busy}>{t('save')}</Button>
+        </div>
+      </form>
+    </Modal>
   )
 }

@@ -8,6 +8,8 @@ import { RecordedSubscriptionSource, SubscriptionService, todayInPortugal } from
 import { PaymentService, paidOrPendingIn } from './domain/subscriptionPayment.js';
 import { paymentGatewayFromEnv } from './payments/stripeGateway.js';
 import { PrismaPaymentRepository } from './repositories/prismaPaymentRepository.js';
+import { PrismaAccountStatementRepository } from './repositories/prismaAccountStatementRepository.js';
+import { PrismaAMAPPaymentRepository } from './repositories/prismaAMAPPaymentRepository.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { DeliveryService } from './domain/delivery.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
@@ -16,7 +18,6 @@ import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
 import { SupplyService } from './domain/supply.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { emailSenderFromEnv } from './notifications/smtpEmailSender.js';
-import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
 import { PrismaSubscriptionRepository } from './repositories/prismaSubscriptionRepository.js';
 import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
@@ -64,8 +65,8 @@ const photos = new PhotoService(new PrismaPhotoRepository(db));
 // US4 phase 2: the payments of the subscriptions, in PostgreSQL.
 const paymentRepository = new PrismaPaymentRepository(db);
 
-// US4: subscriptions in PostgreSQL. US5 (amounts) and US7 (KPIs) read them through their port; the statements
-// themselves stay in memory for now (US5 A6).
+// US4: subscriptions in PostgreSQL. US5 (amounts) and US7 (KPIs) read them through their port; since Sprint 2 the
+// US5 statements and the payments through the AMAP (account aggregation) are in PostgreSQL too (backlog B-07).
 const subscriptionService = new SubscriptionService(
   subscriptionRepository,
   periodOfferRepository,
@@ -82,7 +83,7 @@ const stripe = paymentGatewayFromEnv(process.env);
 console.log(`Card payments: ${stripe.description}`);
 const payments = new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, stripe.gateway, catalogueRepository, periodRepository);
 const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
-const accounts = new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository());
+const accounts = new AccountStatementService(periodRepository, subscriptions, new PrismaAccountStatementRepository(db), new PrismaAMAPPaymentRepository(db));
 
 // US7: the management KPIs, calculated from the same subscriptions as US5 (US4).
 const kpis = new ManagementKpiService(periodRepository, subscriptions);
