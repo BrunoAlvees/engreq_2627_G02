@@ -25,6 +25,10 @@ export const sessionApi = {
   me: () => call<Me>('GET', '/me'),
   signIn: (email: string, password: string) => call<Me>('POST', '/sessions', { email, password }),
   signOut: () => call<void>('DELETE', '/sessions/current'),
+  // Task T7: a visitor creates their own account (AC1) and is signed in; a forgotten password (AC9).
+  createAccount: (input: { name: string; email: string; password: string; phone?: string }) => call<Me>('POST', '/people', input),
+  askPasswordLink: (email: string) => call<void>('POST', '/password-reset-requests', { email }),
+  resetPassword: (token: string, password: string) => call<void>('POST', '/password-resets', { token, password }),
 }
 
 // The farms where this person may do something (US1: CATALOGUE, US3: OFFER).

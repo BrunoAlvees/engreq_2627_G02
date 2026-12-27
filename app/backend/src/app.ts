@@ -17,6 +17,9 @@ import { DomainError } from './domain/types.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { ConsoleEmailSender } from './notifications/consoleEmailSender.js';
 import { InMemoryAccessRepository } from './repositories/inMemoryAccessRepository.js';
+import { InMemoryJoiningRequestRepository } from './repositories/inMemoryJoiningRequestRepository.js';
+import { JoiningService } from './domain/joiningRequest.js';
+import { joiningRouter } from './routes/joining.js';
 import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
 import { InMemoryCatalogueRepository } from './repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from './repositories/inMemoryPeriodOfferRepository.js';
@@ -56,6 +59,7 @@ export function createApp(
     // the user stories pass one that lets everything through (tests/openAccess.ts); production uses AccessService.
     access?: AccessService;
     authenticator?: Authenticator;
+    joining?: JoiningService; // T7: joining requests
   } = {},
 ) {
   // The in-memory repositories are shared, so that US3 (period offers) sees the catalogue of US1, the periods of US2
@@ -81,7 +85,9 @@ export function createApp(
       subscriptionRepository.hasSubscriptions(id),
     );
   const supplies = options.supplies ?? new SupplyService(supplyRepository, catalogueRepository, periodRepository);
-  const access = options.access ?? new AccessService(accessRepository, catalogueRepository, periodRepository);
+  const access =
+    options.access ?? new AccessService(accessRepository, catalogueRepository, periodRepository, { email: new ConsoleEmailSender(), appUrl: options.appUrl });
+  const joining = options.joining ?? new JoiningService(new InMemoryJoiningRequestRepository(), access, periodRepository);
   const photos = options.photos ?? new PhotoService(new InMemoryPhotoRepository());
   // US4: co-producers subscribe; US5 and US7 read those subscriptions through their port.
   const subscriptionService =
@@ -103,6 +109,7 @@ export function createApp(
   // Every /api call goes through the access rules first (src/access/policy.ts).
   app.use('/api', accessPolicy({ authenticator: options.authenticator ?? access, periods, supplies }));
   app.use('/api', sessionRouter(access));
+  app.use('/api', joiningRouter(access, joining));
   app.use('/api/health', healthRouter);
   app.use('/api', catalogueRouter(catalogue));
   app.use('/api', photoRouter(photos));

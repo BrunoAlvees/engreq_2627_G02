@@ -1,7 +1,7 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
-import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Euro, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingBasket, Truck } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Euro, LogOut, PanelLeftClose, PanelLeftOpen, Search, ShoppingBasket, Truck, Users } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import { ShellSession } from './shellSession.ts'
 import './ui.css'
@@ -26,6 +26,8 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
     { id: 'payments', label: { pt: 'Pagamentos dos coprodutores', en: 'Co-producer payments' }, path: '/payments', icon: <CreditCard size={20} /> },
     { id: 'accounts', label: { pt: 'Contas e pagamentos', en: 'Accounts and payments' }, path: '/accounts', icon: <Euro size={20} /> },
     { id: 'kpis', label: { pt: 'Indicadores', en: 'Indicators' }, path: '/kpis', icon: <BarChart3 size={20} /> },
+    // T7: joining requests and co-producers (AC3, AC4, AC7)
+    { id: 'members', label: { pt: 'Coprodutores', en: 'Co-producers' }, path: '/members', icon: <Users size={20} /> },
   ] },
   // FAIR administrator (task T6): AMAPs and farms on the platform.
   admin: { area: { pt: 'Administração FAIR', en: 'FAIR administration' }, items: [
@@ -34,6 +36,8 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
   coproducer: { area: { pt: 'Área do coprodutor', en: 'Co-producer area' }, items: [
     { id: 'subscribe', label: { pt: 'Subscrever', en: 'Subscribe' }, path: '/coproducer', icon: <ShoppingBasket size={20} /> },
     { id: 'my-subscriptions', label: { pt: 'As minhas subscrições', en: 'My subscriptions' }, path: '/coproducer/mine', icon: <ClipboardList size={20} /> },
+    // T7: find an AMAP and ask to join it (AC2, AC5, AC8)
+    { id: 'join', label: { pt: 'Aderir a uma AMAP', en: 'Join an AMAP' }, path: '/join', icon: <Search size={20} /> },
   ] },
 }
 
@@ -41,6 +45,7 @@ const SOON: Record<Lang, string> = { pt: 'em breve', en: 'soon' }
 const SIGN_OUT: Record<Lang, string> = { pt: 'Sair', en: 'Sign out' }
 const EXPAND: Record<Lang, string> = { pt: 'Abrir o menu', en: 'Open the menu' }
 const COLLAPSE: Record<Lang, string> = { pt: 'Recolher o menu', en: 'Collapse the menu' }
+const AMAP_IN_USE: Record<Lang, string> = { pt: 'AMAP em uso', en: 'AMAP in use' }
 
 // The menu starts collapsed to its icons and opens only when wanted (Bruno, 09/12); the choice is kept in the
 // browser. It stays the height of the window while the page scrolls. On a phone it is the bar at the top.
@@ -66,8 +71,9 @@ function useSidebarOpen(): [boolean, () => void] {
 }
 
 // Without onNavigate, a menu item opens its screen's address (path); the /ui style guide passes its own.
+// `only` (task T7): show only these items of the role's menu (a person who is not a co-producer yet sees "Join").
 export function AppShell(props: {
-  role: Role; active: string; onNavigate?: (id: string) => void
+  role: Role; active: string; onNavigate?: (id: string) => void; only?: string[]
   user: { name: string; detail: string }; children: ReactNode
 }) {
   const { lang } = useLanguage()
@@ -90,7 +96,7 @@ export function AppShell(props: {
           {open ? <PanelLeftClose size={20} aria-hidden /> : <PanelLeftOpen size={20} aria-hidden />}
         </button>
         <nav className="ui-nav" aria-label={lang === 'pt' ? 'Menu principal' : 'Main menu'}>
-          {NAV[props.role].items.map((item) => {
+          {NAV[props.role].items.filter((item) => !props.only || props.only.includes(item.id)).map((item) => {
             const soon = !props.onNavigate && !item.path
             // collapsed, the name is the tooltip and the accessible name of the icon button
             const title = soon ? `${item.label[lang]} (${SOON[lang]})` : item.label[lang]
@@ -114,7 +120,21 @@ export function AppShell(props: {
           </button>
         )}
       </aside>
-      <main className="ui-main">{props.children}</main>
+      <main className="ui-main">
+        {session?.amap && (
+          <div className="ui-amap">
+            <span>{AMAP_IN_USE[lang]}:</span>
+            {session.amap.options.length > 1 ? (
+              <select aria-label={AMAP_IN_USE[lang]} value={session.amap.current.id} onChange={(e) => session.amap?.change(e.target.value)}>
+                {session.amap.options.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            ) : (
+              <strong>{session.amap.current.name}</strong>
+            )}
+          </div>
+        )}
+        {props.children}
+      </main>
     </div>
   )
 }

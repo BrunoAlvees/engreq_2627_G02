@@ -7,7 +7,8 @@ import { sessionToken } from './cookies.js';
 
 // Task T6: who may call what. All the rules are here, in one table, so the report's activity diagrams (authorisations)
 // and the code say the same thing. Rules (TP1 NFR-04):
-// - without a session only the health check and login work (401 UNAUTHENTICATED);
+// - without a session only the health check, login, creating an account and the password link work (T7)
+//   (401 UNAUTHENTICATED);
 // - reading needs a session; Sprint 1 does not hide data between signed-in people yet (backlog: NFR-04 in full),
 //   except what each person owes or is owed (US5): only the AMAP's managers read it;
 // - creating AMAPs and farms: the FAIR administrator;
@@ -16,7 +17,9 @@ import { sessionToken } from './cookies.js';
 // - an AMAP's periods, delivery dates, opening (US2), producers (P6) and amounts and balances (US5): its AMAPManagers;
 // - subscribing to a period's offers (US4): the co-producers of the period's AMAP, each only their own;
 // - a farm's deliveries (US6): its FarmMembers with DELIVERIES, reading and recording (co-producer names, NFR-04);
-// - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR.
+// - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR;
+// - T7: any signed-in person asks to join an AMAP and reads their own requests; the AMAP's managers read its
+//   requests and co-producers (personal data, NFR-04), decide the requests and record who left.
 // Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
 // must add its rule here.
 
@@ -37,6 +40,9 @@ export const can = {
 };
 
 const forbidden = () => new DomainError(403, 'FORBIDDEN', 'You are not allowed to do this');
+// Changes anyone may make without a session: sign in (T6), create an account, ask for and use a password link (T7).
+const PUBLIC_POSTS = ['/sessions', '/people', '/password-reset-requests', '/password-resets'];
+const publicChange = (req: Request) => req.method === 'POST' && PUBLIC_POSTS.includes(req.path);
 const param = (req: Request, name: string) => String(req.params[name] ?? '');
 
 export function accessPolicy(deps: {
@@ -87,8 +93,7 @@ export function accessPolicy(deps: {
   // 1. Who is calling: the session cookie gives the actor; without it, only the public routes.
   router.use(async (req: Request, _res: Response, next: NextFunction) => {
     req.actor = await deps.authenticator.actorFor(sessionToken(req));
-    const isPublic =
-      req.path === '/health' || req.path.startsWith('/health/') || (req.method === 'POST' && req.path === '/sessions');
+    const isPublic = req.path === '/health' || req.path.startsWith('/health/') || publicChange(req);
     if (!req.actor && !isPublic) throw new DomainError(401, 'UNAUTHENTICATED', 'Sign in first');
     next();
   });
@@ -147,12 +152,17 @@ export function accessPolicy(deps: {
   rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries', farm('DELIVERIES'));
   rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId', farm('DELIVERIES'));
   rule('put', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId', farm('DELIVERIES'));
+  // T7: joining an AMAP (any signed-in person, for themselves) and the managers' side (requests, co-producers, leaving).
+  rule('post', '/amaps/:amapId/joining-requests', () => true);
+  rule('get', '/amaps/:amapId/joining-requests', managesAmap);
+  rule('patch', '/amaps/:amapId/joining-requests/:requestId', managesAmap);
+  rule('get', '/amaps/:amapId/co-producers', managesAmap);
+  rule('patch', '/amaps/:amapId/co-producers/:coProducerId', managesAmap);
 
-  // 3. Changes without a rule are refused (login is public).
+  // 3. Changes without a rule are refused (the public ones above excepted).
   router.use((req: Request, _res: Response, next: NextFunction) => {
     const reading = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
-    const login = req.method === 'POST' && req.path === '/sessions';
-    if (!reading && !login && !req.authorised) throw forbidden();
+    if (!reading && !publicChange(req) && !req.authorised) throw forbidden();
     next();
   });
 

@@ -5,39 +5,28 @@ import Payments from './payments/Payments.tsx'
 import Admin from './admin/Admin.tsx'
 import Catalogue from './catalogue/Catalogue.tsx'
 import Deliveries from './deliveries/Deliveries.tsx'
-import { useT } from './i18n/language.ts'
-import LanguageSwitch from './i18n/LanguageSwitch.tsx'
 import PeriodOffer from './periodOffers/PeriodOffer.tsx'
 import Subscriptions from './subscriptions/Subscriptions.tsx'
-import { farmsWith, type Me, sessionApi } from './session/api.ts'
-import Login from './session/Login.tsx'
-import { messages } from './session/messages.ts'
+import Join from './members/Join.tsx'
+import Members from './members/Members.tsx'
+import { type Me, sessionApi } from './session/api.ts'
+import { amapsOf, lastUsedAmapId, rememberAmap } from './session/currentAmap.ts'
+import { PATHS, whatToShow } from './session/screens.ts'
+import Login, { PasswordReset } from './session/Login.tsx'
 import { SessionContext } from './session/SessionContext.ts'
 import SubscriptionPeriods from './subscriptionPeriods/SubscriptionPeriods.tsx'
-import { AppShell, Card, PageHeader } from './ui'
 import { ShellSession } from './ui/shellSession.ts'
 
-// Task T6: nothing is shown before sign-in. Then the address picks the screen, if the person's roles allow it:
-// /admin → FAIR administrator (AMAPs and farms), /periods → US2, /payments → US4 payments, /accounts → US5 and /kpis → US7 (AMAP Manager), /offer → US3 (a
-// farm's people with OFFER), /deliveries → US6 (a farm's people with DELIVERIES), /coproducer → US4 (co-producers), / → US1 (a farm's people with CATALOGUE). Otherwise the person's first screen.
-type Screen = 'admin' | 'periods' | 'payments' | 'accounts' | 'kpis' | 'offer' | 'deliveries' | 'catalogue' | 'coproducer'
-
-function screensOf(me: Me): Screen[] {
-  const screens: Screen[] = []
-  if (me.fairAdministrator) screens.push('admin')
-  if (me.managedAmaps.length > 0) screens.push('periods', 'payments', 'accounts', 'kpis')
-  if (farmsWith(me, 'CATALOGUE').length > 0) screens.push('catalogue')
-  if (farmsWith(me, 'OFFER').length > 0) screens.push('offer')
-  if (farmsWith(me, 'DELIVERIES').length > 0) screens.push('deliveries')
-  if (me.coProducerOf.length > 0) screens.push('coproducer')
-  return screens
+// Task T6: nothing is shown before sign-in. Then the address picks the screen (session/screens.ts).
+// Task T7: /password-reset?token=… works before sign-in (AC9).
+function App() {
+  if (window.location.pathname.startsWith('/password-reset')) {
+    return <PasswordReset />
+  }
+  return <SignedInApp />
 }
 
-const PATHS: Record<Screen, string> = { admin: '/admin', periods: '/periods', payments: '/payments', accounts: '/accounts', kpis: '/kpis', offer: '/offer', deliveries: '/deliveries', catalogue: '/', coproducer: '/coproducer' }
-const requested = (path: string): Screen =>
-  path.startsWith('/admin') ? 'admin' : path.startsWith('/periods') ? 'periods' : path.startsWith('/payments') ? 'payments' : path.startsWith('/accounts') ? 'accounts' : path.startsWith('/kpis') ? 'kpis' : path.startsWith('/offer') ? 'offer' : path.startsWith('/deliveries') ? 'deliveries' : path.startsWith('/coproducer') ? 'coproducer' : 'catalogue'
-
-function App() {
+function SignedInApp() {
   // undefined: still asking the API; null: not signed in.
   const [me, setMe] = useState<Me | null>()
 
@@ -51,14 +40,20 @@ function App() {
   const signOut = () => {
     sessionApi.signOut().finally(() => window.location.assign('/'))
   }
-  const allowed = screensOf(me)
-  const wanted = requested(window.location.pathname)
-  const screen = allowed.includes(wanted) ? wanted : allowed[0]
-  if (screen && screen !== wanted) window.history.replaceState(null, '', PATHS[screen])
+  // AC6: the AMAP in use (the last one chosen in this browser, or the one a link names with ?amap=); changing it
+  // reloads the screen with that AMAP's data.
+  const options = amapsOf(me)
+  const { amap: current, me: inUse, screen, wanted } = whatToShow(me, window.location.pathname, window.location.search, lastUsedAmapId())
+  if (current) rememberAmap(current.id)
+  const changeAmap = (id: string) => {
+    rememberAmap(id)
+    window.location.assign(window.location.pathname)
+  }
+  if (screen !== wanted) window.history.replaceState(null, '', PATHS[screen])
 
   return (
-    <SessionContext.Provider value={me}>
-      <ShellSession.Provider value={{ signOut }}>
+    <SessionContext.Provider value={inUse}>
+      <ShellSession.Provider value={{ signOut, amap: current && { current, options, change: changeAmap } }}>
         {screen === 'admin' && <Admin />}
         {screen === 'periods' && <SubscriptionPeriods />}
         {screen === 'payments' && <Payments />}
@@ -67,23 +62,11 @@ function App() {
         {screen === 'offer' && <PeriodOffer />}
         {screen === 'deliveries' && <Deliveries />}
         {screen === 'catalogue' && <Catalogue />}
+        {screen === 'members' && <Members />}
         {screen === 'coproducer' && <Subscriptions />}
-        {!screen && <NoRoleHome me={me} />}
+        {screen === 'join' && <Join memberOf={me.coProducerOf} />}
       </ShellSession.Provider>
     </SessionContext.Provider>
-  )
-}
-
-// A person with no role yet only sees that (US4 replaced the co-producer placeholder).
-function NoRoleHome(props: { me: Me }) {
-  const t = useT(messages)
-  return (
-    <AppShell role="coproducer" active="subscribe" user={{ name: props.me.person.name, detail: '—' }}>
-      <PageHeader eyebrow={t('coProducerArea')} title={t('noRoleTitle')} actions={<LanguageSwitch />} />
-      <Card>
-        <p>{t('noRoleText')}</p>
-      </Card>
-    </AppShell>
   )
 }
 

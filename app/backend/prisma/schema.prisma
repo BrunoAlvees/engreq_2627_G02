@@ -135,6 +135,7 @@ model AMAP {
   supplies            Supply[]
   managers            AMAPManager[]
   coProducers         CoProducer[]
+  joiningRequests     JoiningRequest[]
 }
 
 // ---- Proposal P6 (US2 step 5b): which producers supply which AMAP ------------------------------------
@@ -252,11 +253,15 @@ model Person {
   name              String
   email             String             @unique // login, lower case
   passwordHash      String // scrypt
+  phone             String? // T7 (FR-04, Q-T7-2 provisional): optional
   fairAdministrator FAIRAdministrator?
   amapManagers      AMAPManager[]
   coProducers       CoProducer[]
   farmMembers       FarmMember[]
   sessions          Session[]
+  joiningRequests   JoiningRequest[]
+  decidedRequests   JoiningRequest[]     @relation("JoiningRequestDecidedBy")
+  passwordResets    PasswordResetToken[]
 }
 
 model FAIRAdministrator {
@@ -276,10 +281,16 @@ model AMAPManager {
 }
 
 // A CoProducer is a member of one AMAP. Only the membership for now; US4 (subscriptions) builds on it.
+// T7 (FR-07, brief v2 US7): the day the person joined (approval of the JoiningRequest) and the day they left, set by
+// the AMAP management. A person who left keeps the row but is no longer a co-producer. Provisional (open decision for
+// the owner): one row per person and AMAP, so a person who joins again gets the new joining date and the dates of the
+// earlier stay are not kept.
 model CoProducer {
   id            String         @id
   personId      String
   amapId        String
+  joinedOn      DateTime       @default(now()) @db.Date
+  leftOn        DateTime?      @db.Date
   person        Person         @relation(fields: [personId], references: [id])
   amap          AMAP           @relation(fields: [amapId], references: [id])
   subscriptions Subscription[]
@@ -315,6 +326,43 @@ model FarmMember {
   roles      FarmRole[]
 
   @@unique([personId, producerId])
+}
+
+// T7 (FR-02, FR-03, FR-05): a person asks to join an AMAP, accepting its terms; a manager of that AMAP approves or
+// rejects it. Domain model proposal (Bruno owns the model).
+enum JoiningRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model JoiningRequest {
+  id              String               @id
+  personId        String
+  amapId          String
+  status          JoiningRequestStatus @default(PENDING)
+  termsAcceptedAt DateTime // FR-05: when the person ticked "I accept the AMAP's terms"
+  requestedAt     DateTime             @default(now())
+  decidedAt       DateTime?
+  decidedById     String? // the Person (AMAP manager) who approved or rejected it
+  person          Person               @relation(fields: [personId], references: [id])
+  decidedBy       Person?              @relation("JoiningRequestDecidedBy", fields: [decidedById], references: [id])
+  amap            AMAP                 @relation(fields: [amapId], references: [id])
+
+  // The migration adds a partial unique index: one PENDING request per person and AMAP (code review).
+  @@index([amapId, status])
+  @@index([personId])
+}
+
+// T7 (AC9): a link to set a new password. id: SHA-256 of the token in the link (the token is never stored).
+model PasswordResetToken {
+  id        String    @id
+  personId  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  person    Person    @relation(fields: [personId], references: [id])
+
+  @@index([personId])
 }
 
 // id: SHA-256 of the token in the cookie (the token itself is never stored).

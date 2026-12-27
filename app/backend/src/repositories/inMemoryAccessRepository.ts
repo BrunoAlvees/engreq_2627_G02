@@ -1,4 +1,5 @@
-import type { AccessRepository, FarmMember, FarmRole, Person, PersonRoles, Session } from '../domain/access.js';
+import type { AccessRepository, CoProducer, FarmMember, FarmRole, PasswordResetToken, Person, PersonRoles, Session } from '../domain/access.js';
+import type { CalendarDate } from '../domain/calendarDate.js';
 import { DomainError } from '../domain/types.js';
 
 // In-memory storage used by the automated tests (no database needed).
@@ -6,7 +7,8 @@ export class InMemoryAccessRepository implements AccessRepository {
   private people: Person[] = [];
   private admins = new Set<string>();
   private managers: { personId: string; amapId: string }[] = [];
-  private coProducers: { personId: string; amapId: string }[] = [];
+  private coProducers: CoProducer[] = [];
+  private resetTokens = new Map<string, PasswordResetToken>();
   private roles: FarmRole[] = [];
   private members: FarmMember[] = [];
   private sessions = new Map<string, Session>();
@@ -28,7 +30,7 @@ export class InMemoryAccessRepository implements AccessRepository {
     return {
       fairAdministrator: this.admins.has(personId),
       managedAmapIds: this.managers.filter((m) => m.personId === personId).map((m) => m.amapId),
-      coProducerAmapIds: this.coProducers.filter((c) => c.personId === personId).map((c) => c.amapId),
+      coProducerAmapIds: this.coProducers.filter((c) => c.personId === personId && !c.leftOn).map((c) => c.amapId),
       farms: this.members
         .filter((m) => m.personId === personId)
         .map((m) => ({
@@ -43,16 +45,37 @@ export class InMemoryAccessRepository implements AccessRepository {
   async addAmapManager(personId: string, amapId: string) {
     if (!this.managers.some((m) => m.personId === personId && m.amapId === amapId)) this.managers.push({ personId, amapId });
   }
-  async addCoProducer(personId: string, amapId: string) {
-    if (!this.coProducers.some((c) => c.personId === personId && c.amapId === amapId)) {
-      this.coProducers.push({ personId, amapId });
-    }
+  async addCoProducer(personId: string, amapId: string, joinedOn: CalendarDate) {
+    const current = this.coProducers.find((c) => c.personId === personId && c.amapId === amapId);
+    if (!current) this.coProducers.push({ id: `${personId}@${amapId}`, personId, amapId, joinedOn, leftOn: null });
+    else if (current.leftOn) Object.assign(current, { joinedOn, leftOn: null });
   }
   // US4: the CoProducer (membership of one AMAP) a person is, with the person's name. In memory its id is derived.
+  // T7: a co-producer who left is no longer one.
   async findCoProducer(personId: string, amapId: string) {
-    if (!this.coProducers.some((c) => c.personId === personId && c.amapId === amapId)) return undefined;
+    const c = this.coProducers.find((x) => x.personId === personId && x.amapId === amapId && !x.leftOn);
+    if (!c) return undefined;
     const person = this.people.find((p) => p.id === personId);
-    return { id: `${personId}@${amapId}`, name: person?.name ?? '' };
+    return { id: c.id, name: person?.name ?? '' };
+  }
+  async listCoProducers(amapId: string) {
+    return this.coProducers
+      .filter((c) => c.amapId === amapId)
+      .map((c) => {
+        const p = this.people.find((x) => x.id === c.personId);
+        return { ...c, name: p?.name ?? '', email: p?.email ?? '' };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  async findCoProducerById(id: string) {
+    const c = this.coProducers.find((x) => x.id === id);
+    return c && { ...c };
+  }
+  async setCoProducerLeftOn(id: string, leftOn: CalendarDate) {
+    const c = this.coProducers.find((x) => x.id === id);
+    if (!c || c.leftOn) return false;
+    c.leftOn = leftOn;
+    return true;
   }
   async addFarmRole(r: FarmRole) {
     this.roles.push({ ...r, permissions: [...r.permissions] });
@@ -83,5 +106,28 @@ export class InMemoryAccessRepository implements AccessRepository {
   }
   async deleteSession(id: string) {
     this.sessions.delete(id);
+  }
+  async deleteSessionsOf(personId: string) {
+    for (const [id, s] of this.sessions) if (s.personId === personId) this.sessions.delete(id);
+  }
+  async setPasswordHash(personId: string, passwordHash: string) {
+    const p = this.people.find((x) => x.id === personId);
+    if (p) p.passwordHash = passwordHash;
+  }
+  async savePasswordResetToken(t: PasswordResetToken) {
+    this.resetTokens.set(t.id, { ...t });
+  }
+  async findPasswordResetToken(id: string) {
+    const t = this.resetTokens.get(id);
+    return t && { ...t };
+  }
+  async usePasswordResetToken(id: string, at: Date) {
+    const t = this.resetTokens.get(id);
+    if (!t || t.usedAt) return false;
+    t.usedAt = at;
+    return true;
+  }
+  async endPasswordResetTokensOf(personId: string, at: Date) {
+    for (const t of this.resetTokens.values()) if (t.personId === personId && !t.usedAt) t.usedAt = at;
   }
 }

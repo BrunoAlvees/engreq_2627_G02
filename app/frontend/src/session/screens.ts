@@ -1,0 +1,44 @@
+import { farmsWith, type Me } from './api.ts'
+import { type AmapRef, pickAmap, scopedTo } from './currentAmap.ts'
+
+// Task T6: nothing is shown before sign-in. Then the address picks the screen, if the person's roles allow it:
+// /admin → FAIR administrator (AMAPs and farms), /periods → US2, /payments → US4 payments, /accounts → US5 and /kpis → US7 (AMAP Manager), /offer → US3 (a
+// farm's people with OFFER), /deliveries → US6 (a farm's people with DELIVERIES), /coproducer → US4 (co-producers), / → US1 (a farm's people with CATALOGUE). Otherwise the person's first screen.
+// Task T7: /members → joining requests and co-producers (AMAP Manager); /join → find an AMAP and ask to join (anyone
+// signed in; the first screen of a person without any role, AC8). /password-reset?token=… works before sign-in (AC9).
+// The AMAP screens show only the AMAP in use (AC6): `me` is narrowed to it (session/currentAmap.ts).
+export type Screen = 'admin' | 'periods' | 'payments' | 'accounts' | 'kpis' | 'members' | 'offer' | 'deliveries' | 'catalogue' | 'coproducer' | 'join'
+
+export function screensOf(me: Me): Screen[] {
+  const screens: Screen[] = []
+  if (me.fairAdministrator) screens.push('admin')
+  if (me.managedAmaps.length > 0) screens.push('periods', 'payments', 'accounts', 'kpis', 'members')
+  if (farmsWith(me, 'CATALOGUE').length > 0) screens.push('catalogue')
+  if (farmsWith(me, 'OFFER').length > 0) screens.push('offer')
+  if (farmsWith(me, 'DELIVERIES').length > 0) screens.push('deliveries')
+  if (me.coProducerOf.length > 0) screens.push('coproducer')
+  screens.push('join')
+  return screens
+}
+
+export const PATHS: Record<Screen, string> = { admin: '/admin', periods: '/periods', payments: '/payments', accounts: '/accounts', kpis: '/kpis', members: '/members', offer: '/offer', deliveries: '/deliveries', catalogue: '/', coproducer: '/coproducer', join: '/join' }
+export const requested = (path: string): Screen =>
+  path.startsWith('/admin') ? 'admin' : path.startsWith('/periods') ? 'periods' : path.startsWith('/payments') ? 'payments' : path.startsWith('/accounts') ? 'accounts' : path.startsWith('/kpis') ? 'kpis' : path.startsWith('/members') ? 'members' : path.startsWith('/offer') ? 'offer' : path.startsWith('/deliveries') ? 'deliveries' : path.startsWith('/coproducer') ? 'coproducer' : path.startsWith('/join') ? 'join' : 'catalogue'
+
+// What App shows for this address (pure, so it is tested: session/screens.test.ts). Task T7:
+// - AC6: the AMAP in use is the one the link names (?amap=<id>, when the person belongs to it), else the last one used;
+//   the screens get "who am I" narrowed to it, so each shows only that AMAP's data;
+// - AC8: a person with no role yet (or only a FAIR or farm role without a catalogue) lands on "Join an AMAP".
+export function whatToShow(me: Me, path: string, search: string, lastUsedId: string | null): {
+  amap: AmapRef | undefined
+  me: Me
+  screen: Screen
+  wanted: Screen
+} {
+  const fromLink = new URLSearchParams(search).get('amap')
+  const amap = pickAmap(me, fromLink && pickAmap(me, fromLink)?.id === fromLink ? fromLink : lastUsedId)
+  const inUse = scopedTo(me, amap)
+  const allowed = screensOf(inUse)
+  const wanted = requested(path)
+  return { amap, me: inUse, screen: allowed.includes(wanted) ? wanted : allowed[0], wanted }
+}
