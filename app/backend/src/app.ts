@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { accessPolicy } from './access/policy.js';
 import { AccessService, type Authenticator } from './domain/access.js';
 import { AccountStatementService } from './domain/accountStatement.js';
+import { CoProducerStayService, ProductKpiService } from './domain/managementKpisSprint2.js';
 import { ManagementKpiService } from './domain/managementKpis.js';
 import { RecordedSubscriptionSource, SubscriptionService, todayInPortugal } from './domain/subscription.js';
 import { PaymentService, paidOrPendingIn } from './domain/subscriptionPayment.js';
@@ -55,6 +56,8 @@ export function createApp(
     photos?: PhotoService;
     accounts?: AccountStatementService;
     kpis?: ManagementKpiService;
+    productKpis?: ProductKpiService; // US7 Sprint 2: K6
+    coProducerStay?: CoProducerStayService; // US7 Sprint 2: K7
     deliveries?: DeliveryService; // US6
     compositions?: BasketCompositionService; // US8
     subscriptions?: SubscriptionService;
@@ -119,6 +122,10 @@ export function createApp(
       compositionRepository, periodOfferRepository, periodRepository, catalogueRepository, subscriptionRepository, accessRepository,
       new ConsoleEmailSender(), todayInPortugal,
     );
+  // US7 Sprint 2: K6 reads the delivered products of US8; K7 the joining and leaving dates of T7.
+  const productKpis =
+    options.productKpis ?? new ProductKpiService(periodRepository, subscriptionRepository, catalogueRepository, compositions);
+  const coProducerStay = options.coProducerStay ?? new CoProducerStayService(periodRepository, accessRepository, todayInPortugal);
   // US6: the producer records the delivered quantities in the same subscriptions (US4), which US7 (K1) reads; the
   // baskets of that date keep the composition they were delivered with (US8).
   const deliveries =
@@ -138,7 +145,7 @@ export function createApp(
   app.use('/api', periodOfferRouter(periodOffers));
   app.use('/api', supplyRouter(supplies));
   app.use('/api', accountStatementRouter(accounts));
-  app.use('/api', managementKpiRouter(kpis));
+  app.use('/api', managementKpiRouter(kpis, productKpis, coProducerStay));
   app.use('/api', deliveryRouter(deliveries));
   app.use('/api', basketCompositionRouter(compositions, subscriptionService));
   app.use('/api', subscriptionRouter(subscriptionService, payments, options.appUrl));

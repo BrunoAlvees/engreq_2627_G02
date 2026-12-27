@@ -5,7 +5,9 @@ import { type AMAP, api, periodName, type SubscriptionPeriod, weekday } from '..
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { AppShell, Button, Card, Notice, PageHeader, SelectField, Table, formatDate, formatMoney } from '../ui'
-import { kpisApi, type PeriodKpis } from './api.ts'
+import { formatQuantity } from '../basketCompositions/format.ts'
+import { type CoProducerStay, kpisApi, type PeriodKpis, type ProductKpis } from './api.ts'
+import { formatPercent, formatStay } from './format.ts'
 import { type Key, messages } from './messages.ts'
 import './kpis.css'
 
@@ -13,6 +15,8 @@ import './kpis.css'
 // K1 value delivered per producer, per delivery and per period; K2 average value subscribed per co-producer, per
 // delivery and per period (docs/tp2/Sprint1PlanEN.md, 2.1). Built with the base components in src/ui.
 // Deliveries are the rows (a period has many, an AMAP few producers), so the tables stay narrow.
+// Sprint 2 (brief v2, us7-kpis-sprint2.md): K6 quantity and value delivered per product, K7 average time co-producers
+// stay (of the AMAP, not of a period), K8 sales distribution per producer.
 // T6: only the AMAPs the signed-in person manages; a manager of one AMAP goes straight to its latest open period.
 export default function Kpis() {
   const { lang } = useLanguage()
@@ -25,6 +29,8 @@ export default function Kpis() {
   const [periods, setPeriods] = useState<SubscriptionPeriod[]>([])
   const [periodId, setPeriodId] = useState(() => params.get('period') ?? '')
   const [loaded, setLoaded] = useState<PeriodKpis>()
+  const [loadedProducts, setLoadedProducts] = useState<ProductKpis>()
+  const [stay, setStay] = useState<{ amapId: string; value: CoProducerStay }>()
   const [error, setError] = useState<unknown>()
 
   // Only open periods: a draft has no subscriptions. The latest one is chosen when none is.
@@ -47,15 +53,35 @@ export default function Kpis() {
   // A slow answer for a period chosen before is ignored, so the tables always belong to the chosen period.
   useEffect(() => {
     let current = true
-    if (periodId)
+    // K6 is loaded apart, so a failure there does not hide K1, K2 and K8 (code review).
+    if (periodId) {
       kpisApi
         .forPeriod(periodId)
         .then((k) => current && setLoaded(k))
         .catch((e) => current && setError(e))
+      kpisApi
+        .products(periodId)
+        .then((p) => current && setLoadedProducts(p))
+        .catch((e) => current && setError(e))
+    }
     return () => {
       current = false
     }
   }, [periodId])
+
+  // K7 belongs to the AMAP, so it shows as soon as the AMAP is chosen.
+  useEffect(() => {
+    let current = true
+    if (amapId)
+      kpisApi
+        .coProducerStay(amapId)
+        .then((value) => current && setStay({ amapId, value }))
+        // a missing AMAP is not "the period no longer exists"
+        .catch((e) => current && setError(e instanceof ApiError && e.code === 'NOT_FOUND' ? new ApiError('AMAP_NOT_FOUND', e.message) : e))
+    return () => {
+      current = false
+    }
+  }, [amapId])
 
   const errorText = (e: unknown) => {
     const key = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
@@ -65,6 +91,8 @@ export default function Kpis() {
   const amapName = amaps.find((a) => a.id === amapId)?.name ?? ''
   const period = periods.find((p) => p.id === periodId)
   const data = loaded?.periodId === periodId ? loaded : undefined
+  const products = loadedProducts?.periodId === periodId ? loadedProducts : undefined
+  const k7 = stay?.amapId === amapId ? stay.value : undefined
   const money = (cents: number) => formatMoney(cents)
   const dateLabel = (iso: string) => `${weekday(iso, lang)} ${formatDate(iso)}`
 
@@ -111,6 +139,20 @@ export default function Kpis() {
           </div>
           {amapId && periods.length === 0 && <p className="kpis-hint">{t('noOpenPeriods')}</p>}
         </Card>
+
+        {k7 && (
+          <Card title={t('k7Title')}>
+            <p className="kpis-hint">{t('k7Hint')}</p>
+            {k7.averageDays === null ? (
+              <p className="kpis-hint">{t('k7None')}</p>
+            ) : (
+              <div className="kpis-tile">
+                <strong>{formatStay(k7.averageDays, lang)}</strong>
+                <small>{t('k7Counted', { n: k7.coProducers, current: k7.current, left: k7.left })}</small>
+              </div>
+            )}
+          </Card>
+        )}
 
         {period && data && (
           <>
@@ -185,6 +227,66 @@ export default function Kpis() {
                 </tr>
               </Table>
             </Card>
+
+            <Card title={t('k8Title')}>
+              <p className="kpis-hint">{t('k8Hint')}</p>
+              {data.salesByProducer.length === 0 ? (
+                <p className="kpis-hint">{t('noProducers')}</p>
+              ) : (
+                <Table numeric={[1, 2, 3, 4]} columns={[t('colProducer'), t('colSales'), t('colShare'), t('colDeliveries'), t('colPerDelivery')]}>
+                  {data.salesByProducer.map((p) => (
+                    <tr key={p.producer.id}>
+                      <td>{p.producer.name}</td>
+                      <td className="kpis-num">{money(p.sales.cents)}</td>
+                      <td className="kpis-num">{formatPercent(p.sharePercent, lang)}</td>
+                      <td className="kpis-num">{p.deliveries}</td>
+                      <td className="kpis-num">{p.salesPerDelivery ? money(p.salesPerDelivery.cents) : '—'}</td>
+                    </tr>
+                  ))}
+                  <tr className="kpis-total">
+                    <td>{t('colTotal')}</td>
+                    <td className="kpis-num">{money(data.salesTotal.cents)}</td>
+                    <td />
+                    <td />
+                    <td />
+                  </tr>
+                </Table>
+              )}
+            </Card>
+
+            {products && (
+              <Card title={t('k6Title')}>
+                <p className="kpis-hint">{t('k6Hint')}</p>
+                {products.products.length === 0 && products.baskets.length === 0 ? (
+                  <p className="kpis-hint">{t('noProducts')}</p>
+                ) : (
+                  <div className="kpis-stack">
+                    <Table numeric={[2, 3]} columns={[t('colProducer'), t('colProduct'), t('colQuantity'), t('colSimpleValue')]}>
+                      {products.products.map((r) => (
+                        <tr key={`${r.producer.id}:${r.product.id}:${r.quantity.unit}`}>
+                          <td>{r.producer.name}</td>
+                          <td>{r.product.name}</td>
+                          <td className="kpis-num">{formatQuantity(r.quantity, lang)}</td>
+                          <td className="kpis-num">{r.simpleOffersValue.cents > 0 ? money(r.simpleOffersValue.cents) : '—'}</td>
+                        </tr>
+                      ))}
+                    </Table>
+                    {products.baskets.length > 0 && (
+                      <Table numeric={[2, 3]} columns={[t('colProducer'), t('colBasket'), t('colBaskets'), t('colValue')]}>
+                        {products.baskets.map((b) => (
+                          <tr key={`${b.producer.id}:${b.basket.id}`}>
+                            <td>{b.producer.name}</td>
+                            <td>{b.basket.name}</td>
+                            <td className="kpis-num">{b.delivered}</td>
+                            <td className="kpis-num">{money(b.value.cents)}</td>
+                          </tr>
+                        ))}
+                      </Table>
+                    )}
+                  </div>
+                )}
+              </Card>
+            )}
           </>
         )}
       </div>

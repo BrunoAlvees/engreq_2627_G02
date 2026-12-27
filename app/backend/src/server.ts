@@ -10,6 +10,7 @@ import { paymentGatewayFromEnv } from './payments/stripeGateway.js';
 import { PrismaPaymentRepository } from './repositories/prismaPaymentRepository.js';
 import { BasketCompositionService } from './domain/basketComposition.js';
 import { CatalogueService } from './domain/catalogue.js';
+import { CoProducerStayService, ProductKpiService } from './domain/managementKpisSprint2.js';
 import { DeliveryService } from './domain/delivery.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { PhotoService } from './domain/photo.js';
@@ -113,6 +114,10 @@ const deliveries = new DeliveryService(subscriptionRepository, periodRepository,
   compositions.keepDelivered(p, period, date),
 );
 
-createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, deliveries, compositions, subscriptions: subscriptionService, payments, appUrl }).listen(port, () => {
+// US7 Sprint 2: K6 (per product, from the US8 compositions) and K7 (time co-producers stay, from the T7 dates).
+const productKpis = new ProductKpiService(periodRepository, subscriptionRepository, catalogueRepository, compositions);
+const coProducerStay = new CoProducerStayService(periodRepository, accessRepository, todayInPortugal);
+
+createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, productKpis, coProducerStay, deliveries, compositions, subscriptions: subscriptionService, payments, appUrl }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

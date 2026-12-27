@@ -164,6 +164,9 @@ export function accessPolicy(deps: {
   rule('post', '/subscription-periods/:id/subscriptions/:subscriptionId/payments', managesPeriodAmap);
   // US7: the management KPIs of a period (values per producer and co-producer).
   rule('get', '/subscription-periods/:id/kpis', managesPeriodAmap);
+  // US7 Sprint 2 (AC-K9): K6 per product of a period and K7 the time the AMAP's co-producers stay (personal data).
+  rule('get', '/subscription-periods/:id/kpis/products', managesPeriodAmap);
+  rule('get', '/amaps/:amapId/kpis/co-producer-stay', managesAmap);
   // US6: a farm reads and records its own deliveries (who gets what): its people with DELIVERIES.
   rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries', farm('DELIVERIES'));
   rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId', farm('DELIVERIES'));
