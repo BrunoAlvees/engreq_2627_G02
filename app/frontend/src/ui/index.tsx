@@ -1,7 +1,7 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
-import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Euro, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingBasket, Truck } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Euro, Layers, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingBasket, Truck } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import { ShellSession } from './shellSession.ts'
 import './ui.css'
@@ -19,6 +19,7 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
   producer: { area: { pt: 'Área do produtor', en: 'Producer area' }, items: [
     { id: 'catalogue', label: { pt: 'Cabaz e catálogo', en: 'Basket and catalogue' }, path: '/', icon: <ShoppingBasket size={20} /> },
     { id: 'offer', label: { pt: 'Oferta do período', en: 'Period offer' }, path: '/offer', icon: <CalendarDays size={20} /> },
+    { id: 'compositions', label: { pt: 'Composição dos cabazes', en: 'Basket composition' }, path: '/compositions', icon: <Layers size={20} /> },
     { id: 'deliveries', label: { pt: 'Entregas', en: 'Deliveries' }, path: '/deliveries', icon: <Truck size={20} /> },
   ] },
   manager: { area: { pt: 'Gestão da AMAP', en: 'AMAP management' }, items: [

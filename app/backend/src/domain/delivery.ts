@@ -59,6 +59,8 @@ export class DeliveryService {
     private readonly subscriptions: Pick<SubscriptionRepository, 'listByPeriod' | 'update'>,
     private readonly periods: Pick<SubscriptionPeriodRepository, 'findPeriod'>,
     private readonly catalogue: Pick<CatalogueRepository, 'findProducer' | 'findSimpleOffer' | 'findProduct' | 'findBasket'>,
+    // US8: told when a delivery is recorded, so the baskets of that date keep the composition they were delivered with.
+    private readonly onRecorded?: (producerId: string, periodId: string, deliveryDateId: string) => Promise<void>,
   ) {}
 
   // AC1: the producer's deliveries in a period: one row per delivery date on which co-producers subscribed to it.
@@ -130,6 +132,7 @@ export class DeliveryService {
       });
       if (changed) await this.subscriptions.update({ ...s, lines });
     }
+    await this.onRecorded?.(producerId, period.id, deliveryDate.id);
     return this.get(producerId, periodId, deliveryDateId);
   }
 

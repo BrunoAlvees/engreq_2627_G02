@@ -97,3 +97,6 @@
 /* FR-17: the subscription deadline block on the US2 period screen. */
 .sub-deadline { margin: 8px 0 18px; }
 .sub-deadline h3 { margin: 0 0 4px; font-size: 16px; }
+
+/* US8, AC4: the composition of a basket on that delivery, under its name. */
+.sub-composition { margin: 2px 0 0; font-size: 0.9em; }

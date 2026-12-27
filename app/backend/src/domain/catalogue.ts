@@ -151,6 +151,38 @@ function unitOf(value: unknown, field: string): Unit {
   return value as Unit;
 }
 
+// The lines of a basket composition: products of this producer, each once, in the product's own unit (D4). Used by the
+// catalogue (the basket's usual composition, US1) and by the composition of one delivery date (US8, AC1 and AC6).
+export async function basketLines(
+  repo: Pick<CatalogueRepository, 'findProduct'>,
+  producerId: string,
+  raw: unknown,
+  field: string,
+): Promise<BasketLine[]> {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw invalid('EMPTY_COMPOSITION', 'a basket needs at least one line in its composition');
+  }
+  const seen = new Set<string>();
+  const composition: BasketLine[] = [];
+  for (const [i, item] of raw.entries()) {
+    const productId = text((item as { productId?: unknown })?.productId, `${field}[${i}].productId`);
+    const lineQuantity = quantity((item as { quantity?: unknown })?.quantity, `${field}[${i}].quantity`);
+    if (seen.has(productId)) {
+      throw invalid('DUPLICATE_LINE', `${field}[${i}] repeats a product already in the basket`);
+    }
+    seen.add(productId);
+    const product = await repo.findProduct(productId);
+    if (!product || product.producerId !== producerId) {
+      throw invalid('UNKNOWN_PRODUCT', `${field}[${i}].productId is not a product of this producer`);
+    }
+    if (lineQuantity.unit !== product.unit) {
+      throw invalid('UNIT_MISMATCH', `${field}[${i}].quantity.unit must be ${product.unit}, the unit of the product`);
+    }
+    composition.push({ productId, quantity: lineQuantity });
+  }
+  return composition;
+}
+
 // What the producer sees as its catalogue: the products it produces and the offers it sells.
 export interface CatalogueView {
   products: Product[];
@@ -162,6 +194,8 @@ export class CatalogueService {
   constructor(
     private readonly repo: CatalogueRepository,
     private readonly usage?: OfferUsage,
+    // US8: whether a product is in the composition of some delivery date; such a product cannot be deleted either.
+    private readonly inDateComposition?: (productId: string) => Promise<boolean>,
   ) {}
 
   // ---- reference data -------------------------------------------------------------------------
@@ -322,27 +356,7 @@ export class CatalogueService {
     const description = text(input.description, 'description');
     const photo = photoUrl(input.photoUrl);
     const referencePrice = money(input.referencePrice, 'referencePrice');
-    if (!Array.isArray(input.composition) || input.composition.length === 0) {
-      throw invalid('EMPTY_COMPOSITION', 'a basket needs at least one line in its composition');
-    }
-    const seen = new Set<string>();
-    const composition: BasketLine[] = [];
-    for (const [i, raw] of input.composition.entries()) {
-      const productId = text((raw as { productId?: unknown })?.productId, `composition[${i}].productId`);
-      const lineQuantity = quantity((raw as { quantity?: unknown })?.quantity, `composition[${i}].quantity`);
-      if (seen.has(productId)) {
-        throw invalid('DUPLICATE_LINE', `composition[${i}] repeats a product already in the basket`);
-      }
-      seen.add(productId);
-      const product = await this.repo.findProduct(productId);
-      if (!product || product.producerId !== producerId) {
-        throw invalid('UNKNOWN_PRODUCT', `composition[${i}].productId is not a product of this producer`);
-      }
-      if (lineQuantity.unit !== product.unit) {
-        throw invalid('UNIT_MISMATCH', `composition[${i}].quantity.unit must be ${product.unit}, the unit of the product`);
-      }
-      composition.push({ productId, quantity: lineQuantity });
-    }
+    const composition = await basketLines(this.repo, producerId, input.composition, 'composition');
     return { producerId, name, description, photoUrl: photo, referencePrice, composition };
   }
 
@@ -376,6 +390,9 @@ export class CatalogueService {
     const [offers, baskets] = await Promise.all([this.repo.listSimpleOffers(producerId), this.repo.listBaskets(producerId)]);
     if (offers.some((o) => o.productId === id) || baskets.some((b) => b.composition.some((l) => l.productId === id))) {
       throw new DomainError(409, 'PRODUCT_IN_USE', 'the product is sold in a simple offer or a basket');
+    }
+    if (await this.inDateComposition?.(id)) {
+      throw new DomainError(409, 'PRODUCT_IN_USE', 'the product is in the composition of a basket on a delivery date');
     }
     await this.repo.deleteProduct(id);
   }

@@ -15,6 +15,7 @@ import { sessionToken } from './cookies.js';
 //   with CATALOGUE (or FAIR);
 // - an AMAP's periods, delivery dates, opening (US2), producers (P6) and amounts and balances (US5): its AMAPManagers;
 // - subscribing to a period's offers (US4): the co-producers of the period's AMAP, each only their own;
+// - a farm's basket compositions per delivery date (US8): its FarmMembers with OFFER;
 // - a farm's deliveries (US6): its FarmMembers with DELIVERIES, reading and recording (co-producer names, NFR-04);
 // - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR.
 // Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
@@ -117,6 +118,13 @@ export function accessPolicy(deps: {
   rule('post', '/photos', (a) => a.fairAdministrator || can.anyFarm(a, 'CATALOGUE'));
   rule('post', '/producers/:producerId/period-offers', farm('OFFER'));
   rule('put', '/producers/:producerId/period-offers/:id', farm('OFFER'));
+  // US8: the farm's people with OFFER read, define and publish the composition of a basket on each date (AC6), and read
+  // what was delivered per product to plan production (AC5). A co-producer reads the compositions of their own subscriptions
+  // (GET /subscriptions/:subscriptionId/basket-compositions: the service answers 404 for anyone else's).
+  rule('get', '/producers/:producerId/period-offers/:periodOfferId/basket-compositions', farm('OFFER'));
+  rule('put', '/producers/:producerId/period-offers/:periodOfferId/basket-compositions/:basketId/:deliveryDateId', farm('OFFER'));
+  rule('post', '/producers/:producerId/period-offers/:periodOfferId/basket-compositions/:basketId/:deliveryDateId/publication', farm('OFFER'));
+  rule('get', '/producers/:producerId/subscription-periods/:periodId/delivered-products', farm('OFFER'));
 
   rule('post', '/amaps/:amapId/subscription-periods', managesAmap);
   rule('patch', '/subscription-periods/:id', managesPeriodAmap);

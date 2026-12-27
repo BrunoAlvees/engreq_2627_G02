@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "BasketComposition" ADD COLUMN     "changedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;

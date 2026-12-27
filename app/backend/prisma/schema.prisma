@@ -71,17 +71,18 @@ model ProductType {
 
 // Product = what is produced (potato).
 model Product {
-  id           String        @id
-  producerId   String
-  name         String
-  description  String
-  photoUrl     String
-  typeId       String
-  unit         Unit // base unit; basket lines of this product use it
-  producer     Producer      @relation(fields: [producerId], references: [id])
-  type         ProductType   @relation(fields: [typeId], references: [id])
-  simpleOffers SimpleOffer[]
-  basketLines  BasketLine[]
+  id               String                  @id
+  producerId       String
+  name             String
+  description      String
+  photoUrl         String
+  typeId           String
+  unit             Unit // base unit; basket lines of this product use it
+  producer         Producer                @relation(fields: [producerId], references: [id])
+  type             ProductType             @relation(fields: [typeId], references: [id])
+  simpleOffers     SimpleOffer[]
+  basketLines      BasketLine[]
+  compositionLines BasketCompositionLine[]
 }
 
 // SimpleOffer = one product in one packaging, with a reference price in euro cents.
@@ -102,14 +103,15 @@ model SimpleOffer {
 
 // Basket = composite offer; its composition is a list of lines (Product x quantity, e.g. 2 kg of potato).
 model Basket {
-  id                  String             @id
+  id                  String              @id
   producerId          String
   name                String
   description         String
   photoUrl            String
   referencePriceCents Int
-  producer            Producer           @relation(fields: [producerId], references: [id])
-  composition         BasketLine[]
+  producer            Producer            @relation(fields: [producerId], references: [id])
+  composition         BasketLine[] // the usual composition (US8: used on the dates without their own)
+  compositions        BasketComposition[]
   periodOfferLines    PeriodOfferLine[]
   subscriptionLines   SubscriptionLine[]
 }
@@ -174,12 +176,13 @@ model SubscriptionPeriod {
 
 // A delivery date inside its period; a period cannot have the same date twice (US2, AC3).
 model DeliveryDate {
-  id                String                @id
-  periodId          String
-  date              DateTime              @db.Date
-  period            SubscriptionPeriod    @relation(fields: [periodId], references: [id])
-  lineDates         PeriodOfferLineDate[]
-  subscriptionLines SubscriptionLine[]
+  id                 String                @id
+  periodId           String
+  date               DateTime              @db.Date
+  period             SubscriptionPeriod    @relation(fields: [periodId], references: [id])
+  lineDates          PeriodOfferLineDate[]
+  subscriptionLines  SubscriptionLine[]
+  basketCompositions BasketComposition[]
 
   @@unique([periodId, date])
 }
@@ -370,4 +373,36 @@ model Payment {
   status            String       @default("PAID") // PAID or PENDING (Multibanco reference not paid yet)
   paidAt            DateTime
   subscription      Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+// ---- US8: basket composition on each delivery date ---------------------------------------------------------------
+
+// Domain model D4: a Basket has one BasketComposition per DeliveryDate, made of BasketLines (Product x quantity).
+// Only the dates where the producer defined (or published) a composition have a row; the other dates use the basket's
+// usual composition from the catalogue (BasketLine above, Q-US8-1). publishedAt: when the subscribers were last told;
+// changedAt: when the lines last changed (after publishedAt = changed since the subscribers were told).
+model BasketComposition {
+  id             String                  @id
+  basketId       String
+  deliveryDateId String
+  publishedAt    DateTime?
+  changedAt      DateTime                @default(now())
+  basket         Basket                  @relation(fields: [basketId], references: [id], onDelete: Cascade)
+  deliveryDate   DeliveryDate            @relation(fields: [deliveryDateId], references: [id], onDelete: Cascade)
+  lines          BasketCompositionLine[]
+
+  @@unique([basketId, deliveryDateId])
+}
+
+// A BasketLine of one date's composition (same content as BasketLine: a Product in its base unit).
+model BasketCompositionLine {
+  compositionId String
+  productId     String
+  amount        Decimal           @db.Decimal(12, 3)
+  unit          Unit
+  position      Int               @default(0)
+  composition   BasketComposition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
+  product       Product           @relation(fields: [productId], references: [id])
+
+  @@id([compositionId, productId])
 }

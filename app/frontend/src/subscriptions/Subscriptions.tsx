@@ -6,6 +6,8 @@ import { ApiError } from '../shared/apiError.ts'
 import { api, periodName, type SubscriptionPeriod } from '../subscriptionPeriods/api.ts'
 import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, formatDate, formatMoney } from '../ui'
 import { type PaymentOption, type PaymentSummary, type PeriodOffers, type Subscription, subscriptionsApi } from './api.ts'
+import { compositionsApi, type DateComposition } from '../basketCompositions/api.ts'
+import { formatComposition } from '../basketCompositions/format.ts'
 import { OrderForm } from './OrderForm.tsx'
 import { type Key, messages } from './messages.ts'
 import './subscriptions.css'
@@ -28,6 +30,8 @@ export default function Subscriptions() {
   const [periodId, setPeriodId] = useState('')
   const [offers, setOffers] = useState<PeriodOffers>()
   const [mine, setMine] = useState<Subscription[]>([])
+  // US8, AC4: what each basket brings on each delivery, per subscription.
+  const [compositions, setCompositions] = useState<Record<string, DateComposition[]>>({})
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState<'saved' | 'cancelled' | 'referenceIssued' | { paid: number }>()
   const [paying, setPaying] = useState('')
@@ -92,6 +96,19 @@ export default function Subscriptions() {
     return () => { current = false }
   }, [periodId, refresh])
 
+  useEffect(() => {
+    let current = true
+    const withBaskets = view === 'mine' ? mine.filter((s) => s.lines.some((l) => l.offerKind === 'composite')) : []
+    // One answer that fails only hides that subscription's compositions (the lines and payments stay).
+    Promise.allSettled(withBaskets.map((s) => compositionsApi.ofSubscription(s.id).then((r) => [s.id, r.compositions] as const)))
+      .then((results) => {
+        if (current) setCompositions(Object.fromEntries(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))))
+      })
+    return () => { current = false }
+  }, [mine, view])
+  const compositionOf = (s: Subscription, offerId: string, dateId: string) =>
+    compositions[s.id]?.find((c) => c.basket.id === offerId && c.deliveryDate.id === dateId)
+
   const errorText = (e: unknown) => {
     const k = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
     return k in messages[lang] ? t(k as Key) : t('err_UNKNOWN')
@@ -154,7 +171,12 @@ export default function Subscriptions() {
                       {s.lines.map((l) => (
                         <tr key={key(l.offerId, l.deliveryDateId)}>
                           <td>{formatDate(dateOf(l.deliveryDateId))}</td>
-                          <td>{name(l.offerId)}</td>
+                          <td>
+                            {name(l.offerId)}
+                            {l.offerKind === 'composite' && compositionOf(s, l.offerId, l.deliveryDateId) && (
+                              <div className="sub-hint sub-composition">{formatComposition(compositionOf(s, l.offerId, l.deliveryDateId)!.lines, lang)}</div>
+                            )}
+                          </td>
                           <td className="sub-num">{l.subscribedQuantity}</td>
                           <td className="sub-num">{formatMoney(l.value.cents)}</td>
                         </tr>

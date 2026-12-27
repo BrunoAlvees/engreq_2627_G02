@@ -8,6 +8,7 @@ import { RecordedSubscriptionSource, SubscriptionService, todayInPortugal } from
 import { PaymentService, paidOrPendingIn } from './domain/subscriptionPayment.js';
 import { paymentGatewayFromEnv } from './payments/stripeGateway.js';
 import { PrismaPaymentRepository } from './repositories/prismaPaymentRepository.js';
+import { BasketCompositionService } from './domain/basketComposition.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { DeliveryService } from './domain/delivery.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
@@ -18,6 +19,7 @@ import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory
 import { emailSenderFromEnv } from './notifications/smtpEmailSender.js';
 import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
 import { PrismaSubscriptionRepository } from './repositories/prismaSubscriptionRepository.js';
+import { PrismaBasketCompositionRepository } from './repositories/prismaBasketCompositionRepository.js';
 import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
 import { PrismaPeriodOfferRepository } from './repositories/prismaPeriodOfferRepository.js';
@@ -32,7 +34,9 @@ const periodRepository = new PrismaSubscriptionPeriodRepository(db);
 const supplyRepository = new PrismaSupplyRepository(db);
 const periodOfferRepository = new PrismaPeriodOfferRepository(db);
 // The period offers (US3) say which catalogue offers are in use and cannot be deleted.
-const catalogue = new CatalogueService(catalogueRepository, periodOfferRepository);
+// US8: a product in the composition of some delivery date cannot be deleted either.
+const compositionRepository = new PrismaBasketCompositionRepository(db);
+const catalogue = new CatalogueService(catalogueRepository, periodOfferRepository, (id) => compositionRepository.usesProduct(id));
 // US2 step 5b: the producers to notify are the AMAP's active suppliers (P6), by SMTP (Resend) when SMTP_HOST is set.
 const accessRepository = new PrismaAccessRepository(db);
 const email = emailSenderFromEnv();
@@ -87,9 +91,18 @@ const accounts = new AccountStatementService(periodRepository, subscriptions, ne
 // US7: the management KPIs, calculated from the same subscriptions as US5 (US4).
 const kpis = new ManagementKpiService(periodRepository, subscriptions);
 
-// US6: the producer records the delivered quantities in the subscriptions (PostgreSQL), which K1 (US7) reads.
-const deliveries = new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository);
 
-createApp({ catalogue, periods, periodOffers, supplies, access, photos, accounts, kpis, deliveries, subscriptions: subscriptionService, payments, appUrl: process.env.APP_URL?.trim() || undefined }).listen(port, () => {
+// US8: the composition of each basket on each delivery date, in PostgreSQL; the subscribers are told by email.
+const compositions = new BasketCompositionService(
+  compositionRepository, periodOfferRepository, periodRepository, catalogueRepository, subscriptionRepository, accessRepository,
+  email.sender, todayInPortugal,
+);
+// US6: the producer records the delivered quantities in the subscriptions (PostgreSQL), which K1 (US7) reads; the
+// baskets of that date keep the composition they were delivered with (US8).
+const deliveries = new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository, (p, period, date) =>
+  compositions.keepDelivered(p, period, date),
+);
+
+createApp({ catalogue, periods, periodOffers, supplies, access, photos, accounts, kpis, deliveries, compositions, subscriptions: subscriptionService, payments, appUrl: process.env.APP_URL?.trim() || undefined }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

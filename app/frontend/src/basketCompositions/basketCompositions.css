@@ -1,0 +1,17 @@
+/* US8 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.comp-stack { display: grid; gap: 24px; }
+.comp-pick { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.comp-pick .ui-field { flex: 1; min-width: 220px; }
+.comp-hint { color: var(--muted); margin: 0 0 14px; }
+.comp-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.comp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.comp-form { display: flex; flex-direction: column; gap: 16px; }
+.comp-line { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.comp-line .ui-field:first-child { flex: 2; min-width: 180px; }
+.comp-line .ui-field:nth-child(2) { flex: 1; min-width: 110px; }
+.comp-unit { color: var(--muted); padding-bottom: 12px; min-width: 40px; }
+.comp-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.comp-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+.comp-toast { position: fixed; right: 24px; bottom: 24px; z-index: 30; max-width: min(440px, calc(100vw - 48px)); border-radius: var(--radius); }
+.comp-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
+.comp-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }

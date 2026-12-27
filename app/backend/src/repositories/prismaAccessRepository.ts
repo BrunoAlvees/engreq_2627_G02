@@ -59,6 +59,10 @@ export class PrismaAccessRepository implements AccessRepository {
     const c = await this.db.coProducer.findUnique({ where: { personId_amapId: { personId, amapId } }, include: { person: true } });
     return c ? { id: c.id, name: c.person.name } : undefined;
   }
+  // US8: the address of a co-producer, to tell them the composition of their basket.
+  async coProducerEmail(coProducerId: string) {
+    return (await this.db.coProducer.findUnique({ where: { id: coProducerId }, include: { person: true } }))?.person.email;
+  }
   async addFarmRole(r: FarmRole) {
     return this.db.farmRole.create({ data: r });
   }

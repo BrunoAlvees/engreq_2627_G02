@@ -86,8 +86,8 @@ export interface BasketLine {
 }
 
 // Basket = composite offer. Q1 was answered (professor, 02/12): the content changes on each delivery, so the
-// domain model has one BasketComposition per delivery date. Dates only exist with US2, so for now the lines
-// are stored on the basket itself (ASSUMPTION A1); they already point to a Product.
+// domain model has one BasketComposition per delivery date (US8, domain/basketComposition.ts). The lines stored on
+// the basket itself are its usual composition, used on the dates without their own (US8, Q-US8-1, provisional).
 export interface Basket {
   id: string;
   producerId: string;

@@ -54,6 +54,11 @@ export class InMemoryAccessRepository implements AccessRepository {
     const person = this.people.find((p) => p.id === personId);
     return { id: `${personId}@${amapId}`, name: person?.name ?? '' };
   }
+  // US8: the address of a co-producer (the in-memory id is personId@amapId, see findCoProducer).
+  async coProducerEmail(coProducerId: string) {
+    const c = this.coProducers.find((x) => `${x.personId}@${x.amapId}` === coProducerId);
+    return c && this.people.find((p) => p.id === c.personId)?.email;
+  }
   async addFarmRole(r: FarmRole) {
     this.roles.push({ ...r, permissions: [...r.permissions] });
     return { ...r, permissions: [...r.permissions] };
