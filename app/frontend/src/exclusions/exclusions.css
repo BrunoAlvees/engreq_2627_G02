@@ -1,0 +1,12 @@
+/* US9: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.excl-stack { display: flex; flex-direction: column; gap: 20px; }
+.excl-basket h3 { margin: 0 0 8px; font-size: 18px; }
+.excl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.excl-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.excl-check input { width: 20px; height: 20px; accent-color: var(--green-700); }
+.excl-subs { margin: 0 0 8px 30px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0 16px; }
+.excl-subs legend { color: var(--muted); padding: 0; margin-bottom: 2px; }
+.excl-sub { min-height: 36px; }
+.excl-hint { color: var(--muted); margin: 0; }
+.excl-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
+.excl-note { margin: 2px 0 0; font-size: 0.9em; color: var(--muted); }

@@ -223,7 +223,7 @@ export class BasketCompositionService {
             const offer = await this.catalogue.findSimpleOffer(l.offerId);
             if (offer) await add(date, offer.productId, { amount: offer.packaging.amount * l.deliveredQuantity, unit: offer.packaging.unit });
           } else {
-            for (const bl of await this.linesOn(l.offerId, date.id)) {
+            for (const bl of await this.linesOf(l.offerId, date.id)) {
               await add(date, bl.productId, { amount: bl.quantity.amount * l.deliveredQuantity, unit: bl.quantity.unit });
             }
           }
@@ -251,8 +251,8 @@ export class BasketCompositionService {
     }
   }
 
-  // The lines that apply to a basket on a date: its own composition, or the catalogue one (AC2).
-  private async linesOn(basketId: string, deliveryDateId: string): Promise<BasketLine[]> {
+  // The lines that apply to a basket on a date: its own composition, or the catalogue one (AC2). Also read by US9.
+  async linesOf(basketId: string, deliveryDateId: string): Promise<BasketLine[]> {
     const own = await this.compositions.find(basketId, deliveryDateId);
     if (own) return own.lines;
     return (await this.catalogue.findBasket(basketId))?.composition ?? [];

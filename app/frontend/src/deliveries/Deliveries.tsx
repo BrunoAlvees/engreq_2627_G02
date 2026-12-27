@@ -6,8 +6,12 @@ import { farmsWith } from '../session/api.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, formatDate } from '../ui'
 import { ApiError, type Delivery, type DeliveryLine, type DeliveryList, deliveriesApi } from './api.ts'
+import { type DeliveryExclusions, exclusionsApi } from '../exclusions/api.ts'
+import { formatOwnExclusions } from '../exclusions/format.ts'
+import { messages as exclusionMessages } from '../exclusions/messages.ts'
 import { type Key, messages } from './messages.ts'
 import './deliveries.css'
+import '../exclusions/exclusions.css'
 
 // US6 – Delivery Registration: "Como Produtor quero registar as entregas de produtos, podendo alterar as quantidades
 // face ao subscrito (alterações positivas e negativas)." Look of the TP1 mockups D06 (list of deliveries) and M10
@@ -19,6 +23,7 @@ const lineKey = (l: DeliveryLine) => `${l.subscriptionId}:${l.offerKind}:${l.off
 export default function Deliveries() {
   const { lang } = useLanguage()
   const t = useT(messages)
+  const tx = useT(exclusionMessages)
   const me = useSession()
   const params = new URLSearchParams(location.search)
   const farms = farmsWith(me, 'DELIVERIES')
@@ -28,7 +33,8 @@ export default function Deliveries() {
   const [periods, setPeriods] = useState<SubscriptionPeriod[]>([])
   const [periodId, setPeriodId] = useState(() => params.get('period') ?? '')
   const [list, setList] = useState<DeliveryList>()
-  const [open, setOpen] = useState<{ delivery: Delivery; values: Record<string, string> }>()
+  // US9, AC3: with the delivery, what each co-producer prefers not to receive in their basket and its substitutes.
+  const [open, setOpen] = useState<{ delivery: Delivery; values: Record<string, string>; exclusions: DeliveryExclusions['lines'] }>()
   const [saving, setSaving] = useState(false)
   const [savedDate, setSavedDate] = useState<string>()
   // The error is kept as it came and translated when shown, so it follows a change of language.
@@ -110,16 +116,18 @@ export default function Deliveries() {
   const openDelivery = (dateId: string) => {
     setSavedDate(undefined)
     setError(undefined)
-    deliveriesApi
-      .get(producerId, periodId, dateId)
-      .then((delivery) =>
+    Promise.all([deliveriesApi.get(producerId, periodId, dateId), exclusionsApi.ofDelivery(producerId, periodId, dateId).catch(() => ({ lines: [] }))]) // US9 is extra: never blocks a delivery
+      .then(([delivery, excluded]) =>
         setOpen({
           delivery,
+          exclusions: excluded.lines,
           values: Object.fromEntries(delivery.lines.map((l) => [lineKey(l), String(l.deliveredQuantity ?? l.subscribedQuantity)])),
         }),
       )
       .catch(setError)
   }
+  const excludedOf = (l: DeliveryLine) =>
+    open?.exclusions.find((e) => e.subscriptionId === l.subscriptionId && e.basketId === l.offerId)?.excluded ?? []
   const quantityOf = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined)
   const setValue = (key: string, value: string) => setOpen((o) => o && { ...o, values: { ...o.values, [key]: value } })
   const step = (key: string, by: number) => {
@@ -238,6 +246,9 @@ export default function Deliveries() {
                       <div className="deliv-who">
                         <strong>{l.coProducer.name}</strong>
                         <span className="deliv-pack">{l.name} · {packaging(l)}</span>
+                        {l.offerKind === 'composite' && excludedOf(l).length > 0 && (
+                          <span className="excl-note">{tx('preferNot')}: {formatOwnExclusions(excludedOf(l), (list) => tx('instead', { list }))}</span>
+                        )}
                       </div>
                     </td>
                     <td className="deliv-num">{l.subscribedQuantity}</td>

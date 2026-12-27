@@ -9,6 +9,7 @@ import { PaymentService, paidOrPendingIn } from './domain/subscriptionPayment.js
 import { paymentGatewayFromEnv } from './payments/stripeGateway.js';
 import { PrismaPaymentRepository } from './repositories/prismaPaymentRepository.js';
 import { BasketCompositionService } from './domain/basketComposition.js';
+import { ExclusionService } from './domain/exclusion.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { CoProducerStayService, ProductKpiService } from './domain/managementKpisSprint2.js';
 import { DeliveryService } from './domain/delivery.js';
@@ -22,6 +23,7 @@ import { emailSenderFromEnv } from './notifications/smtpEmailSender.js';
 import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
 import { PrismaSubscriptionRepository } from './repositories/prismaSubscriptionRepository.js';
 import { PrismaBasketCompositionRepository } from './repositories/prismaBasketCompositionRepository.js';
+import { PrismaExclusionRepository } from './repositories/prismaExclusionRepository.js';
 import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
 import { PrismaJoiningRequestRepository } from './repositories/prismaJoiningRequestRepository.js';
 import { JoiningService } from './domain/joiningRequest.js';
@@ -109,6 +111,8 @@ const compositions = new BasketCompositionService(
   compositionRepository, periodOfferRepository, periodRepository, catalogueRepository, subscriptionRepository, accessRepository,
   email.sender, todayInPortugal,
 );
+// US9: the products each co-producer prefers not to receive in a basket, in PostgreSQL.
+const exclusions = new ExclusionService(new PrismaExclusionRepository(db), catalogueRepository, compositions, periodRepository, subscriptionRepository);
 // US6: the producer records the delivered quantities in the subscriptions (PostgreSQL), which K1 (US7) reads; the
 // baskets of that date keep the composition they were delivered with (US8).
 const deliveries = new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository, (p, period, date) =>
@@ -122,6 +126,6 @@ const coProducerStay = new CoProducerStayService(periodRepository, accessReposit
 // US10: what a visitor sees of the active AMAPs (public, read only).
 const publicOffers = new PublicOfferService(periodRepository, supplies, subscriptionService, todayInPortugal);
 
-createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, productKpis, coProducerStay, deliveries, compositions, subscriptions: subscriptionService, payments, publicOffers, appUrl }).listen(port, () => {
+createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, productKpis, coProducerStay, deliveries, compositions, exclusions, subscriptions: subscriptionService, payments, publicOffers, appUrl }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

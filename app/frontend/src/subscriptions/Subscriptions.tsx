@@ -8,6 +8,8 @@ import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Table, 
 import { type PaymentOption, type PaymentSummary, type PeriodOffers, type Subscription, subscriptionsApi } from './api.ts'
 import { compositionsApi, type DateComposition } from '../basketCompositions/api.ts'
 import { formatComposition } from '../basketCompositions/format.ts'
+import { ExclusionsModal } from '../exclusions/ExclusionsModal.tsx'
+import { messages as exclusionMessages } from '../exclusions/messages.ts'
 import { OrderForm } from './OrderForm.tsx'
 import { type Key, messages } from './messages.ts'
 import './subscriptions.css'
@@ -24,6 +26,7 @@ const key = (offerId: string, dateId: string) => `${offerId}|${dateId}`
 export default function Subscriptions() {
   const { lang } = useLanguage()
   const t = useT(messages)
+  const tx = useT(exclusionMessages)
   const me = useSession()
   const view = location.pathname.startsWith('/coproducer/mine') ? 'mine' : 'subscribe'
   const [periods, setPeriods] = useState<(SubscriptionPeriod & { amapName: string })[]>([])
@@ -37,6 +40,8 @@ export default function Subscriptions() {
   const [paying, setPaying] = useState('')
   const [refresh, setRefresh] = useState(0) // reloads after a payment is recorded
   const [error, setError] = useState<unknown>()
+  // US9: the subscription whose "products I prefer not to receive" window is open.
+  const [preferences, setPreferences] = useState<{ subscriptionId: string; farm: string }>()
 
   // The open periods of every AMAP the person is a co-producer of; the latest is chosen.
   useEffect(() => {
@@ -166,7 +171,11 @@ export default function Subscriptions() {
                 return (
                   <Card key={s.id} title={farm?.producer.name ?? '—'}
                     aside={<>{option && <Badge>{t('paymentOf', { option: optionLabel(option, s.payment?.plan.length || undefined) })}</Badge>}{' '}
-                      {farm && <Button variant="link" onClick={() => window.location.assign(`/coproducer#farm-${farm.periodOfferId}`)}>{locked(s) ? t('viewOnly') : t('view')}</Button>}</>}>
+                      {farm && <Button variant="link" onClick={() => window.location.assign(`/coproducer#farm-${farm.periodOfferId}`)}>{locked(s) ? t('viewOnly') : t('view')}</Button>}
+                      {/* US9: valid for every delivery until changed, so it stays open after the first delivery */}
+                      {s.lines.some((l) => l.offerKind === 'composite') && (
+                        <Button variant="link" onClick={() => setPreferences({ subscriptionId: s.id, farm: farm?.producer.name ?? '—' })}>{tx('open')}</Button>
+                      )}</>}>
                     <Table numeric={[2, 3]} columns={[t('colDate'), t('product'), t('colQuantity'), t('colValue')]}>
                       {s.lines.map((l) => (
                         <tr key={key(l.offerId, l.deliveryDateId)}>
@@ -195,6 +204,8 @@ export default function Subscriptions() {
           )
         )}
       </div>
+
+      {preferences && <ExclusionsModal subscriptionId={preferences.subscriptionId} farm={preferences.farm} onClose={() => setPreferences(undefined)} />}
 
       {toast && (
         <div className="sub-toast">

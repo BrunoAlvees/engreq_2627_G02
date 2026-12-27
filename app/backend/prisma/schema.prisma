@@ -83,6 +83,8 @@ model Product {
   simpleOffers     SimpleOffer[]
   basketLines      BasketLine[]
   compositionLines BasketCompositionLine[]
+  exclusions       Exclusion[]
+  substituteIn     ExclusionSubstitute[]
 }
 
 // SimpleOffer = one product in one packaging, with a reference price in euro cents.
@@ -112,6 +114,7 @@ model Basket {
   producer            Producer            @relation(fields: [producerId], references: [id])
   composition         BasketLine[] // the usual composition (US8: used on the dates without their own)
   compositions        BasketComposition[]
+  exclusions          Exclusion[]
   periodOfferLines    PeriodOfferLine[]
   subscriptionLines   SubscriptionLine[]
 }
@@ -335,6 +338,7 @@ model CoProducer {
   person        Person         @relation(fields: [personId], references: [id])
   amap          AMAP           @relation(fields: [amapId], references: [id])
   subscriptions Subscription[]
+  exclusions    Exclusion[]
 
   @@unique([personId, amapId])
 }
@@ -491,4 +495,36 @@ model BasketCompositionLine {
   product       Product           @relation(fields: [productId], references: [id])
 
   @@id([compositionId, productId])
+}
+
+// ---- US9: products a co-producer prefers not to receive in a basket, and their substitutes -----------------
+
+// Exclusion (TP1 glossary, FR-19): a product of the basket's farm that a co-producer prefers not to receive in that
+// basket, valid for every delivery until changed (Q-US9-1, provisional). No reason is stored, so no health data is
+// kept (Q-US9-4, NFR-06). Deleting the basket, the product or the co-producer removes it.
+model Exclusion {
+  id           String                @id
+  coProducerId String
+  basketId     String
+  productId    String
+  position     Int                   @default(0)
+  coProducer   CoProducer            @relation(fields: [coProducerId], references: [id], onDelete: Cascade)
+  basket       Basket                @relation(fields: [basketId], references: [id], onDelete: Cascade)
+  product      Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  substitutes  ExclusionSubstitute[]
+
+  @@unique([coProducerId, basketId, productId])
+  @@index([basketId]) // the farm reads the exclusions of a basket (AC3, AC4)
+}
+
+// A product of the same farm that may be given instead of the excluded one (Q-US9-3, provisional).
+model ExclusionSubstitute {
+  exclusionId String
+  productId   String
+  position    Int       @default(0)
+  exclusion   Exclusion @relation(fields: [exclusionId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([exclusionId, productId])
+  @@index([productId])
 }

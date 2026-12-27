@@ -9,8 +9,12 @@ import { type AMAP, api as periodsApi, periodName, type SubscriptionPeriod, week
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, formatDate } from '../ui'
 import { ApiError, compositionsApi, type DateComposition, type DeliveredProduct, type Notification } from './api.ts'
 import { formatComposition, formatQuantity, unitName } from './format.ts'
+import { exclusionsApi, type OfferExclusions } from '../exclusions/api.ts'
+import { formatExcluded } from '../exclusions/format.ts'
+import { messages as exclusionMessages } from '../exclusions/messages.ts'
 import { type Key, messages } from './messages.ts'
 import './basketCompositions.css'
+import '../exclusions/exclusions.css'
 
 // US8 – basket composition on each delivery: "Como Produtor quero definir a composição de um cabaz (...) a sua
 // composição pode alterar em cada entrega." No TP1 mockup has this screen; it follows the look of D05/D06 (tables and
@@ -26,6 +30,7 @@ const amountOf = (value: string) => {
 export default function BasketCompositions() {
   const { lang } = useLanguage()
   const t = useT(messages)
+  const tx = useT(exclusionMessages)
   const me = useSession()
   const farms = farmsWith(me, 'OFFER')
   const [producerId, setProducerId] = useState(() => (farms.length === 1 ? farms[0].id : ''))
@@ -37,6 +42,8 @@ export default function BasketCompositions() {
   const [compositions, setCompositions] = useState<DateComposition[]>([])
   const [delivered, setDelivered] = useState<DeliveredProduct[]>([])
   const [products, setProducts] = useState<Product[]>([])
+  // US9 (AC3, AC4): what the subscribers prefer not to receive, per basket and date.
+  const [exclusions, setExclusions] = useState<OfferExclusions>()
   const [editing, setEditing] = useState<Editing>()
   const [busy, setBusy] = useState('')
   const [done, setDone] = useState<{ saved: string } | { notifications: Notification[] }>()
@@ -78,9 +85,12 @@ export default function BasketCompositions() {
   const load = async (producer: string, period: string, isCurrent: () => boolean = () => true) => {
     const [offers, done] = await Promise.all([offersApi.list(producer, period), compositionsApi.delivered(producer, period)])
     const mine = offers[0] ?? null
-    const list = mine ? (await compositionsApi.list(producer, mine.id)).compositions : []
+    const [list, excluded] = mine
+      ? await Promise.all([compositionsApi.list(producer, mine.id).then((r) => r.compositions), exclusionsApi.ofPeriodOffer(producer, mine.id).catch(() => undefined)]) // US9 is extra: if it fails, the compositions still show
+      : [[], undefined]
     if (!isCurrent()) return
     setOffer(mine)
+    setExclusions(excluded)
     setDelivered(done.products)
     setCompositions(list)
   }
@@ -133,6 +143,15 @@ export default function BasketCompositions() {
       .finally(() => setBusy(''))
   }
 
+  // US9, AC3: the subscribers of that date who prefer not to receive a product of its composition.
+  const excludedOn = (c: DateComposition) =>
+    exclusions?.baskets.find((b) => b.basket.id === c.basket.id)?.dates.find((d) => d.deliveryDateId === c.deliveryDate.id)?.excluded ?? []
+  // US9, AC3 while editing: the products being chosen that a subscriber of that date prefers not to receive.
+  const editingExcluded = !editing ? [] : (exclusions?.baskets.find((b) => b.basket.id === editing.composition.basket.id)
+    ?.dates.find((d) => d.deliveryDateId === editing.composition.deliveryDate.id)?.subscribersExclusions ?? [])
+    .filter((e) => editing.lines.some((l) => l.productId === e.product.id))
+  const counts = exclusions?.baskets.flatMap((b) => b.counts.map((n) => ({ basket: b.basket, ...n }))) ?? []
+
   const status = (c: DateComposition) =>
     c.delivered ? <Badge>{t('delivered')}</Badge>
       : c.changedSincePublication ? <Badge tone="warning">{t('changedSincePublication')}</Badge>
@@ -157,13 +176,13 @@ export default function BasketCompositions() {
         <Card>
           <div className="comp-pick">
             {farms.length > 1 && (
-              <SelectField label={t('farm')} value={producerId} onChange={(e) => { setProducerId(e.target.value); setAmaps([]); setAmapId(''); setPeriods([]); setPeriodId(''); setOffer(undefined); setProducts([]); setCompositions([]); setDelivered([]); setEditing(undefined); setDone(undefined) }}>
+              <SelectField label={t('farm')} value={producerId} onChange={(e) => { setProducerId(e.target.value); setAmaps([]); setAmapId(''); setPeriods([]); setPeriodId(''); setOffer(undefined); setProducts([]); setCompositions([]); setExclusions(undefined); setDelivered([]); setEditing(undefined); setDone(undefined) }}>
                 <option value="">{t('chooseFarm')}</option>
                 {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </SelectField>
             )}
             {amaps.length > 1 && (
-              <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriods([]); setPeriodId(''); setOffer(undefined); setCompositions([]); setDelivered([]); setDone(undefined) }}>
+              <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriods([]); setPeriodId(''); setOffer(undefined); setCompositions([]); setExclusions(undefined); setDelivered([]); setDone(undefined) }}>
                 <option value="">{t('chooseAmap')}</option>
                 {amaps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </SelectField>
@@ -198,7 +217,12 @@ export default function BasketCompositions() {
                     <tr key={key}>
                       <td>{dateLabel(c.deliveryDate.date)}</td>
                       <td>{c.basket.name}</td>
-                      <td>{formatComposition(c.lines, lang)}</td>
+                      <td>
+                        {formatComposition(c.lines, lang)}
+                        {excludedOn(c).length > 0 && (
+                          <p className="excl-note">{tx('preferNot')}: {formatExcluded(excludedOn(c), (list) => tx('instead', { list }))}</p>
+                        )}
+                      </td>
                       <td>{status(c)}</td>
                       <td>
                         {!c.delivered && (
@@ -213,6 +237,23 @@ export default function BasketCompositions() {
                     </tr>
                   )
                 })}
+              </Table>
+            )}
+          </Card>
+        )}
+
+        {offer && compositions.length > 0 && (
+          <Card title={tx('excludedTitle')}>
+            <p className="comp-hint">{tx('excludedHint')}</p>
+            {counts.length === 0 ? <p className="comp-hint">{tx('noExcluded')}</p> : (
+              <Table numeric={[2]} columns={[tx('colBasket'), tx('colProduct'), tx('colCount')]}>
+                {counts.map((n) => (
+                  <tr key={`${n.basket.id}|${n.product.id}`}>
+                    <td>{n.basket.name}</td>
+                    <td>{n.product.name}</td>
+                    <td className="comp-num">{n.coProducers}</td>
+                  </tr>
+                ))}
               </Table>
             )}
           </Card>
@@ -263,6 +304,9 @@ export default function BasketCompositions() {
             <div>
               <Button type="button" variant="link" onClick={() => setEditing((e) => e && { ...e, lines: [...e.lines, { productId: '', amount: '' }] })}>{t('addLine')}</Button>
             </div>
+            {editingExcluded.length > 0 && (
+              <p className="excl-note">{tx('editWarning', { list: formatExcluded(editingExcluded, (list) => tx('instead', { list })) })}</p>
+            )}
             {!valid && <p className="ui-field-error">{t('invalidLines')}</p>}
             <div className="comp-foot">
               <span />

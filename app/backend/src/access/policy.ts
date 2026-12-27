@@ -18,6 +18,8 @@ import { sessionToken } from './cookies.js';
 // - an AMAP's periods, delivery dates, opening (US2), producers (P6) and amounts and balances (US5): its AMAPManagers;
 // - subscribing to a period's offers (US4): the co-producers of the period's AMAP, each only their own;
 // - a farm's basket compositions per delivery date (US8): its FarmMembers with OFFER;
+// - a co-producer's exclusions of products in a basket (US9): the co-producer (own subscriptions only) and the farm that
+//   delivers the basket (OFFER for the composition view, DELIVERIES for the delivery view); no one else, not even the AMAP's managers (NFR-06);
 // - a farm's deliveries (US6): its FarmMembers with DELIVERIES, reading and recording (co-producer names, NFR-04);
 // - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP linked to the farm (T7: also by an
 //   invitation not answered yet), or FAIR;
@@ -202,6 +204,15 @@ export function accessPolicy(deps: {
   rule('delete', '/amaps/:amapId/producers/:producerId', managesAmap);
   rule('put', '/producers/:producerId/amaps/:amapId', farm('MEMBERS'));
   rule('delete', '/producers/:producerId/amaps/:amapId', farm('MEMBERS'));
+
+  // US9 (AC5): a co-producer's exclusions are seen only by them and by the farm that delivers the basket. The co-producer
+  // reads and sets those of their own subscriptions (the service answers 404 for anyone else's); the farm's people with
+  // OFFER read them while defining the compositions (US8), those with DELIVERIES while delivering (US6).
+  rule('get', '/subscriptions/:subscriptionId/exclusions', (a) => a.coProducerAmapIds.length > 0);
+  rule('put', '/subscriptions/:subscriptionId/exclusions/:basketId', (a) => a.coProducerAmapIds.length > 0);
+  rule('delete', '/subscriptions/:subscriptionId/exclusions/:basketId', (a) => a.coProducerAmapIds.length > 0);
+  rule('get', '/producers/:producerId/period-offers/:periodOfferId/exclusions', farm('OFFER'));
+  rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId/exclusions', farm('DELIVERIES'));
 
   // 3. Changes without a rule are refused (the public ones above excepted).
   router.use((req: Request, _res: Response, next: NextFunction) => {
