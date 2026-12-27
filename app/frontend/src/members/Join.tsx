@@ -6,11 +6,13 @@ import { ApiError } from '../shared/apiError.ts'
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, Table } from '../ui'
 import { type AMAP, type JoiningRequest, lisbonDay, membersApi } from './api.ts'
 import { type Key, messages } from './messages.ts'
+import { amapToJoin, joinIntent } from '../visitors/links.ts'
 import './members.css'
 
 // Task T7: a signed-in person finds an AMAP and asks to join it, accepting its terms (AC2), and follows their
 // requests (AC5). It is the first screen of a person without any AMAP (AC8), instead of an empty page.
-// The public page of the AMAPs by region (US10) will link here ("Quero aderir").
+// US10 (AC7): "Quero aderir" on the public page links here with ?join=<AMAP id>; once signed in (or with a new account),
+// the request for that AMAP opens, ready to send.
 export default function Join(props: { memberOf: { id: string }[] }) {
   const { lang } = useLanguage()
   const t = useT(messages)
@@ -21,9 +23,18 @@ export default function Join(props: { memberOf: { id: string }[] }) {
   const [toast, setToast] = useState<string>()
   const [error, setError] = useState<unknown>()
 
-  const load = () => Promise.all([membersApi.amaps(), membersApi.myRequests()]).then(([a, r]) => { setAmaps(a); setRequests(r) })
+  const load = () => Promise.all([membersApi.amaps(), membersApi.myRequests()]).then(([a, r]) => { setAmaps(a); setRequests(r); return { a, r } })
   useEffect(() => {
-    load().catch(setError)
+    const wanted = amapToJoin(window.location.search)
+    if (wanted) window.history.replaceState(null, '', '/join') // a reload does not open it again
+    load()
+      .then(({ a, r }) => {
+        const intent = joinIntent(wanted, a, r, props.memberOf)
+        if (intent && 'open' in intent) setAsking(a.find((x) => x.id === intent.open))
+        else if (intent) setToast(t(intent.notice))
+      })
+      .catch(setError)
+    // only once, when the screen opens (with ?join= from the public page)
   }, [])
 
   const errorText = (e: unknown) => {
@@ -46,7 +57,9 @@ export default function Join(props: { memberOf: { id: string }[] }) {
       <PageHeader eyebrow={t('joinKicker')} title={t('joinTitle')} actions={<LanguageSwitch />} />
       <div className="members-stack">
         {props.memberOf.length === 0 && <Notice>{t('noAmapYet')}</Notice>}
-        <p className="members-hint">{t('joinIntro')}</p>
+        <p className="members-hint">{t('joinIntro')}{' '}
+          <Button variant="link" onClick={() => window.location.assign('/amaps')}>{t('seePublicOffer')}</Button>
+        </p>
         {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}
         {toast && <Notice>{toast}</Notice>}
         <Card title={t('amaps')}>

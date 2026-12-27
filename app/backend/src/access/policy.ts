@@ -8,7 +8,8 @@ import { sessionToken } from './cookies.js';
 // Task T6: who may call what. All the rules are here, in one table, so the report's activity diagrams (authorisations)
 // and the code say the same thing. Rules (TP1 NFR-04):
 // - without a session only the health check, login, creating an account and the password link work (T7)
-//   (401 UNAUTHENTICATED);
+//   (401 UNAUTHENTICATED), and reading the public offer of the active AMAPs under /public and the uploaded photos
+//   (US10; GET only, a change there has no rule and is refused);
 // - reading needs a session; Sprint 1 does not hide data between signed-in people yet (backlog: NFR-04 in full),
 //   except what each person owes or is owed (US5): only the AMAP's managers read it;
 // - creating AMAPs and farms: the FAIR administrator;
@@ -50,6 +51,12 @@ const forbidden = () => new DomainError(403, 'FORBIDDEN', 'You are not allowed t
 // Changes anyone may make without a session: sign in (T6), create an account, ask for and use a password link (T7).
 const PUBLIC_POSTS = ['/sessions', '/people', '/password-reset-requests', '/password-resets'];
 const publicChange = (req: Request) => req.method === 'POST' && PUBLIC_POSTS.includes(req.path);
+// US10 (AC1, AC3, AC5): a visitor reads the active AMAPs and their offer under /public, and the uploaded photos of the
+// products, baskets and farms they show (/photos/<id>: random ids, catalogue images only; open decision for the
+// owner). Reading only.
+const publicRead = (req: Request) =>
+  (req.method === 'GET' || req.method === 'HEAD') &&
+  (req.path === '/public' || req.path.startsWith('/public/') || /^\/photos\/[^/]+$/.test(req.path));
 const param = (req: Request, name: string) => String(req.params[name] ?? '');
 
 export function accessPolicy(deps: {
@@ -102,7 +109,7 @@ export function accessPolicy(deps: {
   // 1. Who is calling: the session cookie gives the actor; without it, only the public routes.
   router.use(async (req: Request, _res: Response, next: NextFunction) => {
     req.actor = await deps.authenticator.actorFor(sessionToken(req));
-    const isPublic = req.path === '/health' || req.path.startsWith('/health/') || publicChange(req);
+    const isPublic = req.path === '/health' || req.path.startsWith('/health/') || publicChange(req) || publicRead(req);
     if (!req.actor && !isPublic) throw new DomainError(401, 'UNAUTHENTICATED', 'Sign in first');
     next();
   });
@@ -117,6 +124,7 @@ export function accessPolicy(deps: {
 
   rule('delete', '/sessions/current', () => true);
   rule('post', '/amaps', admin);
+  rule('put', '/amaps/:amapId/region', admin); // US10: the region of an AMAP
   rule('post', '/producers', admin);
   rule('patch', '/producers/:producerId', farmContact);
 

@@ -25,6 +25,8 @@ import { JoiningService } from './domain/joiningRequest.js';
 import { joiningRouter } from './routes/joining.js';
 import { PeopleService } from './domain/people.js';
 import { peopleRouter } from './routes/people.js';
+import { PublicOfferService } from './domain/publicOffer.js';
+import { publicOfferRouter } from './routes/publicOffers.js';
 import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
 import { InMemoryCatalogueRepository } from './repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from './repositories/inMemoryPeriodOfferRepository.js';
@@ -70,6 +72,7 @@ export function createApp(
     authenticator?: Authenticator;
     joining?: JoiningService; // T7: joining requests
     people?: PeopleService; // T7: AMAP managers, a farm's people and roles
+    publicOffers?: PublicOfferService; // US10: what a visitor sees
   } = {},
 ) {
   // The in-memory repositories are shared, so that US3 (period offers) sees the catalogue of US1, the periods of US2
@@ -131,6 +134,8 @@ export function createApp(
   const deliveries =
     options.deliveries ??
     new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository, (p, period, date) => compositions.keepDelivered(p, period, date));
+  // US10: the visitor's view reads the periods (US2), the farms that supply each AMAP (P6) and the offers (US3, US4).
+  const publicOffers = options.publicOffers ?? new PublicOfferService(periodRepository, supplies, subscriptionService, todayInPortugal);
   const app = express();
   app.use(express.json());
   // Every /api call goes through the access rules first (src/access/policy.ts).
@@ -139,6 +144,7 @@ export function createApp(
   app.use('/api', joiningRouter(access, joining));
   app.use('/api', peopleRouter(people));
   app.use('/api/health', healthRouter);
+  app.use('/api', publicOfferRouter(publicOffers));
   app.use('/api', catalogueRouter(catalogue));
   app.use('/api', photoRouter(photos));
   app.use('/api', subscriptionPeriodRouter(periods));

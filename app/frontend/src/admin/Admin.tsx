@@ -6,7 +6,8 @@ import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { type AMAP, api, periodName, type Producer, type SubscriptionPeriod, type SupplyStatus } from '../subscriptionPeriods/api.ts'
-import { AppShell, Badge, Button, Modal, Notice, PageHeader, TextField } from '../ui'
+import { AppShell, Badge, Button, Modal, Notice, PageHeader, SelectField, TextField } from '../ui'
+import { isRegion, REGIONS, regionName } from '../visitors/regions.ts'
 import { farmApi } from '../farm/api.ts'
 import { membersApi, type PersonRef } from '../members/api.ts'
 import { type Key, messages } from './messages.ts'
@@ -19,6 +20,7 @@ type Dialog =
   | { kind: 'farm'; farm?: FarmCard }
   | { kind: 'manager'; amap: AMAP } // T7 AC10
   | { kind: 'farmPerson'; farm: Producer } // T7 AC11
+  | { kind: 'region'; amap: AMAP } // US10
 
 // Task T6: the FAIR administrator's screen. FAIR creates the AMAPs and the farms (persona walkthrough 09/12).
 // Redesigned on 09/12 (Bruno): AMAPs and farms as cards with what matters at a glance (farms and periods of each
@@ -106,8 +108,21 @@ export default function Admin() {
     e.preventDefault()
     const form = e.currentTarget
     const person = personOf(form)
-    void createThenName(() => api.createAmap(field(form, 'name')), (amap) => membersApi.addManager(amap.id, person), (amap) => ({ kind: 'manager', amap }))
+    const region = field(form, 'region')
+    void createThenName(() => api.createAmap(field(form, 'name'), isRegion(region) ? region : undefined), (amap) => membersApi.addManager(amap.id, person), (amap) => ({ kind: 'manager', amap }))
   }
+  // US10: the region of an AMAP (its delivery place's district), so visitors find it by region.
+  const onRegion = (e: FormEvent<HTMLFormElement>, amap: AMAP) => {
+    e.preventDefault()
+    const region = field(e.currentTarget, 'region')
+    void run(() => api.setAmapRegion(amap.id, isRegion(region) ? region : null))
+  }
+  const regionField = (value?: string | null) => (
+    <SelectField label={t('region')} name="region" defaultValue={value ?? ''}>
+      <option value="">{t('noRegion')}</option>
+      {REGIONS.map((r) => <option key={r} value={r}>{regionName(r, lang)}</option>)}
+    </SelectField>
+  )
   const onFarm = (e: FormEvent<HTMLFormElement>, farm?: FarmCard) => {
     e.preventDefault()
     const form = e.currentTarget
@@ -187,6 +202,12 @@ export default function Admin() {
                     <small>
                       {t('activeFarms', { n: a.activeFarms })} · {t('periodsCount', { n: a.periods.length })}
                     </small>
+                    <small className={a.region ? undefined : 'admin-missing'}>
+                      {t('regionOf', { region: a.region ? regionName(a.region, lang) : t('noRegion') })}{' '}
+                      <Button variant="link" aria-label={t('changeRegionOf', { name: a.name })} onClick={() => setDialog({ kind: 'region', amap: a })}>
+                        {t('changeRegion')}
+                      </Button>
+                    </small>
                     <small className={a.managers.length === 0 ? 'admin-missing' : undefined}>
                       {t('managers', { names: names(a.managers, t('noManager')) })}
                     </small>
@@ -264,10 +285,25 @@ export default function Admin() {
         <Modal title={t('newAmapTitle')} hint={t('amapsHint')} closeLabel={t('close')} onClose={() => setDialog(null)}>
           <form className="ui-form" onSubmit={onAmap}>
             <TextField label={t('amapName')} name="name" required />
+            {regionField()}
             <h3 className="admin-subtitle">{t('firstManager')}</h3>
             {personFields}
             <div className="ui-actions">
               <Button type="submit">{t('addAmap')}</Button>
+              <Button type="button" variant="secondary" onClick={() => setDialog(null)}>
+                {t('cancel')}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {dialog?.kind === 'region' && (
+        <Modal title={t('regionTitle', { name: dialog.amap.name })} hint={t('regionHint')} closeLabel={t('close')} onClose={() => setDialog(null)}>
+          <form className="ui-form" onSubmit={(e) => onRegion(e, dialog.amap)}>
+            {regionField(dialog.amap.region)}
+            <div className="ui-actions">
+              <Button type="submit">{t('save')}</Button>
               <Button type="button" variant="secondary" onClick={() => setDialog(null)}>
                 {t('cancel')}
               </Button>

@@ -129,10 +129,36 @@ model BasketLine {
 
 // ---- US2: subscription period ----------------------------------------------------------------
 
+// US10 (Q-US10-1, provisional): the region of an AMAP is the district (or autonomous region) of its delivery place.
+// Domain model proposal (Bruno owns the model): AMAP.region, a Region.
+enum Region {
+  AVEIRO
+  BEJA
+  BRAGA
+  BRAGANCA
+  CASTELO_BRANCO
+  COIMBRA
+  EVORA
+  FARO
+  GUARDA
+  LEIRIA
+  LISBOA
+  PORTALEGRE
+  PORTO
+  SANTAREM
+  SETUBAL
+  VIANA_DO_CASTELO
+  VILA_REAL
+  VISEU
+  ACORES
+  MADEIRA
+}
+
 // An AMAP using the platform (multi-AMAP, NFR-22). Minimal until T6 (authentication and roles).
 model AMAP {
   id                  String               @id
   name                String
+  region              Region? // US10: null until the FAIR administrator sets it (AMAPs created before US10)
   subscriptionPeriods SubscriptionPeriod[]
   supplies            Supply[]
   managers            AMAPManager[]

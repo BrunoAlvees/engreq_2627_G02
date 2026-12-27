@@ -1,4 +1,5 @@
 import type { CalendarDate, DateRange } from '../domain/calendarDate.js';
+import type { Region } from '../domain/region.js';
 import {
   type AMAP,
   type DeliveryDate,
@@ -22,6 +23,12 @@ export class InMemorySubscriptionPeriodRepository implements SubscriptionPeriodR
   }
   async listAmaps() {
     return [...this.amaps].sort((a, b) => a.name.localeCompare(b.name));
+  }
+  async setAmapRegion(id: string, region: Region | null) {
+    const amap = this.amaps.find((a) => a.id === id);
+    if (!amap) return false;
+    amap.region = region;
+    return true;
   }
 
   async addPeriod(p: SubscriptionPeriod) {
