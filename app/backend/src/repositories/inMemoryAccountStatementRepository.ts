@@ -1,6 +1,6 @@
 import type { AccountStatementRepository, PeriodCalculation } from '../domain/accountStatement.js';
 
-// In-memory storage of the US5 calculations (tests; production until US4 is in main, story file A6).
+// In-memory storage of the US5 calculations (tests; production uses PostgreSQL since Sprint 2, backlog B-07).
 export class InMemoryAccountStatementRepository implements AccountStatementRepository {
   private calculations = new Map<string, PeriodCalculation>();
 

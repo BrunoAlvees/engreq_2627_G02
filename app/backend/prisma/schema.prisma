@@ -53,6 +53,7 @@ model Producer {
   periodOffers PeriodOffer[]
   farmRoles    FarmRole[]
   farmMembers  FarmMember[]
+  amapPayments AMAPPayment[]
 }
 
 model ProductFamily {
@@ -204,16 +205,18 @@ enum SubscriptionPeriodStatus {
 
 // Start and end are calendar days (DATE, no time); the length is not stored (proposal P3).
 model SubscriptionPeriod {
-  id            String                   @id
-  amapId        String
-  startDate     DateTime                 @db.Date
-  endDate       DateTime                 @db.Date
-  status        SubscriptionPeriodStatus @default(DRAFT)
+  id                   String                   @id
+  amapId               String
+  startDate            DateTime                 @db.Date
+  endDate              DateTime                 @db.Date
+  status               SubscriptionPeriodStatus @default(DRAFT)
   // FR-17 (Bruno, 10/12): last day to subscribe, change or cancel (US4); before the first delivery. Optional.
-  subscriptionDeadline DateTime?         @db.Date
-  amap          AMAP                     @relation(fields: [amapId], references: [id])
-  deliveryDates DeliveryDate[]
-  periodOffers  PeriodOffer[]
+  subscriptionDeadline DateTime?                @db.Date
+  amap                 AMAP                     @relation(fields: [amapId], references: [id])
+  deliveryDates        DeliveryDate[]
+  periodOffers         PeriodOffer[]
+  amapPayments         AMAPPayment[]
+  calculation          PeriodCalculation?
 }
 
 // A delivery date inside its period; a period cannot have the same date twice (US2, AC3).
@@ -339,6 +342,7 @@ model CoProducer {
   amap          AMAP           @relation(fields: [amapId], references: [id])
   subscriptions Subscription[]
   exclusions    Exclusion[]
+  amapPayments  AMAPPayment[]
 
   @@unique([personId, amapId])
 }
@@ -527,4 +531,57 @@ model ExclusionSubstitute {
 
   @@id([exclusionId, productId])
   @@index([productId])
+}
+
+// ---- US5 Sprint 2: account aggregation, with the AMAP as intermediary (brief v2) -------------------------------
+
+// A payment that goes through the AMAP (proposal for the domain model, story file us5-account-aggregation.md):
+// a co-producer pays the AMAP (coProducerId set) or the AMAP pays a producer (producerId set), never both.
+// Recorded by the AMAP management for one subscription period; it is not the Payment of a Subscription (D16).
+model AMAPPayment {
+  id           String             @id
+  periodId     String
+  coProducerId String?
+  producerId   String?
+  amountCents  Int
+  method       String // CASH, MB_WAY or BANK_TRANSFER (same means as a payment recorded in US4)
+  paidAt       DateTime
+  createdAt    DateTime           @default(now())
+  period       SubscriptionPeriod @relation(fields: [periodId], references: [id])
+  // A payment is a financial record: the co-producer or producer cannot be deleted while it exists (Restrict).
+  // The migration also checks in SQL that exactly one of the two is set and that the amount is above 0.
+  coProducer   CoProducer?        @relation(fields: [coProducerId], references: [id], onDelete: Restrict)
+  producer     Producer?          @relation(fields: [producerId], references: [id], onDelete: Restrict)
+
+  @@index([periodId])
+}
+
+// One calculation of one period (US5 AC9: a new one replaces it), with its statements (backlog B-07: stored, so a
+// restart of the server no longer loses them) and the number of payments with and without aggregation (AC14).
+model PeriodCalculation {
+  periodId                   String             @id
+  calculatedAt               DateTime
+  paymentsWithAggregation    Int                @default(0)
+  paymentsWithoutAggregation Int                @default(0)
+  period                     SubscriptionPeriod @relation(fields: [periodId], references: [id])
+  statements                 AccountStatement[]
+}
+
+// Domain model D10, D13: the statement of one holder in one period. holderKind CO_PRODUCER or PRODUCER (D13), or
+// AMAP: the AMAP's own account with aggregation (collected, paid to producers, money held), a proposal to extend D13.
+// The holder's id and name are copied, as they were at the calculation.
+model AccountStatement {
+  id                   String            @id
+  periodId             String
+  holderKind           String
+  holderId             String
+  holderName           String
+  previousBalanceCents Int
+  periodAmountCents    Int
+  paymentsCents        Int
+  balanceCents         Int
+  position             Int
+  calculation          PeriodCalculation @relation(fields: [periodId], references: [periodId], onDelete: Cascade)
+
+  @@index([periodId])
 }

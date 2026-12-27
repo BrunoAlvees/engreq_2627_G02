@@ -30,6 +30,7 @@ import { peopleRouter } from './routes/people.js';
 import { PublicOfferService } from './domain/publicOffer.js';
 import { publicOfferRouter } from './routes/publicOffers.js';
 import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
+import { InMemoryAMAPPaymentRepository } from './repositories/inMemoryAMAPPaymentRepository.js';
 import { InMemoryCatalogueRepository } from './repositories/inMemoryCatalogueRepository.js';
 import { InMemoryPeriodOfferRepository } from './repositories/inMemoryPeriodOfferRepository.js';
 import { InMemoryPhotoRepository } from './repositories/inMemoryPhotoRepository.js';
@@ -120,7 +121,7 @@ export function createApp(
     options.payments ?? new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, paymentsOff, catalogueRepository, periodRepository);
   const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
   const accounts =
-    options.accounts ?? new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository());
+    options.accounts ?? new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository(), new InMemoryAMAPPaymentRepository());
   const kpis = options.kpis ?? new ManagementKpiService(periodRepository, subscriptions);
   // US8: the composition of each basket on each delivery date; its subscribers (US4) are told by email.
   const compositions =
