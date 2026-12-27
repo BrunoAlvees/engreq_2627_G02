@@ -3,3 +3,5 @@
 .login .ui-card { width: min(420px, 100%); }
 .login-brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-title); font-size: 28px; font-weight: 700; color: var(--green-900); }
 .login-hint { color: var(--muted); margin: 0; }
+/* Task T7: links to create an account and to ask for a new password, under the form. */
+.login-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 16px; color: var(--muted); }

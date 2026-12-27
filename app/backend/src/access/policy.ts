@@ -7,7 +7,8 @@ import { sessionToken } from './cookies.js';
 
 // Task T6: who may call what. All the rules are here, in one table, so the report's activity diagrams (authorisations)
 // and the code say the same thing. Rules (TP1 NFR-04):
-// - without a session only the health check and login work (401 UNAUTHENTICATED);
+// - without a session only the health check, login, creating an account and the password link work (T7)
+//   (401 UNAUTHENTICATED);
 // - reading needs a session; Sprint 1 does not hide data between signed-in people yet (backlog: NFR-04 in full),
 //   except what each person owes or is owed (US5): only the AMAP's managers read it;
 // - creating AMAPs and farms: the FAIR administrator;
@@ -17,7 +18,15 @@ import { sessionToken } from './cookies.js';
 // - subscribing to a period's offers (US4): the co-producers of the period's AMAP, each only their own;
 // - a farm's basket compositions per delivery date (US8): its FarmMembers with OFFER;
 // - a farm's deliveries (US6): its FarmMembers with DELIVERIES, reading and recording (co-producer names, NFR-04);
-// - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR.
+// - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP linked to the farm (T7: also by an
+//   invitation not answered yet), or FAIR;
+// - T7: any signed-in person asks to join an AMAP and reads their own requests; the AMAP's managers read its
+//   requests and co-producers (personal data, NFR-04), decide the requests and record who left;
+// - T7: an AMAP's managers (read and name): FAIR (the first one, AC10) or its managers (AC12);
+// - T7: a farm's people: FAIR reads them and names the first one (AC11); its people with MEMBERS read, add, change
+//   and remove them and define the farm's roles (AC12, AC15 to AC17);
+// - T7: the link farm-AMAP (FR-08): the AMAP's managers invite, approve, reject (under /amaps); the farm's people with
+//   MEMBERS apply, accept, decline (under /producers; provisional: the permission of the farm's management).
 // Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
 // must add its rule here.
 
@@ -38,6 +47,9 @@ export const can = {
 };
 
 const forbidden = () => new DomainError(403, 'FORBIDDEN', 'You are not allowed to do this');
+// Changes anyone may make without a session: sign in (T6), create an account, ask for and use a password link (T7).
+const PUBLIC_POSTS = ['/sessions', '/people', '/password-reset-requests', '/password-resets'];
+const publicChange = (req: Request) => req.method === 'POST' && PUBLIC_POSTS.includes(req.path);
 const param = (req: Request, name: string) => String(req.params[name] ?? '');
 
 export function accessPolicy(deps: {
@@ -78,6 +90,8 @@ export function accessPolicy(deps: {
     if (actor.fairAdministrator || can.farm(actor, producerId, 'MEMBERS')) return true;
     try {
       const amaps = await deps.supplies.amapsOf(producerId);
+      // T7: any link, also an invitation not answered yet, so the manager can type the contact email of the farm
+      // they invite (US2, addSupplier). Open decision for the owner: require the farm's acceptance first.
       return amaps.some((a) => can.manage(actor, a.amap.id));
     } catch (e) {
       if (e instanceof DomainError && e.status === 404) return true;
@@ -88,8 +102,7 @@ export function accessPolicy(deps: {
   // 1. Who is calling: the session cookie gives the actor; without it, only the public routes.
   router.use(async (req: Request, _res: Response, next: NextFunction) => {
     req.actor = await deps.authenticator.actorFor(sessionToken(req));
-    const isPublic =
-      req.path === '/health' || req.path.startsWith('/health/') || (req.method === 'POST' && req.path === '/sessions');
+    const isPublic = req.path === '/health' || req.path.startsWith('/health/') || publicChange(req);
     if (!req.actor && !isPublic) throw new DomainError(401, 'UNAUTHENTICATED', 'Sign in first');
     next();
   });
@@ -155,12 +168,34 @@ export function accessPolicy(deps: {
   rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries', farm('DELIVERIES'));
   rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId', farm('DELIVERIES'));
   rule('put', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId', farm('DELIVERIES'));
+  // T7: joining an AMAP (any signed-in person, for themselves) and the managers' side (requests, co-producers, leaving).
+  rule('post', '/amaps/:amapId/joining-requests', () => true);
+  rule('get', '/amaps/:amapId/joining-requests', managesAmap);
+  rule('patch', '/amaps/:amapId/joining-requests/:requestId', managesAmap);
+  rule('get', '/amaps/:amapId/co-producers', managesAmap);
+  rule('patch', '/amaps/:amapId/co-producers/:coProducerId', managesAmap);
+  // T7: naming AMAP managers and a farm's people and roles (personal data: reading has a rule too).
+  const adminOrManages: Rule = (a, req) => a.fairAdministrator || can.manage(a, param(req, 'amapId'));
+  const adminOrFarmMembers: Rule = (a, req) => a.fairAdministrator || can.farm(a, param(req, 'producerId'), 'MEMBERS');
+  rule('get', '/amaps/:amapId/managers', adminOrManages);
+  rule('post', '/amaps/:amapId/managers', adminOrManages);
+  rule('get', '/producers/:producerId/members', adminOrFarmMembers);
+  rule('post', '/producers/:producerId/members', adminOrFarmMembers);
+  rule('put', '/producers/:producerId/members/:memberId', farm('MEMBERS'));
+  rule('delete', '/producers/:producerId/members/:memberId', farm('MEMBERS'));
+  rule('get', '/producers/:producerId/farm-roles', farm('MEMBERS'));
+  rule('post', '/producers/:producerId/farm-roles', farm('MEMBERS'));
+  rule('put', '/producers/:producerId/farm-roles/:roleId', farm('MEMBERS'));
+  rule('delete', '/producers/:producerId/farm-roles/:roleId', farm('MEMBERS'));
+  // T7 (FR-08): the two sides of the link between a farm and an AMAP.
+  rule('delete', '/amaps/:amapId/producers/:producerId', managesAmap);
+  rule('put', '/producers/:producerId/amaps/:amapId', farm('MEMBERS'));
+  rule('delete', '/producers/:producerId/amaps/:amapId', farm('MEMBERS'));
 
-  // 3. Changes without a rule are refused (login is public).
+  // 3. Changes without a rule are refused (the public ones above excepted).
   router.use((req: Request, _res: Response, next: NextFunction) => {
     const reading = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
-    const login = req.method === 'POST' && req.path === '/sessions';
-    if (!reading && !login && !req.authorised) throw forbidden();
+    if (!reading && !publicChange(req) && !req.authorised) throw forbidden();
     next();
   });
 

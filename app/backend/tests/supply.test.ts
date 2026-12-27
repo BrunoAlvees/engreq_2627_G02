@@ -28,7 +28,15 @@ const put = (path: string, body: unknown) => request(app).put(path).send(body as
 const patch = (path: string, body: unknown) => request(app).patch(path).send(body as object);
 const newProducer = async (name: string, email?: string | null) =>
   (await post('/api/producers', email === undefined ? { name } : { name, email })).body.id as string;
-const supply = (amap: string, producer: string, body: object = {}) => put(`/api/amaps/${amap}/producers/${producer}`, body);
+const amapSide = (amap: string, producer: string, body: object) => put(`/api/amaps/${amap}/producers/${producer}`, body);
+const farmSide = (amap: string, producer: string, body: object) => put(`/api/producers/${producer}/amaps/${amap}`, body);
+// T7 (FR-08): an active supplier was invited by the AMAP and accepted; `{ active: false }` then makes it inactive.
+async function supply(amap: string, producer: string, body: { active?: boolean } = {}) {
+  const invited = await amapSide(amap, producer, { status: 'INVITED' });
+  if (invited.status !== 201) return invited;
+  const accepted = await farmSide(amap, producer, { status: 'ACTIVE' });
+  return body.active === false ? amapSide(amap, producer, { status: 'INACTIVE' }) : accepted;
+}
 
 async function draftPeriod(amap: string) {
   const id = (await post(`/api/amaps/${amap}/subscription-periods`, { start: '2027-01-01', end: '2027-06-30' })).body.id;
@@ -121,12 +129,15 @@ describe("The farm's photo (FAIR screen, Bruno, 09/12): optional, an uploaded ph
 describe('P6 supplies: a producer supplies several AMAPs, and is active or not in each', () => {
   it('links a producer to an AMAP (201), then changes the link (200) without creating another', async () => {
     const producerId = await newProducer('BioGoods');
-    const first = await supply(amapId, producerId);
+    const first = await amapSide(amapId, producerId, { status: 'INVITED' });
     expect(first.status).toBe(201);
-    expect(first.body).toEqual({ producerId, amapId, active: true });
-    const again = await supply(amapId, producerId, { active: false });
+    expect(first.body).toEqual({ producerId, amapId, status: 'INVITED', active: false, application: null });
+    const accepted = await farmSide(amapId, producerId, { status: 'ACTIVE' });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body).toMatchObject({ status: 'ACTIVE', active: true });
+    const again = await amapSide(amapId, producerId, { status: 'INACTIVE' });
     expect(again.status).toBe(200);
-    expect(again.body).toEqual({ producerId, amapId, active: false });
+    expect(again.body).toEqual({ producerId, amapId, status: 'INACTIVE', active: false, application: null });
     expect((await request(app).get(`/api/amaps/${amapId}/producers`)).body).toHaveLength(1);
   });
 
@@ -139,20 +150,20 @@ describe('P6 supplies: a producer supplies several AMAPs, and is active or not i
 
     const producers = (await request(app).get(`/api/amaps/${amapId}/producers`)).body;
     expect(producers).toEqual([
-      { producer: { id: bio, name: 'BioGoods', email: null, photoUrl: null }, active: false },
-      { producer: { id: serrinha, name: 'Quinta da Serrinha', email: 'serrinha@example.org', photoUrl: null }, active: true },
+      { producer: { id: bio, name: 'BioGoods', email: null, photoUrl: null }, status: 'INACTIVE', active: false, application: null },
+      { producer: { id: serrinha, name: 'Quinta da Serrinha', email: 'serrinha@example.org', photoUrl: null }, status: 'ACTIVE', active: true, application: null },
     ]);
     const amaps = (await request(app).get(`/api/producers/${serrinha}/amaps`)).body;
     expect(amaps.map((a: { amap: { name: string } }) => a.amap.name)).toEqual(['AMAP Braga', 'AMAP Porto']);
   });
 
-  it('refuses an unknown AMAP or producer (404) and an active flag that is not true/false (422)', async () => {
+  it('refuses an unknown AMAP or producer (404) and a status that is not one of the link statuses (422)', async () => {
     const producerId = await newProducer('BioGoods');
     expect((await supply('unknown', producerId)).status).toBe(404);
     expect((await supply(amapId, 'unknown')).status).toBe(404);
-    const bad = await supply(amapId, producerId, { active: 'yes' });
+    const bad = await amapSide(amapId, producerId, { status: 'yes' });
     expect(bad.status).toBe(422);
-    expect(bad.body.error.code).toBe('INVALID_ACTIVE');
+    expect(bad.body.error.code).toBe('INVALID_STATUS');
     expect((await request(app).get('/api/amaps/unknown/producers')).status).toBe(404);
     expect((await request(app).get('/api/producers/unknown/amaps')).status).toBe(404);
   });
@@ -256,7 +267,7 @@ describe('US3 with P6: only an active supplier of the AMAP can make or change an
     const created = await post(`/api/producers/${producerId}/period-offers`, offerBody());
     expect(created.status).toBe(201);
 
-    await supply(amapId, producerId, { active: false });
+    await amapSide(amapId, producerId, { status: 'INACTIVE' });
     const changed = await put(`/api/producers/${producerId}/period-offers/${created.body.id}`, offerBody());
     expect(changed.status).toBe(403);
     expect(changed.body.error.code).toBe('NOT_AN_AMAP_SUPPLIER');

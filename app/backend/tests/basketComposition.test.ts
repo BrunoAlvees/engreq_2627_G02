@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { activeSupply } from './activeSupply.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { AccessService } from '../src/domain/access.js';
@@ -88,8 +89,8 @@ beforeEach(async () => {
   const porto = (await periods.createAmap({ name: 'AMAP Porto' })).id;
   bioGoods = (await catalogue.createProducer({ name: 'BioGoods' })).id;
   serrinha = (await catalogue.createProducer({ name: 'Quinta da Serrinha' })).id;
-  await supplies.setSupply(porto, bioGoods, { active: true });
-  await supplies.setSupply(porto, serrinha, { active: true });
+  await activeSupply(supplies, porto, bioGoods);
+  await activeSupply(supplies, porto, serrinha);
   await access.makeFarmMember(await person('Sofia Araújo', 'sofia@biogoods.example'), bioGoods, [(await access.farmManagementRole(bioGoods)).id]);
   await access.makeFarmMember(await person('Daniel Martins', 'daniel@serrinha.example'), serrinha, [(await access.farmManagementRole(serrinha)).id]);
   // A BioGoods worker who records deliveries but does not prepare the offer (FarmRole without OFFER, D6).

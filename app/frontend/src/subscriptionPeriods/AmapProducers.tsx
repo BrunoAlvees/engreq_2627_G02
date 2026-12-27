@@ -2,12 +2,14 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { useT } from '../i18n/language.ts'
 import { Badge, Button, Card, SelectField, Table, TextField } from '../ui'
 import { addSupplier } from './addSupplier.ts'
-import { type AmapSupplier, api, type Producer } from './api.ts'
+import { type AmapSupplier, api, type Producer, type SupplyStatus } from './api.ts'
 import { messages } from './messages.ts'
 
 // Proposal P6, finding F1 of the persona walkthrough (docs/tp2/PersonaTestSprint1EN.md): the AMAP Manager says
 // which farms supply the AMAP, whether each is active, and the farm's contact email used to notify it (US2).
-// Until authentication exists (T6) the farm's email is set here; later the farm keeps its own contacts.
+// The manager may set the farm's contact email here; the farm's people with MEMBERS keep it too.
+// Task T7 (FR-08, AC13, AC14): the manager invites a farm (it supplies only after it accepts on its own screen), and
+// answers the applications of farms (accept or reject), reading what each produces and how.
 export default function AmapProducers(props: {
   amapId: string
   // Both stable (state setters of the page), so loading runs only when the AMAP changes.
@@ -41,6 +43,7 @@ export default function AmapProducers(props: {
       setSaved(id)
     } catch (e) {
       onError(e)
+      await load().catch(() => {}) // T7: the farm may have answered meanwhile (409): show the list as it is now
     }
   }
 
@@ -73,10 +76,15 @@ export default function AmapProducers(props: {
         <p className="periods-hint">{t('noSuppliers')}</p>
       ) : (
         <Table columns={[t('colProducer'), t('colEmail'), t('colState'), '']}>
-          {suppliers.map(({ producer, active }) => (
+          {suppliers.map(({ producer, status, application }) => (
             <tr key={producer.id}>
               <td>
                 <strong>{producer.name}</strong>
+                {application && status === 'APPLIED' && (
+                  <p className="periods-hint" aria-label={t('applicationOf', { name: producer.name })}>
+                    {application}
+                  </p>
+                )}
               </td>
               <td>
                 <form className="periods-inline" onSubmit={(e) => onEmail(e, producer.id)}>
@@ -94,17 +102,40 @@ export default function AmapProducers(props: {
                 {!producer.email && <span className="periods-failed">{t('noEmailYet')}</span>}
                 {saved === producer.id && <span className="periods-saved">{t('saved')}</span>}
               </td>
-              <td>{active ? <Badge tone="success">{t('active')}</Badge> : <Badge tone="neutral">{t('inactive')}</Badge>}</td>
               <td>
-                <Button variant="link" onClick={() => act(producer.id, () => api.setSupplier(amapId, producer.id, !active))}>
-                  {active ? t('deactivate') : t('activate')}
-                </Button>
+                <StatusBadge status={status} />
+              </td>
+              <td>
+                {status === 'APPLIED' && (
+                  <>
+                    <Button variant="link" onClick={() => act(producer.id, () => api.setSupplier(amapId, producer.id, 'ACTIVE'))}>
+                      {t('approve')}
+                    </Button>{' '}
+                    <Button variant="link" onClick={() => act(producer.id, () => api.removeSupplier(amapId, producer.id))}>
+                      {t('reject')}
+                    </Button>
+                  </>
+                )}
+                {status === 'INVITED' && (
+                  <Button variant="link" onClick={() => act(producer.id, () => api.removeSupplier(amapId, producer.id))}>
+                    {t('withdrawInvite')}
+                  </Button>
+                )}
+                {(status === 'ACTIVE' || status === 'INACTIVE') && (
+                  <Button
+                    variant="link"
+                    onClick={() => act(producer.id, () => api.setSupplier(amapId, producer.id, status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'))}
+                  >
+                    {status === 'ACTIVE' ? t('deactivate') : t('activate')}
+                  </Button>
+                )}
               </td>
             </tr>
           ))}
         </Table>
       )}
 
+      {suppliers.some((s) => s.status === 'INVITED') && <p className="periods-hint">{t('invitedHint')}</p>}
       {available.length === 0 ? (
         producers.length > 0 && <p className="periods-hint">{t('allLinked')}</p>
       ) : (
@@ -126,4 +157,12 @@ export default function AmapProducers(props: {
       )}
     </Card>
   )
+}
+
+function StatusBadge({ status }: { status: SupplyStatus }) {
+  const t = useT(messages)
+  if (status === 'ACTIVE') return <Badge tone="success">{t('active')}</Badge>
+  if (status === 'APPLIED') return <Badge tone="warning">{t('applied')}</Badge>
+  if (status === 'INVITED') return <Badge tone="warning">{t('invited')}</Badge>
+  return <Badge tone="neutral">{t('inactive')}</Badge>
 }

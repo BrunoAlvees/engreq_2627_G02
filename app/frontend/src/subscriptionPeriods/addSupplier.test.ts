@@ -7,8 +7,8 @@ function fakeApi() {
   const calls: string[] = []
   const linked = new Set<string>()
   const api: SupplierApi = {
-    setSupplier: async (_amapId, producerId) => {
-      calls.push(`link ${producerId}`)
+    setSupplier: async (_amapId, producerId, status) => {
+      calls.push(`link ${producerId} ${status}`)
       linked.add(producerId)
     },
     setProducerEmail: async (producerId, email) => {
@@ -20,15 +20,15 @@ function fakeApi() {
 }
 
 describe('addSupplier (US2, Sprint 1 Review finding F1)', () => {
-  it('links the farm before saving the contact email typed with it', async () => {
+  it('invites the farm (T7) before saving the contact email typed with it', async () => {
     const { api, calls } = fakeApi()
     await addSupplier(api, 'amap-porto', 'biogoods', 'biogoods@example.test')
-    expect(calls).toEqual(['link biogoods', 'email biogoods biogoods@example.test'])
+    expect(calls).toEqual(['link biogoods INVITED', 'email biogoods biogoods@example.test'])
   })
 
   it('only links the farm when no email is typed', async () => {
     const { api, calls } = fakeApi()
     await addSupplier(api, 'amap-porto', 'serrinha', null)
-    expect(calls).toEqual(['link serrinha'])
+    expect(calls).toEqual(['link serrinha INVITED'])
   })
 })

@@ -5,7 +5,7 @@ import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
 import { instalmentCount, type OfferKind, type PaymentOption, type PeriodOffer, type PeriodOfferLine, type PeriodOfferRepository } from './periodOffer.js';
 import type { SubscriptionPeriod, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
-import type { SupplyRepository } from './supply.js';
+import { isActiveSupply, type SupplyRepository } from './supply.js';
 import type { Money, Quantity } from './types.js';
 
 // US4: "As a Co-producer I want to subscribe to the offer created by the Producers, choosing the products and the
@@ -239,7 +239,7 @@ export class SubscriptionService {
     const result: PeriodOffer[] = [];
     for (const producer of await this.catalogue.listProducers()) {
       const supply = await this.supplies.find(producer.id, period.amapId);
-      if (!supply?.active) continue; // P6: only the farms that supply this AMAP
+      if (!isActiveSupply(supply)) continue; // P6: only the farms that supply this AMAP
       const offer = await this.offers.findByProducerAndPeriod(producer.id, period.id);
       if (offer) result.push(offer);
     }
@@ -278,7 +278,7 @@ export class SubscriptionService {
     const offer = await this.offers.find(periodOfferId);
     if (!offer || offer.periodId !== period.id) throw notFound('Period offer');
     const supply = await this.supplies.find(offer.producerId, period.amapId);
-    if (!supply?.active) throw notFound('Period offer'); // P6: a farm that stopped supplying the AMAP
+    if (!isActiveSupply(supply)) throw notFound('Period offer'); // P6: a farm that stopped supplying the AMAP
     return offer;
   }
 

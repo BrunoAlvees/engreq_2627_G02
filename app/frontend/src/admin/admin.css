@@ -22,3 +22,6 @@
 @media (max-width: 860px) {
   .admin-grid { grid-template-columns: minmax(0, 1fr); }
 }
+/* T7: the first person of an AMAP or farm in the creation modals; the two links of a farm card. */
+.admin-subtitle { margin: 8px 0 0; font-size: 1rem; }
+.admin-card-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }

@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { activeSupply } from './activeSupply.js';
 import { createApp } from '../src/app.js';
 import { AccessService } from '../src/domain/access.js';
 import { AccountStatementService } from '../src/domain/accountStatement.js';
@@ -107,8 +108,8 @@ beforeEach(async () => {
   const braga = (await periods.createAmap({ name: 'AMAP Braga' })).id;
   bioGoods = (await catalogue.createProducer({ name: 'BioGoods' })).id;
   serrinha = (await catalogue.createProducer({ name: 'Quinta da Serrinha' })).id;
-  await supplies.setSupply(porto, bioGoods, { active: true });
-  await supplies.setSupply(porto, serrinha, { active: true });
+  await activeSupply(supplies, porto, bioGoods);
+  await activeSupply(supplies, porto, serrinha);
   await access.makeAmapManager(await person('Gestora Porto', 'gestao@porto.example'), porto);
   await access.makeCoProducer(await person('Luisa Marques', 'luisa@example.org'), porto);
   await access.makeCoProducer(await person('Ana Costa', 'ana@example.org'), porto);
@@ -183,7 +184,7 @@ describe('AC1 the co-producer sees the offers of the open period, by farm', () =
 
   it('leaves out a farm that no longer supplies the AMAP (P6), and its offer answers 404', async () => {
     const manager = await signIn('gestao@porto.example');
-    expect((await manager.put(`/api/amaps/${porto}/producers/${serrinha}`).send({ active: false })).status).toBe(200);
+    expect((await manager.put(`/api/amaps/${porto}/producers/${serrinha}`).send({ status: 'INACTIVE' })).status).toBe(200);
     const luisa = await signIn('luisa@example.org');
     const res = await luisa.get(`/api/subscription-periods/${period}/period-offers`);
     expect(res.body.offers.map((o: { producer: { name: string } }) => o.producer.name)).toEqual(['BioGoods']);

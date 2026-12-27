@@ -21,6 +21,9 @@ import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccou
 import { PrismaSubscriptionRepository } from './repositories/prismaSubscriptionRepository.js';
 import { PrismaBasketCompositionRepository } from './repositories/prismaBasketCompositionRepository.js';
 import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
+import { PrismaJoiningRequestRepository } from './repositories/prismaJoiningRequestRepository.js';
+import { JoiningService } from './domain/joiningRequest.js';
+import { PeopleService } from './domain/people.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
 import { PrismaPeriodOfferRepository } from './repositories/prismaPeriodOfferRepository.js';
 import { PrismaPhotoRepository } from './repositories/prismaPhotoRepository.js';
@@ -59,8 +62,15 @@ const periodOffers = new PeriodOfferService(
   (id) => subscriptionRepository.hasSubscriptions(id), // US4: an offer with subscriptions can no longer change
 );
 
-// Task T6: people, roles and sessions in PostgreSQL. Accounts are created with src/scripts/createAccounts.ts.
-const access = new AccessService(accessRepository, catalogueRepository, periodRepository);
+// Task T6: people, roles and sessions in PostgreSQL. T7: people also create their own account and ask for a password
+// link, sent by the same email sender as the period openings (APP_URL is where the link points to).
+const appUrl = process.env.APP_URL?.trim() || undefined;
+if (!appUrl) console.warn('APP_URL is not set: password links point to http://localhost:5173');
+const access = new AccessService(accessRepository, catalogueRepository, periodRepository, { email: email.sender, appUrl });
+// T7: joining requests in PostgreSQL.
+const joining = new JoiningService(new PrismaJoiningRequestRepository(db), access, periodRepository);
+// T7: AMAP managers, a farm's people and roles.
+const people = new PeopleService(accessRepository, access, catalogueRepository, periodRepository);
 
 // US1: photos of products and baskets, in PostgreSQL.
 const photos = new PhotoService(new PrismaPhotoRepository(db));
@@ -103,6 +113,6 @@ const deliveries = new DeliveryService(subscriptionRepository, periodRepository,
   compositions.keepDelivered(p, period, date),
 );
 
-createApp({ catalogue, periods, periodOffers, supplies, access, photos, accounts, kpis, deliveries, compositions, subscriptions: subscriptionService, payments, appUrl: process.env.APP_URL?.trim() || undefined }).listen(port, () => {
+createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, deliveries, compositions, subscriptions: subscriptionService, payments, appUrl }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

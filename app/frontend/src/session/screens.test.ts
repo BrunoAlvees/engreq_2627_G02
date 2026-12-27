@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import type { Me } from './api.ts'
+import { whatToShow } from './screens.ts'
+
+// Task T7: which screen App opens, and with which AMAP (AC6, AC8).
+const porto = { id: 'porto', name: 'AMAP Porto' }
+const braga = { id: 'braga', name: 'AMAP Braga' }
+const person = (roles: Partial<Me>): Me => ({
+  person: { id: 'p', name: 'Rita', email: 'rita@example.org' },
+  fairAdministrator: false,
+  managedAmaps: [],
+  coProducerOf: [],
+  farms: [],
+  ...roles,
+})
+
+describe('T7 AC8: a person without any AMAP', () => {
+  it('lands on "Join an AMAP" whatever address they open', () => {
+    for (const path of ['/', '/coproducer', '/periods', '/members']) {
+      expect(whatToShow(person({}), path, '', null)).toMatchObject({ screen: 'join', amap: undefined })
+    }
+  })
+
+  it('a co-producer still opens their subscriptions first, and can open /join', () => {
+    const rita = person({ coProducerOf: [porto] })
+    expect(whatToShow(rita, '/', '', null).screen).toBe('coproducer')
+    expect(whatToShow(rita, '/join', '', null).screen).toBe('join')
+  })
+})
+
+describe('T7 AC6: the AMAP in use decides the screens and their data', () => {
+  const rita = person({ managedAmaps: [porto], coProducerOf: [braga] })
+
+  it('the screens get "who am I" narrowed to the AMAP in use', () => {
+    const inPorto = whatToShow(rita, '/periods', '', 'porto')
+    expect(inPorto).toMatchObject({ screen: 'periods', amap: porto })
+    expect(inPorto.me.managedAmaps).toEqual([porto])
+    expect(inPorto.me.coProducerOf).toEqual([])
+    const inBraga = whatToShow(rita, '/periods', '', 'braga')
+    expect(inBraga).toMatchObject({ screen: 'coproducer', amap: braga }) // not a manager in Braga
+    expect(inBraga.me.managedAmaps).toEqual([])
+  })
+
+  it('a link naming one of the person’s AMAPs makes it the one in use; another AMAP is ignored', () => {
+    expect(whatToShow(rita, '/kpis', '?amap=porto', 'braga')).toMatchObject({ screen: 'kpis', amap: porto })
+    expect(whatToShow(rita, '/kpis', '?amap=elsewhere', 'braga').amap).toEqual(braga)
+  })
+})
+
+describe('T7 AC12, AC13 to AC17: the farm screens', () => {
+  const farm = (permissions: Me['farms'][number]['permissions']) =>
+    person({ farms: [{ producer: { id: 'bio', name: 'BioGoods' }, roles: ['Papel'], permissions }] })
+
+  it("a farm's person with MEMBERS opens the farm's AMAPs and its people and roles", () => {
+    const sofia = farm(['CATALOGUE', 'OFFER', 'DELIVERIES', 'MEMBERS'])
+    expect(whatToShow(sofia, '/farm-amaps', '', null).screen).toBe('farmAmaps')
+    expect(whatToShow(sofia, '/farm-people', '', null).screen).toBe('farmPeople')
+  })
+
+  it('without MEMBERS those addresses open the person’s first screen', () => {
+    const tiago = farm(['DELIVERIES'])
+    expect(whatToShow(tiago, '/farm-people', '', null).screen).toBe('deliveries')
+    expect(whatToShow(tiago, '/farm-amaps', '', null).screen).toBe('deliveries')
+  })
+})

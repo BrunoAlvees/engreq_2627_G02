@@ -95,7 +95,11 @@ beforeEach(async () => {
   ({ offer: potatoOffer, basketId: basket } = await catalogueFor(producerId, 'A'));
   amapId = (await post('/api/amaps', { name: 'AMAP Porto' })).body.id;
   // Both producers supply the AMAP (proposal P6): only active suppliers can offer in its periods.
-  for (const pid of [producerId, otherProducerId]) await put(`/api/amaps/${amapId}/producers/${pid}`, {});
+  // T7 (FR-08): the AMAP invites each farm and the farm accepts
+  for (const pid of [producerId, otherProducerId]) {
+    await put(`/api/amaps/${amapId}/producers/${pid}`, { status: 'INVITED' });
+    await put(`/api/producers/${pid}/amaps/${amapId}`, { status: 'ACTIVE' });
+  }
   ({ period: periodId, ids: dateIds } = await openPeriod(['2027-01-12', '2027-02-09', '2027-03-09']));
 });
 

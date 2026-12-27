@@ -60,8 +60,8 @@ describe("AC4 / P6: whom the opening email goes to", () => {
   it("each active supplier, with the farm's contact email and its people's emails", async () => {
     const supplies = {
       listByAmap: async () => [
-        { amapId: 'a', producerId: 'bio', active: true },
-        { amapId: 'a', producerId: 'old', active: false },
+        { amapId: 'a', producerId: 'bio', status: 'ACTIVE', application: null },
+        { amapId: 'a', producerId: 'old', status: 'INACTIVE', application: null },
       ],
     };
     const catalogue = {
