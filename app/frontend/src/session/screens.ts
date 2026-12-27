@@ -6,8 +6,10 @@ import { type AmapRef, pickAmap, scopedTo } from './currentAmap.ts'
 // farm's people with OFFER), /deliveries → US6 (a farm's people with DELIVERIES), /coproducer → US4 (co-producers), / → US1 (a farm's people with CATALOGUE). Otherwise the person's first screen.
 // Task T7: /members → joining requests and co-producers (AMAP Manager); /join → find an AMAP and ask to join (anyone
 // signed in; the first screen of a person without any role, AC8). /password-reset?token=… works before sign-in (AC9).
+// /farm-amaps (the farm applies to or answers an AMAP, AC13, AC14) and /farm-people (its people and roles, AC12, AC15
+// to AC17): a farm's people with MEMBERS.
 // The AMAP screens show only the AMAP in use (AC6): `me` is narrowed to it (session/currentAmap.ts).
-export type Screen = 'admin' | 'periods' | 'payments' | 'accounts' | 'kpis' | 'members' | 'offer' | 'deliveries' | 'catalogue' | 'coproducer' | 'join'
+export type Screen = 'admin' | 'periods' | 'payments' | 'accounts' | 'kpis' | 'members' | 'offer' | 'deliveries' | 'farmAmaps' | 'farmPeople' | 'catalogue' | 'coproducer' | 'join'
 
 export function screensOf(me: Me): Screen[] {
   const screens: Screen[] = []
@@ -16,14 +18,15 @@ export function screensOf(me: Me): Screen[] {
   if (farmsWith(me, 'CATALOGUE').length > 0) screens.push('catalogue')
   if (farmsWith(me, 'OFFER').length > 0) screens.push('offer')
   if (farmsWith(me, 'DELIVERIES').length > 0) screens.push('deliveries')
+  if (farmsWith(me, 'MEMBERS').length > 0) screens.push('farmAmaps', 'farmPeople')
   if (me.coProducerOf.length > 0) screens.push('coproducer')
   screens.push('join')
   return screens
 }
 
-export const PATHS: Record<Screen, string> = { admin: '/admin', periods: '/periods', payments: '/payments', accounts: '/accounts', kpis: '/kpis', members: '/members', offer: '/offer', deliveries: '/deliveries', catalogue: '/', coproducer: '/coproducer', join: '/join' }
+export const PATHS: Record<Screen, string> = { admin: '/admin', periods: '/periods', payments: '/payments', accounts: '/accounts', kpis: '/kpis', members: '/members', offer: '/offer', deliveries: '/deliveries', farmAmaps: '/farm-amaps', farmPeople: '/farm-people', catalogue: '/', coproducer: '/coproducer', join: '/join' }
 export const requested = (path: string): Screen =>
-  path.startsWith('/admin') ? 'admin' : path.startsWith('/periods') ? 'periods' : path.startsWith('/payments') ? 'payments' : path.startsWith('/accounts') ? 'accounts' : path.startsWith('/kpis') ? 'kpis' : path.startsWith('/members') ? 'members' : path.startsWith('/offer') ? 'offer' : path.startsWith('/deliveries') ? 'deliveries' : path.startsWith('/coproducer') ? 'coproducer' : path.startsWith('/join') ? 'join' : 'catalogue'
+  path.startsWith('/admin') ? 'admin' : path.startsWith('/periods') ? 'periods' : path.startsWith('/payments') ? 'payments' : path.startsWith('/accounts') ? 'accounts' : path.startsWith('/kpis') ? 'kpis' : path.startsWith('/members') ? 'members' : path.startsWith('/offer') ? 'offer' : path.startsWith('/deliveries') ? 'deliveries' : path.startsWith('/farm-amaps') ? 'farmAmaps' : path.startsWith('/farm-people') ? 'farmPeople' : path.startsWith('/coproducer') ? 'coproducer' : path.startsWith('/join') ? 'join' : 'catalogue'
 
 // What App shows for this address (pure, so it is tested: session/screens.test.ts). Task T7:
 // - AC6: the AMAP in use is the one the link names (?amap=<id>, when the person belongs to it), else the last one used;

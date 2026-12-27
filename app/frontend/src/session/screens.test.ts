@@ -46,3 +46,20 @@ describe('T7 AC6: the AMAP in use decides the screens and their data', () => {
     expect(whatToShow(rita, '/kpis', '?amap=elsewhere', 'braga').amap).toEqual(braga)
   })
 })
+
+describe('T7 AC12, AC13 to AC17: the farm screens', () => {
+  const farm = (permissions: Me['farms'][number]['permissions']) =>
+    person({ farms: [{ producer: { id: 'bio', name: 'BioGoods' }, roles: ['Papel'], permissions }] })
+
+  it("a farm's person with MEMBERS opens the farm's AMAPs and its people and roles", () => {
+    const sofia = farm(['CATALOGUE', 'OFFER', 'DELIVERIES', 'MEMBERS'])
+    expect(whatToShow(sofia, '/farm-amaps', '', null).screen).toBe('farmAmaps')
+    expect(whatToShow(sofia, '/farm-people', '', null).screen).toBe('farmPeople')
+  })
+
+  it('without MEMBERS those addresses open the person’s first screen', () => {
+    const tiago = farm(['DELIVERIES'])
+    expect(whatToShow(tiago, '/farm-people', '', null).screen).toBe('deliveries')
+    expect(whatToShow(tiago, '/farm-amaps', '', null).screen).toBe('deliveries')
+  })
+})

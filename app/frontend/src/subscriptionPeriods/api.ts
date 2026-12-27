@@ -20,10 +20,14 @@ export interface Producer {
   email: string | null
   photoUrl?: string | null // photo or logo of the farm (FAIR screen, 09/12)
 }
-// A producer that supplies the AMAP; only active ones are notified and can make an offer (proposal P6).
+// A producer linked to the AMAP; only active ones are notified and can make an offer (proposal P6). Task T7 (FR-08):
+// a farm applies (APPLIED, with its text) or is invited (INVITED); it is ACTIVE only after the other side accepts.
+export type SupplyStatus = 'APPLIED' | 'INVITED' | 'ACTIVE' | 'INACTIVE'
 export interface AmapSupplier {
   producer: Producer
+  status: SupplyStatus
   active: boolean
+  application: string | null
 }
 export type PeriodStatus = 'DRAFT' | 'OPEN'
 export interface SubscriptionPeriod {
@@ -79,8 +83,11 @@ export const api = {
   // Producers of the AMAP (proposal P6, finding F1 of the persona walkthrough).
   producers: () => call<Producer[]>('GET', '/producers'),
   suppliers: (amapId: string) => call<AmapSupplier[]>('GET', `/amaps/${amapId}/producers`),
-  setSupplier: (amapId: string, producerId: string, active: boolean) =>
-    call<unknown>('PUT', `/amaps/${amapId}/producers/${producerId}`, { active }),
+  // T7: invite a farm (INVITED), approve its application (ACTIVE), make it inactive or active again (P6).
+  setSupplier: (amapId: string, producerId: string, status: SupplyStatus) =>
+    call<unknown>('PUT', `/amaps/${amapId}/producers/${producerId}`, { status }),
+  // T7: reject an application or withdraw an invitation.
+  removeSupplier: (amapId: string, producerId: string) => call<void>('DELETE', `/amaps/${amapId}/producers/${producerId}`),
   setProducerEmail: (producerId: string, email: string | null) =>
     call<Producer>('PATCH', `/producers/${producerId}`, { email }),
   // FAIR screen (09/12): create a farm, or change its name, email and photo.
@@ -89,7 +96,7 @@ export const api = {
   updateProducer: (producerId: string, farm: { name: string; email: string | null; photoUrl: string | null }) =>
     call<Producer>('PATCH', `/producers/${producerId}`, farm),
   amapsOf: (producerId: string) =>
-    call<{ amap: AMAP; active: boolean }[]>('GET', `/producers/${producerId}/amaps`),
+    call<{ amap: AMAP; status: SupplyStatus; active: boolean; application: string | null }[]>('GET', `/producers/${producerId}/amaps`),
   // Whether producers can be notified yet: false until US2 step 5b (code review D1).
   notificationStatus: () => call<{ ready: boolean }>('GET', '/notifications/status'),
 }

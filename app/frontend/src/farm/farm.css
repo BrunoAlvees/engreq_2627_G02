@@ -1,0 +1,9 @@
+/* Task T7 farm screens: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.farm-stack { display: flex; flex-direction: column; gap: 20px; }
+.farm-hint { color: var(--muted); margin: 0 0 12px; }
+.farm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.farm-checks { display: flex; flex-wrap: wrap; gap: 8px 20px; border: 0; padding: 0; margin: 0; }
+.farm-checks legend { font-weight: 600; margin-bottom: 6px; }
+.farm-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.farm-check input { width: 20px; height: 20px; accent-color: var(--green-700); flex: none; }
+.farm-text { width: 100%; min-height: 110px; resize: vertical; font: inherit; }

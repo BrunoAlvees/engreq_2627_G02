@@ -4,7 +4,8 @@ import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { AppShell, Badge, Button, Card, formatDate, Modal, Notice, PageHeader, Table, TextField } from '../ui'
-import { type CoProducer, type JoiningRequest, lisbonDay, membersApi } from './api.ts'
+import { type CoProducer, type JoiningRequest, lisbonDay, membersApi, type PersonRef } from './api.ts'
+import NamePersonForm from './NamePersonForm.tsx'
 import { type Key, messages } from './messages.ts'
 import './members.css'
 
@@ -12,6 +13,7 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon'
 
 // Task T7, for the managers of the AMAP in use (AC6): the pending joining requests, approved or rejected one by one
 // (AC3, AC4), and the AMAP's co-producers with their joining and leaving dates; a manager records that one left (AC7).
+// AC12: the AMAP's managers, and naming another one by email.
 export default function Members() {
   const { lang } = useLanguage()
   const t = useT(messages)
@@ -19,15 +21,17 @@ export default function Members() {
   const amap = me.managedAmaps[0] // App narrows "who am I" to the AMAP in use
   const [requests, setRequests] = useState<JoiningRequest[]>([])
   const [coProducers, setCoProducers] = useState<CoProducer[]>([])
+  const [managers, setManagers] = useState<PersonRef[]>([])
   const [leaving, setLeaving] = useState<CoProducer>()
   const [busy, setBusy] = useState('')
   const [toast, setToast] = useState<string>()
   const [error, setError] = useState<unknown>()
 
   const load = () =>
-    Promise.all([membersApi.pendingRequests(amap.id), membersApi.coProducers(amap.id)]).then(([r, c]) => {
+    Promise.all([membersApi.pendingRequests(amap.id), membersApi.coProducers(amap.id), membersApi.managers(amap.id)]).then(([r, c, m]) => {
       setRequests(r)
       setCoProducers(c)
+      setManagers(m)
     })
   useEffect(() => {
     load().catch(setError)
@@ -36,6 +40,18 @@ export default function Members() {
   const errorText = (e: unknown) => {
     const key = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
     return key in messages[lang] ? t(key as Key) : t('err_UNKNOWN')
+  }
+  const addManager = async (person: { name: string; email: string }) => {
+    setError(undefined)
+    setToast(undefined)
+    try {
+      const named = await membersApi.addManager(amap.id, person)
+      setToast(t(named.invited ? 'invitedToast' : 'namedToast', { name: named.person.name }))
+      await load()
+    } catch (err) {
+      setError(err)
+      throw err
+    }
   }
   const decide = async (r: JoiningRequest, status: 'APPROVED' | 'REJECTED') => {
     setBusy(r.id)
@@ -91,6 +107,18 @@ export default function Members() {
               ))}
             </Table>
           )}
+        </Card>
+        <Card title={t('managersTitle')}>
+          <p className="members-hint">{t('managersHint')}</p>
+          <ul className="members-list">
+            {managers.map((m) => (
+              <li key={m.id}>
+                <span>{m.name}</span>
+                <span className="members-hint">{m.email}</span>
+              </li>
+            ))}
+          </ul>
+          <NamePersonForm nameLabel={t('personName')} emailLabel={t('personEmail')} submitLabel={t('addManager')} onSubmit={addManager} />
         </Card>
       </div>
       {leaving && (

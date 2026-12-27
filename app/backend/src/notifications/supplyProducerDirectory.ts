@@ -1,7 +1,7 @@
 import type { AccessRepository } from '../domain/access.js';
 import type { CatalogueRepository } from '../domain/catalogue.js';
 import type { ProducerContact, ProducerDirectory } from '../domain/notification.js';
-import type { SupplyRepository } from '../domain/supply.js';
+import { isActiveSupply, type SupplyRepository } from '../domain/supply.js';
 
 // US2 step 5b, proposal P6: the producers to notify are those that actively supply the AMAP. Their addresses are
 // the farm's contact email and the emails of the farm's people (FarmMember, task T6); a farm with no address is
@@ -19,7 +19,7 @@ export class SupplyProducerDirectory implements ProducerDirectory {
   async activeProducersOf(amapId: string): Promise<ProducerContact[]> {
     const contacts: ProducerContact[] = [];
     for (const s of await this.supplies.listByAmap(amapId)) {
-      if (!s.active) continue;
+      if (!isActiveSupply(s)) continue;
       const producer = await this.catalogue.findProducer(s.producerId);
       if (!producer) continue;
       contacts.push({ id: producer.id, name: producer.name, email: producer.email, memberEmails: await this.memberEmails(producer.id) });

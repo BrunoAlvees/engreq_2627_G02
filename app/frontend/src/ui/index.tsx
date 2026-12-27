@@ -1,7 +1,7 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
-import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Euro, LogOut, PanelLeftClose, PanelLeftOpen, Search, ShoppingBasket, Truck, Users } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Euro, Handshake, LogOut, PanelLeftClose, PanelLeftOpen, Search, ShoppingBasket, Truck, UserCog, Users } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import { ShellSession } from './shellSession.ts'
 import './ui.css'
@@ -20,6 +20,9 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
     { id: 'catalogue', label: { pt: 'Cabaz e catálogo', en: 'Basket and catalogue' }, path: '/', icon: <ShoppingBasket size={20} /> },
     { id: 'offer', label: { pt: 'Oferta do período', en: 'Period offer' }, path: '/offer', icon: <CalendarDays size={20} /> },
     { id: 'deliveries', label: { pt: 'Entregas', en: 'Deliveries' }, path: '/deliveries', icon: <Truck size={20} /> },
+    // T7: the farm's AMAPs (apply, answer invitations; AC13, AC14) and its people and roles (AC12, AC15 to AC17)
+    { id: 'farm-amaps', label: { pt: 'AMAP da quinta', en: 'The farm’s AMAPs' }, path: '/farm-amaps', icon: <Handshake size={20} /> },
+    { id: 'farm-people', label: { pt: 'Pessoas e papéis', en: 'People and roles' }, path: '/farm-people', icon: <UserCog size={20} /> },
   ] },
   manager: { area: { pt: 'Gestão da AMAP', en: 'AMAP management' }, items: [
     { id: 'periods', label: { pt: 'Períodos de subscrição', en: 'Subscription periods' }, path: '/periods', icon: <CalendarDays size={20} /> },

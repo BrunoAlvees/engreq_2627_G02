@@ -20,6 +20,16 @@ export interface CoProducer {
   joinedOn: string // YYYY-MM-DD
   leftOn: string | null
 }
+// T7 (AC10, AC12): a person named by email; `invited` when an account was created and a link sent to them.
+export interface PersonRef {
+  id: string
+  name: string
+  email: string
+}
+export interface Named {
+  person: PersonRef
+  invited: boolean
+}
 export interface AMAP {
   id: string
   name: string
@@ -52,4 +62,8 @@ export const membersApi = {
   coProducers: (amapId: string) => call<CoProducer[]>('GET', `/amaps/${amapId}/co-producers`),
   recordLeaving: (amapId: string, id: string, leftOn: string) =>
     call<CoProducer>('PATCH', `/amaps/${amapId}/co-producers/${id}`, { leftOn }),
+  // AC10, AC12: the AMAP's managers (FAIR names the first one, a manager names others)
+  managers: (amapId: string) => call<PersonRef[]>('GET', `/amaps/${amapId}/managers`),
+  addManager: (amapId: string, person: { name: string; email: string }) =>
+    call<Named>('POST', `/amaps/${amapId}/managers`, person),
 }

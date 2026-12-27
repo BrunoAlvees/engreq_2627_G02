@@ -77,8 +77,21 @@ export class PrismaAccessRepository implements AccessRepository {
     const { count } = await this.db.coProducer.updateMany({ where: { id, leftOn: null }, data: { leftOn: leftOn.toUtcDate() } });
     return count === 1;
   }
+  async listAmapManagers(amapId: string) {
+    const rows = await this.db.aMAPManager.findMany({ where: { amapId }, include: { person: true }, orderBy: { person: { name: 'asc' } } });
+    return rows.map((r) => r.person);
+  }
   async addFarmRole(r: FarmRole) {
-    return this.db.farmRole.create({ data: r });
+    return roleNameFree(() => this.db.farmRole.create({ data: r }));
+  }
+  async updateFarmRole(r: FarmRole) {
+    return roleNameFree(() => this.db.farmRole.update({ where: { id: r.id }, data: { name: r.name, permissions: r.permissions } }));
+  }
+  async deleteFarmRole(id: string) {
+    await this.db.farmRole.deleteMany({ where: { id } });
+  }
+  async deleteFarmMember(id: string) {
+    await this.db.farmMember.deleteMany({ where: { id } }); // its links to FarmRoles go with it (implicit join table)
   }
   async listFarmRoles(producerId: string) {
     return this.db.farmRole.findMany({ where: { producerId }, orderBy: { name: 'asc' } });
@@ -92,6 +105,20 @@ export class PrismaAccessRepository implements AccessRepository {
       include: { roles: true },
     });
     return toMember(saved);
+  }
+  async addFarmMember(m: FarmMember) {
+    try {
+      const saved = await this.db.farmMember.create({
+        data: { id: m.id, personId: m.personId, producerId: m.producerId, roles: { connect: m.roleIds.map((id) => ({ id })) } },
+        include: { roles: true },
+      });
+      return toMember(saved);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        throw new DomainError(409, 'ALREADY_FARM_MEMBER', 'this person already works in this farm');
+      }
+      throw e;
+    }
   }
   async listFarmMembers(producerId: string) {
     const rows = await this.db.farmMember.findMany({ where: { producerId }, include: { roles: true } });
@@ -124,6 +151,20 @@ export class PrismaAccessRepository implements AccessRepository {
   }
   async endPasswordResetTokensOf(personId: string, at: Date) {
     await this.db.passwordResetToken.updateMany({ where: { personId, usedAt: null }, data: { usedAt: at } });
+  }
+}
+
+// A farm cannot have two FarmRoles with the same name (unique index).
+async function roleNameFree(write: () => Promise<FarmRole>): Promise<FarmRole> {
+  try {
+    return await write();
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      throw new DomainError(409, 'ROLE_NAME_TAKEN', 'this farm already has a role with this name');
+    }
+    // deleted by someone else at the same moment
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') throw new DomainError(404, 'NOT_FOUND', 'FarmRole not found');
+    throw e;
   }
 }
 

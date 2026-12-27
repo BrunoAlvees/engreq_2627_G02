@@ -1,5 +1,5 @@
-import type { PrismaClient } from '@prisma/client';
-import type { Supply, SupplyRepository } from '../domain/supply.js';
+import { Prisma, type PrismaClient } from '@prisma/client';
+import type { Supply, SupplyRepository, SupplyStatus } from '../domain/supply.js';
 
 // PostgreSQL storage of the Producer "supplies" AMAP links (proposal P6).
 export class PrismaSupplyRepository implements SupplyRepository {
@@ -8,14 +8,26 @@ export class PrismaSupplyRepository implements SupplyRepository {
   async find(producerId: string, amapId: string) {
     return (await this.db.supply.findUnique({ where: { producerId_amapId: { producerId, amapId } } })) ?? undefined;
   }
-  // One transaction, so that two calls at the same time cannot both say "created".
-  async save(supply: Supply) {
-    return this.db.$transaction(async (tx) => {
-      const key = { producerId_amapId: { producerId: supply.producerId, amapId: supply.amapId } };
-      const existed = (await tx.supply.findUnique({ where: key })) !== null;
-      const saved = await tx.supply.upsert({ where: key, create: supply, update: { active: supply.active } });
-      return { supply: saved, created: !existed };
+  // Create-only, or an update conditional on the status read before, so two calls at the same time cannot both win.
+  async save(supply: Supply, expected: SupplyStatus | undefined) {
+    if (expected === undefined) {
+      try {
+        return { supply: await this.db.supply.create({ data: supply }), created: true };
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return undefined;
+        throw e;
+      }
+    }
+    const { producerId, amapId } = supply;
+    const { count } = await this.db.supply.updateMany({
+      where: { producerId, amapId, status: expected },
+      data: { status: supply.status, application: supply.application },
     });
+    return count === 1 ? { supply: { ...supply }, created: false } : undefined;
+  }
+  async deletePending(producerId: string, amapId: string) {
+    const { count } = await this.db.supply.deleteMany({ where: { producerId, amapId, status: { in: ['APPLIED', 'INVITED'] } } });
+    return count === 1;
   }
   listByAmap(amapId: string) {
     return this.db.supply.findMany({ where: { amapId } });

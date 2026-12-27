@@ -7,6 +7,8 @@ import Catalogue from './catalogue/Catalogue.tsx'
 import Deliveries from './deliveries/Deliveries.tsx'
 import PeriodOffer from './periodOffers/PeriodOffer.tsx'
 import Subscriptions from './subscriptions/Subscriptions.tsx'
+import FarmAmaps from './farm/FarmAmaps.tsx'
+import FarmPeople from './farm/FarmPeople.tsx'
 import Join from './members/Join.tsx'
 import Members from './members/Members.tsx'
 import { type Me, sessionApi } from './session/api.ts'
@@ -61,6 +63,8 @@ function SignedInApp() {
         {screen === 'kpis' && <Kpis />}
         {screen === 'offer' && <PeriodOffer />}
         {screen === 'deliveries' && <Deliveries />}
+        {screen === 'farmAmaps' && <FarmAmaps />}
+        {screen === 'farmPeople' && <FarmPeople />}
         {screen === 'catalogue' && <Catalogue />}
         {screen === 'members' && <Members />}
         {screen === 'coproducer' && <Subscriptions />}

@@ -56,6 +56,19 @@ const pt = {
   err_LEAVING_IN_FUTURE: 'A data de saída não pode ser depois de hoje.',
   err_LEAVING_BEFORE_JOINING: 'A data de saída não pode ser antes da data de adesão.',
   err_INVALID_DATE: 'Escolha uma data.',
+  // the AMAP's managers (AC10, AC12) and naming a person by email
+  managersTitle: 'Gestores da AMAP',
+  managersHint: 'Quem gere esta AMAP. Para nomear outro gestor escreva o email; se a pessoa ainda não tem conta, escreva também o nome: recebe um email para escolher a palavra-passe.',
+  personName: 'Nome (se ainda não tem conta)',
+  personEmail: 'Email',
+  addManager: 'Nomear gestor',
+  namedToast: '{name} foi nomeado(a).',
+  invitedToast: '{name} foi nomeado(a) e recebe um email para criar a palavra-passe.',
+  err_NAME_REQUIRED: 'Este email ainda não tem conta: escreva também o nome da pessoa.',
+  err_INVALID_EMAIL: 'O email não é válido.',
+  err_INVALID_FIELD: 'O nome não é válido.',
+  err_ALREADY_MANAGER: 'Esta pessoa já é gestora desta AMAP.',
+  err_FORBIDDEN: 'Não tem permissão para fazer isto.',
   err_UNKNOWN: 'Não foi possível concluir. Tente novamente.',
 }
 
@@ -114,6 +127,18 @@ const en: Record<Key, string> = {
   err_LEAVING_IN_FUTURE: 'The leaving date cannot be after today.',
   err_LEAVING_BEFORE_JOINING: 'The leaving date cannot be before the joining date.',
   err_INVALID_DATE: 'Choose a date.',
+  managersTitle: 'Managers of the AMAP',
+  managersHint: 'Who manages this AMAP. To name another manager type the email; if the person has no account yet, type the name too: they get an email to choose their password.',
+  personName: 'Name (if they have no account yet)',
+  personEmail: 'Email',
+  addManager: 'Name manager',
+  namedToast: '{name} was named.',
+  invitedToast: '{name} was named and gets an email to create their password.',
+  err_NAME_REQUIRED: 'This email has no account yet: type the person’s name too.',
+  err_INVALID_EMAIL: 'The email is not valid.',
+  err_INVALID_FIELD: 'The name is not valid.',
+  err_ALREADY_MANAGER: 'This person already manages this AMAP.',
+  err_FORBIDDEN: 'You are not allowed to do this.',
   err_UNKNOWN: 'Could not finish. Try again.',
 }
 

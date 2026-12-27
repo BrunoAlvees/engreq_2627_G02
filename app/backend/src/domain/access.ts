@@ -89,10 +89,15 @@ export interface AccessRepository {
   findCoProducerById(id: string): Promise<CoProducer | undefined>;
   // Records the leaving only if it was not recorded yet; false when another manager recorded it first.
   setCoProducerLeftOn(id: string, leftOn: CalendarDate): Promise<boolean>;
-  addFarmRole(r: FarmRole): Promise<FarmRole>;
+  listAmapManagers(amapId: string): Promise<Person[]>; // T7 (AC12): the people who manage the AMAP, by name
+  addFarmRole(r: FarmRole): Promise<FarmRole>; // fails with ROLE_NAME_TAKEN (409) when the farm has that name
   listFarmRoles(producerId: string): Promise<FarmRole[]>;
+  updateFarmRole(r: FarmRole): Promise<FarmRole>; // T7 (AC16); ROLE_NAME_TAKEN (409) as above
+  deleteFarmRole(id: string): Promise<void>; // T7 (AC16)
   saveFarmMember(m: FarmMember): Promise<FarmMember>; // creates, or replaces the roles of the same person and farm
+  addFarmMember(m: FarmMember): Promise<FarmMember>; // T7: create only; ALREADY_FARM_MEMBER (409) when they are one
   listFarmMembers(producerId: string): Promise<FarmMember[]>;
+  deleteFarmMember(id: string): Promise<void>; // T7 (AC17)
   saveSession(s: Session): Promise<void>;
   findSession(id: string): Promise<Session | undefined>;
   deleteSession(id: string): Promise<void>;
@@ -132,6 +137,9 @@ export interface Authenticator {
 const SESSION_DAYS = 7;
 // T7 (Q-T7-7 provisional): a password link is valid for one hour.
 const PASSWORD_LINK_MINUTES = 60;
+// T7 (AC10, AC11, AC12; provisional): the link sent to a person named for an AMAP or a farm who has no account yet is
+// valid for 7 days (they may not read the email at once).
+const INVITATION_LINK_DAYS = 7;
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -262,10 +270,7 @@ export class AccessService implements Authenticator {
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
     const person = email ? await this.repo.findPersonByEmail(email) : undefined;
     if (!person) return;
-    const token = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + PASSWORD_LINK_MINUTES * 60 * 1000);
-    await this.repo.savePasswordResetToken({ id: hashToken(token), personId: person.id, expiresAt, usedAt: null });
-    const link = `${(this.options.appUrl ?? 'http://localhost:5173').replace(/\/$/, '')}/password-reset?token=${token}`;
+    const link = await this.passwordLink(person.id, PASSWORD_LINK_MINUTES);
     // Not awaited, and a failure is only logged: the answer must not depend on whether the email has an account
     // (neither in time nor in status; code review).
     this.options.email?.send({
@@ -276,6 +281,51 @@ export class AccessService implements Authenticator {
         `Hello ${person.name},\n\nTo choose a new password open this link (valid for ${PASSWORD_LINK_MINUTES} minutes, once):\n${link}\n\n` +
         'Se não pediu, ignore este email. / If you did not ask for it, ignore this email.',
     }).catch((e: unknown) => console.error('Password link not sent:', e));
+  }
+
+  // T7, AC10 to AC12 (FR-06): the person named by email as a manager of an AMAP or a person of a farm. With an account,
+  // that account; without one, a new account with the name given (required then) and a link by email to choose
+  // its password (the same link as AC9, valid for INVITATION_LINK_DAYS). `invitedTo`: what the email says they
+  // were named for ("gestor da AMAP Porto / manager of AMAP Porto"). The caller sends the email with
+  // `sendInvitation` once the person is linked to the AMAP or farm (code review: no email for a naming that failed).
+  async personToName(input: { name?: unknown; email?: unknown }, invitedTo: { pt: string; en: string }) {
+    const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+    if (!EMAIL_SHAPE.test(email) || email.length > 254) throw invalid('INVALID_EMAIL', 'email must be an email address');
+    const existing = await this.repo.findPersonByEmail(email);
+    const nothingToSend = async () => {};
+    if (existing) return { person: existing, invited: false, sendInvitation: nothingToSend };
+    if (typeof input.name !== 'string' || !input.name.trim()) {
+      throw invalid('NAME_REQUIRED', 'this email has no account yet: give the name of the person');
+    }
+    let person: Person;
+    try {
+      person = await this.createPerson({ name: input.name, email, password: newPassword() });
+    } catch (e) {
+      // created at the same moment by someone else: use that account
+      const other = e instanceof DomainError && e.code === 'EMAIL_TAKEN' && (await this.repo.findPersonByEmail(email));
+      if (other) return { person: other, invited: false, sendInvitation: nothingToSend };
+      throw e;
+    }
+    const sendInvitation = async () => {
+      const link = await this.passwordLink(person.id, INVITATION_LINK_DAYS * 24 * 60);
+      this.options.email?.send({
+        to: person.email,
+        subject: 'FAIR-AMAP: a sua conta / your account',
+        text:
+          `Olá ${person.name},\n\nFoi nomeado(a) ${invitedTo.pt} na plataforma FAIR-AMAP. Para escolher a sua palavra-passe e entrar, abra este link (válido durante ${INVITATION_LINK_DAYS} dias, uma só vez):\n${link}\n\n` +
+          `Hello ${person.name},\n\nYou were named ${invitedTo.en} on the FAIR-AMAP platform. To choose your password and sign in, open this link (valid for ${INVITATION_LINK_DAYS} days, once):\n${link}\n\n` +
+          'Se o link deixar de funcionar, use "Esqueci-me da palavra-passe". / If the link no longer works, use "Forgot my password".',
+      }).catch((e: unknown) => console.error('Invitation not sent:', e));
+    };
+    return { person, invited: true, sendInvitation };
+  }
+
+  // A link to set the password (AC9 and the invitations): only the SHA-256 of its token is stored.
+  private async passwordLink(personId: string, minutes: number): Promise<string> {
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + minutes * 60 * 1000);
+    await this.repo.savePasswordResetToken({ id: hashToken(token), personId, expiresAt, usedAt: null });
+    return `${(this.options.appUrl ?? 'http://localhost:5173').replace(/\/$/, '')}/password-reset?token=${token}`;
   }
 
   // T7, AC9: sets the new password with the link's token. The link works once and expires; every open session of

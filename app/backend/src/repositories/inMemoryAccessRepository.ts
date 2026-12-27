@@ -77,7 +77,29 @@ export class InMemoryAccessRepository implements AccessRepository {
     c.leftOn = leftOn;
     return true;
   }
+  async listAmapManagers(amapId: string) {
+    return this.managers
+      .filter((m) => m.amapId === amapId)
+      .map((m) => this.people.find((p) => p.id === m.personId))
+      .filter((p): p is Person => p !== undefined)
+      .map((p) => ({ ...p }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  async updateFarmRole(r: FarmRole) {
+    if (this.roles.some((x) => x.id !== r.id && x.producerId === r.producerId && x.name === r.name)) throw roleNameTaken();
+    const i = this.roles.findIndex((x) => x.id === r.id);
+    if (i < 0) throw new DomainError(404, 'NOT_FOUND', 'FarmRole not found');
+    this.roles[i] = { ...r, permissions: [...r.permissions] };
+    return { ...r, permissions: [...r.permissions] };
+  }
+  async deleteFarmRole(id: string) {
+    this.roles = this.roles.filter((r) => r.id !== id);
+  }
+  async deleteFarmMember(id: string) {
+    this.members = this.members.filter((m) => m.id !== id);
+  }
   async addFarmRole(r: FarmRole) {
+    if (this.roles.some((x) => x.producerId === r.producerId && x.name === r.name)) throw roleNameTaken();
     this.roles.push({ ...r, permissions: [...r.permissions] });
     return { ...r, permissions: [...r.permissions] };
   }
@@ -93,6 +115,12 @@ export class InMemoryAccessRepository implements AccessRepository {
     if (i >= 0) this.members[i] = copy;
     else this.members.push(copy);
     return { ...copy, roleIds: [...copy.roleIds] };
+  }
+  async addFarmMember(m: FarmMember) {
+    if (this.members.some((x) => x.personId === m.personId && x.producerId === m.producerId)) {
+      throw new DomainError(409, 'ALREADY_FARM_MEMBER', 'this person already works in this farm');
+    }
+    return this.saveFarmMember(m);
   }
   async listFarmMembers(producerId: string) {
     return this.members.filter((m) => m.producerId === producerId).map((m) => ({ ...m, roleIds: [...m.roleIds] }));
@@ -131,3 +159,5 @@ export class InMemoryAccessRepository implements AccessRepository {
     for (const t of this.resetTokens.values()) if (t.personId === personId && !t.usedAt) t.usedAt = at;
   }
 }
+
+const roleNameTaken = () => new DomainError(409, 'ROLE_NAME_TAKEN', 'this farm already has a role with this name');

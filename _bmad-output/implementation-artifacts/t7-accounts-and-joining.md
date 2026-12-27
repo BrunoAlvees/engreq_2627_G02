@@ -1,8 +1,9 @@
 # T7: accounts, joining an AMAP and people in several AMAPs
 
 **Owner:** to assign at Sprint 2 planning · **Sprint:** 2 · **Due:** 03/01/2027
-**Status:** in-progress: AC1 to AC9 implemented on branch `t7-accounts-and-joining` (hpserver agent, 27/12), not reviewed
-yet by the owner; AC10 to AC17 in the next run. Acceptance criteria are still the 26/12 **proposals** (see "Implementation" below).
+**Status:** review: AC1 to AC17 implemented on branch `t7-accounts-and-joining` (hpserver agent, 27/12: part 1 AC1 to
+AC9, part 2 AC10 to AC17), not reviewed yet by the owner. Acceptance criteria are still the 26/12 **proposals** (see
+"Implementation" below).
 **Continues:** [T6 authentication and roles](t6-authentication.md) (in `main`).
 
 This is not a user story of the brief. It is the part of the TP1 SRS that the ten user stories need in order to work
@@ -174,7 +175,93 @@ the Braga manager reading Porto's co-producers.
 7. The AMAP in use is kept per browser (`localStorage`), not on the server: another device opens on the first AMAP.
 8. AC8 lands on an in-app list of AMAPs; the public page by region is US10's.
 
-### Not done yet (next run)
+## Implementation (hpserver agent, Claude Code, 27/12) — part 2: AC10 to AC17
 
-AC10 to AC17: the FAIR administrator naming the first manager / first farm person; a manager adding another manager;
-a farm's people and roles; a farm applying to or being invited by an AMAP (FR-08).
+Not reviewed yet by the owner. Points marked **provisional** follow an assumption of the question table, or a new one
+listed under "Open decisions (part 2)".
+
+### What each criterion does now
+
+| AC | Where | Tests (`tests/people.test.ts` unless said) |
+|---|---|---|
+| AC10 | `POST /api/amaps/:amapId/managers` `{ email, name? }` (FAIR or a manager of that AMAP) → 201 `{ person, invited }`; `GET …/managers`. With an account: that person becomes a manager. Without one: `name` is required (422 `NAME_REQUIRED`), the account is created with a random password and an email with a link to choose it is sent **after** the person is linked (the AC9 link, valid **7 days**, provisional). 409 `ALREADY_MANAGER`. Screen: FAIR's "Nova AMAP" asks for the first manager's email and name; each AMAP card shows its managers and has "Nomear gestor". If naming fails after the AMAP is created, the "Nomear gestor" dialog opens with the error (no second AMAP) | "T7 AC10" (4) |
+| AC11 | `POST /api/producers/:producerId/members` `{ email, name? }` by FAIR: the person gets the farm's management role "Gestão" with every permission (T6 assumption A3), created the first time. Screen: FAIR's "Nova quinta" asks for the first person; each farm card shows its people and has "Nomear pessoa" | "T7 AC11" (2) |
+| AC12 | Managers: as AC10, on the "Coprodutores" page (card "Gestores da AMAP"). Farm: the same route with `roleIds` (the farm's roles, at least one) by a farm's person with MEMBERS; create-only, so a second request at the same moment gets 409 `ALREADY_FARM_MEMBER` instead of replacing the roles. Screen: `/farm-people` "Pessoas e papéis" → "Adicionar pessoa" | "T7 AC12" (2) |
+| AC13 | Farm side `PUT /api/producers/:producerId/amaps/:amapId` `{ status: APPLIED, application }` (its people with MEMBERS, **provisional**): a text of 1 to 1000 characters on what it produces and how (Q-T7-9 provisional); sending it again while unanswered corrects the text. AMAP side `PUT /api/amaps/:amapId/producers/:producerId` `{ status: ACTIVE }` approves; `DELETE` on either side rejects or withdraws (the link is removed, **provisional**). Screens: `/farm-amaps` "AMAP da quinta" (apply, withdraw); the "Produtores da AMAP" card of US2 shows the application text with "Aceitar" / "Recusar" | "T7 AC13, AC14" (8) |
+| AC14 | AMAP side `{ status: INVITED }` invites (201); the farm accepts with `{ status: ACTIVE }` or declines with `DELETE`. Only `ACTIVE` counts as a supplier (opening emails of US2, offers of US3, subscriptions of US4): an invited farm gets 403 `NOT_AN_AMAP_SUPPLIER`. Each side may only make its own changes (409 `INVALID_SUPPLY_CHANGE`); every write is conditional on the status read before, so the two sides cannot overwrite each other. An accepted farm cannot be removed, only made inactive (409 `SUPPLY_NOT_PENDING`). Screens: "Convidar produtor" (US2 card) and "Aceitar" / "Recusar" on `/farm-amaps` | as AC13 |
+| AC15 | `GET /api/producers/:producerId/members` (people with their roles and permissions; also FAIR) and `GET …/farm-roles` (roles with permissions and how many people have each; only the farm). Screen: `/farm-people` | "AC15" (2) |
+| AC16 | `POST/PUT/DELETE /api/producers/:producerId/farm-roles[/:roleId]` `{ name, permissions }`: name 1 to 60 characters, unique in the farm (409 `ROLE_NAME_TAKEN`, also on rename); at least one known permission (422 `INVALID_PERMISSIONS`); a role someone has cannot be deleted (409 `ROLE_IN_USE`). The role "Gestão" cannot be changed or deleted, and its name is kept for it (409 `MANAGEMENT_ROLE_FIXED`, **provisional**) | "AC16" (3) |
+| AC17 | `PUT /api/producers/:producerId/members/:memberId` `{ roleIds }` and `DELETE …`. Refused with 409 `LAST_MEMBERS_PERSON` when no one in the farm would keep MEMBERS (also when a role loses MEMBERS). The person loses the farm's permissions at once (their account stays). A change to one's own place reloads the app | "AC17" (3) |
+
+Also: `tests/access.test.ts`, `supply.test.ts`, `periodOffer.test.ts`, `subscription.test.ts`, `delivery.test.ts` and
+`email.test.ts` set up their suppliers with an invitation and its acceptance (`tests/activeSupply.ts`), and
+`src/session/screens.test.ts` "T7 AC12, AC13 to AC17" (2) checks that only a farm's people with MEMBERS open the two
+farm screens.
+
+Tests: backend 331 (307 after part 1 + 24 in `tests/people.test.ts`), frontend 15 (13 + 2). Backend and frontend
+build. Also checked by hand against PostgreSQL (`fairamap_t7`, the Prisma repositories): naming a manager (invited),
+the first farm person with "Gestão", duplicate role name, removing the last MEMBERS person refused, application,
+rejection, invitation and acceptance.
+
+### Domain model: proposal for Bruno (part 2; `docs/tp2/diagrams/domainModel/` not changed)
+
+- **Supply** (Producer "supplies" AMAP): `status` SupplyStatus = APPLIED / INVITED / ACTIVE / INACTIVE instead of
+  `active`, and `application` (text) when the farm applied. A rejected application or a declined invitation removes
+  the link (provisional; joining requests keep REJECTED instead).
+- **FarmRole**: the role "Gestão" is fixed (every permission); others are defined by the farm.
+
+### Files changed (part 2)
+
+- Backend: `prisma/schema.prisma` (SupplyStatus, Supply.status and application); migration
+  `20261227001538_t7_supply_status` (links made before T7: active → ACTIVE, inactive → INACTIVE; the `active` column is
+  dropped); `src/domain/supply.ts` (rewritten: the two sides and their changes), `src/domain/people.ts` (new:
+  PeopleService), `src/domain/access.ts` (`personToName`, the invitation link, new repository methods),
+  `src/domain/periodOffer.ts`, `src/domain/subscription.ts`, `src/notifications/supplyProducerDirectory.ts` (ACTIVE
+  instead of `active`), `src/repositories/{inMemory,prisma}{Access,Supply}Repository.ts`, `src/routes/people.ts` (new),
+  `src/routes/supplies.ts`, `src/access/policy.ts`, `src/app.ts`, `src/server.ts`; tests `tests/people.test.ts` and
+  `tests/activeSupply.ts` (new), and the six test files above.
+- Frontend: `src/farm/` (new: `FarmPeople.tsx`, `FarmAmaps.tsx`, `api.ts`, `messages.ts`, `farm.css`),
+  `src/members/NamePersonForm.tsx` (new), `src/members/{Members.tsx, api.ts, messages.ts}`,
+  `src/admin/{Admin.tsx, messages.ts, admin.css}`, `src/subscriptionPeriods/{AmapProducers.tsx, api.ts, addSupplier.ts,
+  addSupplier.test.ts, messages.ts}`, `src/session/{screens.ts, screens.test.ts}`, `src/App.tsx`, `src/ui/index.tsx`
+  (menu items "AMAP da quinta" and "Pessoas e papéis").
+- Code of other stories touched: **US2 (Liane)**: the "Produtores da AMAP" card now invites a farm and answers
+  applications (as this story's "Impact" section said), `addSupplier` invites instead of linking as active, the API
+  returns `status` and `application` next to `active`; **US3, US4, US6**: "active supplier" now means status ACTIVE
+  (same behaviour); **T6**: access rules for the new routes; the FAIR screen.
+
+### Code review (`bmad-code-review`, 4 reviewers, 27/12)
+
+Fixed: the two sides of a farm–AMAP link could overwrite each other (writes are now conditional on the status read;
+removing deletes only an application or invitation); correcting an application's text was silently ignored; the
+management role "Gestão" could be renamed or weakened (it is now fixed and its name reserved); two requests adding
+the same person to a farm could replace the roles (create-only now); the invitation email was sent before the naming
+succeeded; changing a role deleted at the same moment gave a 500; the manager's screen had no texts for the new error
+codes and now reloads after a 409; the FAIR farm cards showed applications and invitations as "inativa"; removing a
+person used `window.confirm` (now the base Modal); a person who changes their own roles is not left on a screen they
+can no longer use; tests added for the 7-day invitation link, withdrawing an application or an invitation, correcting
+the text, the manager reactivating an accepted farm, renaming onto a taken name, and the conditional writes.
+
+### Open decisions for the owner (part 2)
+
+9. **Who acts for the farm** in its link with an AMAP: its people with MEMBERS (provisional). Could be OFFER, or a new
+   permission.
+10. **A rejected application or a declined invitation** removes the link: the farm sees the AMAP disappear from its
+    list, and nothing is kept. Keep a REJECTED / DECLINED state, like joining requests?
+11. **The farm cannot stop supplying** an AMAP itself (only the AMAP makes it inactive), and an inactive link has no
+    action on the farm's screen. The manager can make an inactive farm active again without asking the farm
+    (including links made before T7, which the farm never accepted; the migration made the active ones ACTIVE).
+12. **A manager who invited a farm can change its contact email** before the farm accepts (`farmContact` rule; it was
+    already so before T7, when the manager linked any farm alone, and US2's `addSupplier` relies on it). Require the
+    farm's acceptance first?
+13. **No notification** to the other side when a farm applies or is invited, nor to a person with an account who is
+    named (they see it on their screens). Left for T8 (notifications).
+14. **No way to remove an AMAP manager** (AC12 only adds). FAIR may also name more people after the first (AC10, AC11
+    say "first").
+15. **"At least one person with MEMBERS"** is checked, then written, without a lock: two people removing each other
+    at the same moment could both pass. Rare; accept, or a transaction per farm?
+16. **Invitation link valid 7 days**; when it expires the person uses "Esqueci-me da palavra-passe".
+17. The producer menu shows "AMAP da quinta" and "Pessoas e papéis" to every farm person (like the other farm items);
+    without MEMBERS the address opens their first screen.
+18. `GET /api/amaps/:amapId/producers` (with the application texts) is readable by any signed-in person, like the
+    other reads of Sprint 1.

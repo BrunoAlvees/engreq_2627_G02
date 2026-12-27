@@ -17,9 +17,15 @@ import { sessionToken } from './cookies.js';
 // - an AMAP's periods, delivery dates, opening (US2), producers (P6) and amounts and balances (US5): its AMAPManagers;
 // - subscribing to a period's offers (US4): the co-producers of the period's AMAP, each only their own;
 // - a farm's deliveries (US6): its FarmMembers with DELIVERIES, reading and recording (co-producer names, NFR-04);
-// - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP the farm supplies, or FAIR;
+// - a farm's contact email: the farm (MEMBERS permission), a manager of an AMAP linked to the farm (T7: also by an
+//   invitation not answered yet), or FAIR;
 // - T7: any signed-in person asks to join an AMAP and reads their own requests; the AMAP's managers read its
-//   requests and co-producers (personal data, NFR-04), decide the requests and record who left.
+//   requests and co-producers (personal data, NFR-04), decide the requests and record who left;
+// - T7: an AMAP's managers (read and name): FAIR (the first one, AC10) or its managers (AC12);
+// - T7: a farm's people: FAIR reads them and names the first one (AC11); its people with MEMBERS read, add, change
+//   and remove them and define the farm's roles (AC12, AC15 to AC17);
+// - T7: the link farm-AMAP (FR-08): the AMAP's managers invite, approve, reject (under /amaps); the farm's people with
+//   MEMBERS apply, accept, decline (under /producers; provisional: the permission of the farm's management).
 // Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
 // must add its rule here.
 
@@ -83,6 +89,8 @@ export function accessPolicy(deps: {
     if (actor.fairAdministrator || can.farm(actor, producerId, 'MEMBERS')) return true;
     try {
       const amaps = await deps.supplies.amapsOf(producerId);
+      // T7: any link, also an invitation not answered yet, so the manager can type the contact email of the farm
+      // they invite (US2, addSupplier). Open decision for the owner: require the farm's acceptance first.
       return amaps.some((a) => can.manage(actor, a.amap.id));
     } catch (e) {
       if (e instanceof DomainError && e.status === 404) return true;
@@ -158,6 +166,23 @@ export function accessPolicy(deps: {
   rule('patch', '/amaps/:amapId/joining-requests/:requestId', managesAmap);
   rule('get', '/amaps/:amapId/co-producers', managesAmap);
   rule('patch', '/amaps/:amapId/co-producers/:coProducerId', managesAmap);
+  // T7: naming AMAP managers and a farm's people and roles (personal data: reading has a rule too).
+  const adminOrManages: Rule = (a, req) => a.fairAdministrator || can.manage(a, param(req, 'amapId'));
+  const adminOrFarmMembers: Rule = (a, req) => a.fairAdministrator || can.farm(a, param(req, 'producerId'), 'MEMBERS');
+  rule('get', '/amaps/:amapId/managers', adminOrManages);
+  rule('post', '/amaps/:amapId/managers', adminOrManages);
+  rule('get', '/producers/:producerId/members', adminOrFarmMembers);
+  rule('post', '/producers/:producerId/members', adminOrFarmMembers);
+  rule('put', '/producers/:producerId/members/:memberId', farm('MEMBERS'));
+  rule('delete', '/producers/:producerId/members/:memberId', farm('MEMBERS'));
+  rule('get', '/producers/:producerId/farm-roles', farm('MEMBERS'));
+  rule('post', '/producers/:producerId/farm-roles', farm('MEMBERS'));
+  rule('put', '/producers/:producerId/farm-roles/:roleId', farm('MEMBERS'));
+  rule('delete', '/producers/:producerId/farm-roles/:roleId', farm('MEMBERS'));
+  // T7 (FR-08): the two sides of the link between a farm and an AMAP.
+  rule('delete', '/amaps/:amapId/producers/:producerId', managesAmap);
+  rule('put', '/producers/:producerId/amaps/:amapId', farm('MEMBERS'));
+  rule('delete', '/producers/:producerId/amaps/:amapId', farm('MEMBERS'));
 
   // 3. Changes without a rule are refused (the public ones above excepted).
   router.use((req: Request, _res: Response, next: NextFunction) => {

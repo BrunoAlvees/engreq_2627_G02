@@ -21,6 +21,7 @@ import { PrismaSubscriptionRepository } from './repositories/prismaSubscriptionR
 import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
 import { PrismaJoiningRequestRepository } from './repositories/prismaJoiningRequestRepository.js';
 import { JoiningService } from './domain/joiningRequest.js';
+import { PeopleService } from './domain/people.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
 import { PrismaPeriodOfferRepository } from './repositories/prismaPeriodOfferRepository.js';
 import { PrismaPhotoRepository } from './repositories/prismaPhotoRepository.js';
@@ -64,6 +65,8 @@ if (!appUrl) console.warn('APP_URL is not set: password links point to http://lo
 const access = new AccessService(accessRepository, catalogueRepository, periodRepository, { email: email.sender, appUrl });
 // T7: joining requests in PostgreSQL.
 const joining = new JoiningService(new PrismaJoiningRequestRepository(db), access, periodRepository);
+// T7: AMAP managers, a farm's people and roles.
+const people = new PeopleService(accessRepository, access, catalogueRepository, periodRepository);
 
 // US1: photos of products and baskets, in PostgreSQL.
 const photos = new PhotoService(new PrismaPhotoRepository(db));
@@ -97,6 +100,6 @@ const kpis = new ManagementKpiService(periodRepository, subscriptions);
 // US6: the producer records the delivered quantities in the subscriptions (PostgreSQL), which K1 (US7) reads.
 const deliveries = new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository);
 
-createApp({ catalogue, periods, periodOffers, supplies, access, joining, photos, accounts, kpis, deliveries, subscriptions: subscriptionService, payments, appUrl }).listen(port, () => {
+createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, deliveries, subscriptions: subscriptionService, payments, appUrl }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

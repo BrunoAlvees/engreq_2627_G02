@@ -160,7 +160,7 @@ describe('T6 who may change what', () => {
     const own = await manager.post(`/api/amaps/${porto}/subscription-periods`).send({ start: '2027-01-01', end: '2027-06-30' });
     expect(own.status).toBe(201);
     expect((await manager.post(`/api/subscription-periods/${own.body.id}/delivery-dates`).send({ date: '2027-01-12' })).status).toBe(201);
-    expect((await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({})).status).toBe(201);
+    expect((await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({ status: 'INVITED' })).status).toBe(201);
     expect((await manager.post(`/api/subscription-periods/${own.body.id}/opening`).send()).status).toBe(200);
 
     const other = await periods.createPeriod(braga, { start: '2027-01-01', end: '2027-06-30' });
@@ -168,7 +168,7 @@ describe('T6 who may change what', () => {
     expect((await manager.post(`/api/subscription-periods/${other.id}/delivery-dates`).send({ date: '2027-01-12' })).status).toBe(403);
     expect((await manager.delete(`/api/subscription-periods/${other.id}`)).status).toBe(403);
     expect((await manager.post(`/api/subscription-periods/${other.id}/opening`).send()).status).toBe(403);
-    expect((await manager.put(`/api/amaps/${braga}/producers/${bioGoods}`).send({})).status).toBe(403);
+    expect((await manager.put(`/api/amaps/${braga}/producers/${bioGoods}`).send({ status: 'INVITED' })).status).toBe(403);
   });
 
   it("only a manager of the period's AMAP calculates and reads its amounts and balances (US5)", async () => {
@@ -233,9 +233,10 @@ describe('T6 who may change what', () => {
   it("a farm's contact email: the farm, a manager of an AMAP it supplies, or FAIR; not other managers", async () => {
     const manager = await signIn('gestao@porto.example');
     expect((await manager.patch(`/api/producers/${bioGoods}`).send({ email: 'x@example.org' })).status).toBe(403);
-    await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({});
-    expect((await manager.patch(`/api/producers/${bioGoods}`).send({ email: 'biogoods@example.org' })).status).toBe(200);
+    await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({ status: 'INVITED' });
+    // T7: the manager who invited the farm types its contact email (US2, addSupplier)
     const sofia = await signIn('sofia@biogoods.example');
+    expect((await manager.patch(`/api/producers/${bioGoods}`).send({ email: 'biogoods@example.org' })).status).toBe(200);
     expect((await sofia.patch(`/api/producers/${bioGoods}`).send({ email: 'sofia@example.org' })).status).toBe(200);
     expect((await sofia.patch(`/api/producers/${serrinha}`).send({ email: 'x@example.org' })).status).toBe(403);
   });

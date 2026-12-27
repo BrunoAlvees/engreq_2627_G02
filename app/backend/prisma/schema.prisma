@@ -140,15 +140,27 @@ model AMAP {
 
 // ---- Proposal P6 (US2 step 5b): which producers supply which AMAP ------------------------------------
 
-// Domain model association Producer "supplies" AMAP (many-to-many, NFR-24). `active` is per AMAP: a farm can stop
+// Domain model association Producer "supplies" AMAP (many-to-many, NFR-24). The status is per AMAP: a farm can stop
 // supplying one AMAP and go on supplying another. Only active suppliers are notified (SRS use case FR-35) and can
 // make an offer in the AMAP's periods (US3).
+// T7 (FR-08, AC13, AC14; domain model proposal): the link has a status instead of the `active` flag. A farm applies
+// (APPLIED, with a short text on what it produces and how, Q-T7-9 provisional) or the AMAP's manager invites it
+// (INVITED); the farm is an active supplier only after the other side accepts (ACTIVE). INACTIVE: it stopped
+// supplying this AMAP (P6). A rejected application or a declined invitation removes the link (provisional).
+enum SupplyStatus {
+  APPLIED
+  INVITED
+  ACTIVE
+  INACTIVE
+}
+
 model Supply {
-  producerId String
-  amapId     String
-  active     Boolean  @default(true)
-  producer   Producer @relation(fields: [producerId], references: [id])
-  amap       AMAP     @relation(fields: [amapId], references: [id])
+  producerId  String
+  amapId      String
+  status      SupplyStatus @default(ACTIVE)
+  application String? // the farm's text when it applied (AC13)
+  producer    Producer     @relation(fields: [producerId], references: [id])
+  amap        AMAP         @relation(fields: [amapId], references: [id])
 
   @@id([producerId, amapId])
 }

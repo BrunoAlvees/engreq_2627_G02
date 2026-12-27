@@ -3,7 +3,7 @@ import { type CalendarDate, monthlyInstalmentsBy } from './calendarDate.js';
 import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
 import type { SubscriptionPeriod, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
-import type { SupplyRepository } from './supply.js';
+import { isActiveSupply, type SupplyRepository } from './supply.js';
 
 // US3: "As a Producer I want to create the offer of products in the subscription period defined by the AMAP
 // management (...): choose the dates on which I deliver, choose from my catalogue which products I deliver and on
@@ -141,7 +141,7 @@ export class PeriodOfferService {
 
   private async requireActiveSupplier(producerId: string, period: SubscriptionPeriod) {
     const supply = await this.supplies.find(producerId, period.amapId);
-    if (!supply?.active) throw notAnAmapSupplier();
+    if (!isActiveSupply(supply)) throw notAnAmapSupplier();
   }
 
   private async requirePeriod(periodId: unknown): Promise<SubscriptionPeriod> {
