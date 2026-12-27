@@ -8,6 +8,7 @@ import { PaymentService, paidOrPendingIn } from './domain/subscriptionPayment.js
 import { paymentsOff } from './payments/stripeGateway.js';
 import { InMemoryPaymentRepository } from './repositories/inMemoryPaymentRepository.js';
 import { BasketCompositionService } from './domain/basketComposition.js';
+import { ExclusionService } from './domain/exclusion.js';
 import { CatalogueService } from './domain/catalogue.js';
 import { DeliveryService } from './domain/delivery.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
@@ -18,6 +19,7 @@ import { DomainError } from './domain/types.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { ConsoleEmailSender } from './notifications/consoleEmailSender.js';
 import { InMemoryBasketCompositionRepository } from './repositories/inMemoryBasketCompositionRepository.js';
+import { InMemoryExclusionRepository } from './repositories/inMemoryExclusionRepository.js';
 import { InMemoryAccessRepository } from './repositories/inMemoryAccessRepository.js';
 import { InMemoryAccountStatementRepository } from './repositories/inMemoryAccountStatementRepository.js';
 import { InMemoryCatalogueRepository } from './repositories/inMemoryCatalogueRepository.js';
@@ -29,6 +31,7 @@ import { InMemorySupplyRepository } from './repositories/inMemorySupplyRepositor
 import { accountStatementRouter } from './routes/accountStatements.js';
 import { managementKpiRouter } from './routes/managementKpis.js';
 import { basketCompositionRouter } from './routes/basketCompositions.js';
+import { exclusionRouter } from './routes/exclusions.js';
 import { catalogueRouter } from './routes/catalogue.js';
 import { deliveryRouter } from './routes/deliveries.js';
 import { healthRouter } from './routes/health.js';
@@ -52,6 +55,7 @@ export function createApp(
     kpis?: ManagementKpiService;
     deliveries?: DeliveryService; // US6
     compositions?: BasketCompositionService; // US8
+    exclusions?: ExclusionService; // US9
     subscriptions?: SubscriptionService;
     // US4 phase 2: card payments (Stripe test mode) and the address the browser comes back to from Stripe.
     payments?: PaymentService;
@@ -109,6 +113,10 @@ export function createApp(
       compositionRepository, periodOfferRepository, periodRepository, catalogueRepository, subscriptionRepository, accessRepository,
       new ConsoleEmailSender(), todayInPortugal,
     );
+  // US9: the products each co-producer prefers not to receive in a basket, seen by the farm with the compositions (US8).
+  const exclusions =
+    options.exclusions ??
+    new ExclusionService(new InMemoryExclusionRepository(), catalogueRepository, compositions, periodRepository, subscriptionRepository);
   // US6: the producer records the delivered quantities in the same subscriptions (US4), which US7 (K1) reads; the
   // baskets of that date keep the composition they were delivered with (US8).
   const deliveries =
@@ -129,6 +137,7 @@ export function createApp(
   app.use('/api', managementKpiRouter(kpis));
   app.use('/api', deliveryRouter(deliveries));
   app.use('/api', basketCompositionRouter(compositions, subscriptionService));
+  app.use('/api', exclusionRouter(exclusions, subscriptionService));
   app.use('/api', subscriptionRouter(subscriptionService, payments, options.appUrl));
 
   // Domain errors become the matching HTTP status (401 / 403 / 404 / 409 / 422); anything else is a 500.
