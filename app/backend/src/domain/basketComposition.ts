@@ -169,6 +169,7 @@ export class BasketCompositionService {
       const to = await this.contacts.coProducerEmail(coProducerId);
       const base = { coProducerId, coProducerName, channel: 'EMAIL' as const };
       if (!to) {
+        await this.email.unreachable?.('COMPOSITION_PUBLISHED', period.amapId, coProducerName); // T8: stored (AC2, AC6)
         notifications.push({ ...base, status: 'FAILED', reason: 'NO_EMAIL_ADDRESS' });
         continue;
       }
@@ -325,6 +326,8 @@ export function compositionEmail(
       `Período de subscrição de ${period.dates.start.toDisplay()} a ${period.dates.end.toDisplay()}.`,
       'Pode ver a composição de cada entrega nas suas subscrições, na plataforma FAIR-AMAP.',
     ].join('\n'),
+    event: 'COMPOSITION_PUBLISHED', // T8: stored with the AMAP (AC2, AC6)
+    amapId: period.amapId,
   };
 }
 

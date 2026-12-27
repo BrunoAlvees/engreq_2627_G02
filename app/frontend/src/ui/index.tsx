@@ -1,7 +1,7 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
-import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Euro, Handshake, Layers, LogOut, PanelLeftClose, PanelLeftOpen, Search, ShoppingBasket, Truck, UserCog, Users } from 'lucide-react'
+import { BarChart3, Bell, Building2, CalendarDays, ClipboardList, CreditCard, Euro, Handshake, Layers, LogOut, PanelLeftClose, PanelLeftOpen, Search, ShoppingBasket, Truck, UserCog, Users } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import { ShellSession } from './shellSession.ts'
 import './ui.css'
@@ -44,6 +44,10 @@ export const NAV: Record<Role, { area: Record<Lang, string>; items: NavItem[] }>
     { id: 'join', label: { pt: 'Aderir a uma AMAP', en: 'Join an AMAP' }, path: '/join', icon: <Search size={20} /> },
   ] },
 }
+
+// T8 (AC4, AC6): every signed-in person has their notifications, in the menu of each role.
+const NOTIFICATIONS: NavItem = { id: 'notifications', label: { pt: 'Notificações', en: 'Notifications' }, path: '/notifications', icon: <Bell size={20} /> }
+for (const role of Object.keys(NAV) as Role[]) NAV[role].items.push(NOTIFICATIONS)
 
 const SOON: Record<Lang, string> = { pt: 'em breve', en: 'soon' }
 const SIGN_OUT: Record<Lang, string> = { pt: 'Sair', en: 'Sign out' }

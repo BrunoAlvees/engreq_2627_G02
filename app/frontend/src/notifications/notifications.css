@@ -1,0 +1,4 @@
+/* Task T8 screen: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.notifications-stack { display: flex; flex-direction: column; gap: 20px; }
+.notifications-hint { color: var(--muted); margin: 0; }
+.notifications-text { white-space: pre-wrap; margin: 0; font-family: inherit; }

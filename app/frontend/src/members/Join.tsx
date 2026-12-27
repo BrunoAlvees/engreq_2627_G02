@@ -52,7 +52,7 @@ export default function Join(props: { memberOf: { id: string }[] }) {
 
   return (
     // Someone who is not a co-producer yet sees only this item of the co-producer menu (the others need an AMAP).
-    <AppShell role="coproducer" active="join" only={props.memberOf.length === 0 ? ['join'] : undefined}
+    <AppShell role="coproducer" active="join" only={props.memberOf.length === 0 ? ['join', 'notifications'] : undefined}
       user={{ name: me.person.name, detail: me.person.email }}>
       <PageHeader eyebrow={t('joinKicker')} title={t('joinTitle')} actions={<LanguageSwitch />} />
       <div className="members-stack">

@@ -19,6 +19,10 @@ import { SupplyService } from './domain/supply.js';
 import { DomainError } from './domain/types.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { ConsoleEmailSender } from './notifications/consoleEmailSender.js';
+import { Notifier } from './domain/notifier.js';
+import { NotificationEvents } from './notifications/notificationEvents.js';
+import { notificationRouter } from './routes/notifications.js';
+import { InMemoryNotificationRepository } from './repositories/inMemoryNotificationRepository.js';
 import { InMemoryBasketCompositionRepository } from './repositories/inMemoryBasketCompositionRepository.js';
 import { InMemoryExclusionRepository } from './repositories/inMemoryExclusionRepository.js';
 import { InMemoryAccessRepository } from './repositories/inMemoryAccessRepository.js';
@@ -78,6 +82,10 @@ export function createApp(
     joining?: JoiningService; // T7: joining requests
     people?: PeopleService; // T7: AMAP managers, a farm's people and roles
     publicOffers?: PublicOfferService; // US10: what a visitor sees
+    // T8: the sender that stores every notification, and the emails of the events N2 to N9 (built on the same
+    // repositories as the services given above, by the tests that check them).
+    notifier?: Notifier;
+    notificationEvents?: NotificationEvents;
   } = {},
 ) {
   // The in-memory repositories are shared, so that US3 (period offers) sees the catalogue of US1, the periods of US2
@@ -90,6 +98,8 @@ export function createApp(
   const paymentRepository = new InMemoryPaymentRepository();
   const accessRepository = new InMemoryAccessRepository();
   const compositionRepository = new InMemoryBasketCompositionRepository();
+  // T8: every email goes through the Notifier, which stores it (AC2).
+  const notifier = options.notifier ?? new Notifier(new ConsoleEmailSender(), new InMemoryNotificationRepository());
   const catalogue =
     options.catalogue ?? new CatalogueService(catalogueRepository, periodOfferRepository, (id) => compositionRepository.usesProduct(id));
   const periods =
@@ -97,7 +107,7 @@ export function createApp(
     new SubscriptionPeriodService(
       periodRepository,
       new SupplyProducerDirectory(supplyRepository, catalogueRepository, accessRepository),
-      new ConsoleEmailSender(),
+      notifier,
     );
   const periodOffers =
     options.periodOffers ??
@@ -106,7 +116,7 @@ export function createApp(
     );
   const supplies = options.supplies ?? new SupplyService(supplyRepository, catalogueRepository, periodRepository);
   const access =
-    options.access ?? new AccessService(accessRepository, catalogueRepository, periodRepository, { email: new ConsoleEmailSender(), appUrl: options.appUrl });
+    options.access ?? new AccessService(accessRepository, catalogueRepository, periodRepository, { email: notifier, appUrl: options.appUrl });
   const joining = options.joining ?? new JoiningService(new InMemoryJoiningRequestRepository(), access, periodRepository);
   const people = options.people ?? new PeopleService(accessRepository, access, catalogueRepository, periodRepository);
   const photos = options.photos ?? new PhotoService(new InMemoryPhotoRepository());
@@ -128,7 +138,7 @@ export function createApp(
     options.compositions ??
     new BasketCompositionService(
       compositionRepository, periodOfferRepository, periodRepository, catalogueRepository, subscriptionRepository, accessRepository,
-      new ConsoleEmailSender(), todayInPortugal,
+      notifier, todayInPortugal,
     );
   // US7 Sprint 2: K6 reads the delivered products of US8; K7 the joining and leaving dates of T7.
   const productKpis =
@@ -145,26 +155,29 @@ export function createApp(
     new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository, (p, period, date) => compositions.keepDelivered(p, period, date));
   // US10: the visitor's view reads the periods (US2), the farms that supply each AMAP (P6) and the offers (US3, US4).
   const publicOffers = options.publicOffers ?? new PublicOfferService(periodRepository, supplies, subscriptionService, todayInPortugal);
+  const notificationEvents =
+    options.notificationEvents ?? new NotificationEvents(notifier, accessRepository, catalogueRepository, periodRepository);
   const app = express();
   app.use(express.json());
   // Every /api call goes through the access rules first (src/access/policy.ts).
   app.use('/api', accessPolicy({ authenticator: options.authenticator ?? access, periods, supplies }));
   app.use('/api', sessionRouter(access));
-  app.use('/api', joiningRouter(access, joining));
+  app.use('/api', joiningRouter(access, joining, notificationEvents));
+  app.use('/api', notificationRouter(notifier, access));
   app.use('/api', peopleRouter(people));
   app.use('/api/health', healthRouter);
   app.use('/api', publicOfferRouter(publicOffers));
   app.use('/api', catalogueRouter(catalogue));
   app.use('/api', photoRouter(photos));
   app.use('/api', subscriptionPeriodRouter(periods));
-  app.use('/api', periodOfferRouter(periodOffers));
+  app.use('/api', periodOfferRouter(periodOffers, notificationEvents));
   app.use('/api', supplyRouter(supplies));
-  app.use('/api', accountStatementRouter(accounts));
+  app.use('/api', accountStatementRouter(accounts, notificationEvents));
   app.use('/api', managementKpiRouter(kpis, productKpis, coProducerStay));
-  app.use('/api', deliveryRouter(deliveries));
+  app.use('/api', deliveryRouter(deliveries, notificationEvents));
   app.use('/api', basketCompositionRouter(compositions, subscriptionService));
   app.use('/api', exclusionRouter(exclusions, subscriptionService));
-  app.use('/api', subscriptionRouter(subscriptionService, payments, options.appUrl));
+  app.use('/api', subscriptionRouter(subscriptionService, payments, options.appUrl, notificationEvents));
 
   // Domain errors become the matching HTTP status (401 / 403 / 404 / 409 / 422); anything else is a 500.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

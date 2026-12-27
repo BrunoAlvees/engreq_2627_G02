@@ -30,6 +30,7 @@ import { sessionToken } from './cookies.js';
 //   and remove them and define the farm's roles (AC12, AC15 to AC17);
 // - T7: the link farm-AMAP (FR-08): the AMAP's managers invite, approve, reject (under /amaps); the farm's people with
 //   MEMBERS apply, accept, decline (under /producers; provisional: the permission of the farm's management).
+// - T8: a person's own notifications (any signed-in person); an AMAP's notifications: its AMAPManagers.
 // Anything else 403 FORBIDDEN. A change (POST/PUT/PATCH/DELETE) with no rule below is refused: a new route (US4 to US7)
 // must add its rule here.
 
@@ -216,6 +217,10 @@ export function accessPolicy(deps: {
   rule('delete', '/subscriptions/:subscriptionId/exclusions/:basketId', (a) => a.coProducerAmapIds.length > 0);
   rule('get', '/producers/:producerId/period-offers/:periodOfferId/exclusions', farm('OFFER'));
   rule('get', '/producers/:producerId/subscription-periods/:periodId/deliveries/:deliveryDateId/exclusions', farm('DELIVERIES'));
+
+  // T8 (AC6): the notifications of an AMAP (personal data: names and emails) only for its managers. A person's own
+  // (GET /me/notifications, AC4) needs only a session: the route reads those sent to the caller's email (AC5).
+  rule('get', '/amaps/:amapId/notifications', managesAmap);
 
   // 3. Changes without a rule are refused (the public ones above excepted).
   router.use((req: Request, _res: Response, next: NextFunction) => {

@@ -12,6 +12,7 @@ import FarmAmaps from './farm/FarmAmaps.tsx'
 import FarmPeople from './farm/FarmPeople.tsx'
 import Join from './members/Join.tsx'
 import Members from './members/Members.tsx'
+import Notifications from './notifications/Notifications.tsx'
 import { type Me, sessionApi } from './session/api.ts'
 import { amapsOf, lastUsedAmapId, rememberAmap } from './session/currentAmap.ts'
 import { PATHS, whatToShow } from './session/screens.ts'
@@ -24,6 +25,7 @@ import VisitorOffers from './visitors/VisitorOffers.tsx'
 
 // Task T6: nothing is shown before sign-in. Then the address picks the screen (session/screens.ts).
 // Task T7: /password-reset?token=… works before sign-in (AC9).
+// T8: /notifications for every signed-in person.
 // US10: /amaps (the active AMAPs and their offer) is public: anyone sees it, signed in or not.
 function App() {
   if (window.location.pathname.startsWith('/password-reset')) {
@@ -77,6 +79,7 @@ function SignedInApp() {
         {screen === 'members' && <Members />}
         {screen === 'coproducer' && <Subscriptions />}
         {screen === 'join' && <Join memberOf={me.coProducerOf} />}
+        {screen === 'notifications' && <Notifications />}
       </ShellSession.Provider>
     </SessionContext.Provider>
   )

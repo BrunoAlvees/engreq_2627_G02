@@ -63,3 +63,11 @@ describe('T7 AC12, AC13 to AC17: the farm screens', () => {
     expect(whatToShow(tiago, '/farm-amaps', '', null).screen).toBe('deliveries')
   })
 })
+
+describe('T8 AC4: every signed-in person opens their notifications', () => {
+  it('/notifications for anyone, also without an AMAP; never the first screen', () => {
+    expect(whatToShow(person({}), '/notifications', '', null).screen).toBe('notifications')
+    expect(whatToShow(person({ managedAmaps: [porto] }), '/notifications', '', null).screen).toBe('notifications')
+    expect(whatToShow(person({ coProducerOf: [porto] }), '/', '', null).screen).toBe('coproducer')
+  })
+})

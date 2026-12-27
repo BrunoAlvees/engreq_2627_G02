@@ -296,9 +296,9 @@ model PaymentOption {
 // Domain model: a Person acts as FAIRAdministrator, AMAPManager, CoProducer or FarmMember.
 
 model Person {
-  id                String             @id
+  id                String               @id
   name              String
-  email             String             @unique // login, lower case
+  email             String               @unique // login, lower case
   passwordHash      String // scrypt
   phone             String? // T7 (FR-04, Q-T7-2 provisional): optional
   fairAdministrator FAIRAdministrator?
@@ -584,4 +584,54 @@ model AccountStatement {
   calculation          PeriodCalculation @relation(fields: [periodId], references: [periodId], onDelete: Cascade)
 
   @@index([periodId])
+}
+
+// ---- T8: notifications of the actions that concern each person ------------------------------------------------
+
+// One notification sent (or not) to one address for one event (AC2; domain model proposal in t8-notifications.md).
+// recipient: the email address, lower case; a Person sees those sent to their email (AC4). amapId: the AMAP it belongs
+// to, for its managers (AC6); null for the account emails. No foreign keys: a notification is a record of what was
+// sent and stays when the AMAP's data change. seq keeps the order of those stored in the same millisecond.
+model Notification {
+  id        String               @id
+  seq       Int                  @default(autoincrement())
+  event     NotificationEvent
+  amapId    String?
+  recipient String
+  subject   String
+  text      String
+  createdAt DateTime             @default(now())
+  status    NotificationStatus
+  failure   NotificationFailure? // only when FAILED
+
+  @@index([recipient, createdAt])
+  @@index([amapId, createdAt])
+}
+
+// Same values as NOTIFICATION_EVENTS in src/domain/notification.ts.
+enum NotificationEvent {
+  PERIOD_OPENED
+  OFFER_CREATED
+  SUBSCRIPTION_CREATED
+  SUBSCRIPTION_CHANGED
+  SUBSCRIPTION_CANCELLED
+  PAYMENT_RECORDED
+  AMOUNTS_CALCULATED
+  COMPOSITION_PUBLISHED
+  DELIVERY_CHANGED
+  JOINING_REQUESTED
+  JOINING_DECIDED
+  PASSWORD_LINK
+  ACCOUNT_INVITATION
+  OTHER
+}
+
+enum NotificationStatus {
+  SENT
+  FAILED
+}
+
+enum NotificationFailure {
+  NO_EMAIL_ADDRESS
+  SEND_ERROR
 }

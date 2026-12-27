@@ -22,6 +22,9 @@ import { PublicOfferService } from './domain/publicOffer.js';
 import { SupplyService } from './domain/supply.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { emailSenderFromEnv } from './notifications/smtpEmailSender.js';
+import { Notifier } from './domain/notifier.js';
+import { NotificationEvents } from './notifications/notificationEvents.js';
+import { PrismaNotificationRepository } from './repositories/prismaNotificationRepository.js';
 import { PrismaSubscriptionRepository } from './repositories/prismaSubscriptionRepository.js';
 import { PrismaBasketCompositionRepository } from './repositories/prismaBasketCompositionRepository.js';
 import { PrismaExclusionRepository } from './repositories/prismaExclusionRepository.js';
@@ -49,10 +52,12 @@ const catalogue = new CatalogueService(catalogueRepository, periodOfferRepositor
 const accessRepository = new PrismaAccessRepository(db);
 const email = emailSenderFromEnv();
 console.log(`Emails: ${email.description}`);
+// T8: every email goes through the Notifier, which stores it in PostgreSQL with its result (AC2).
+const notifier = new Notifier(email.sender, new PrismaNotificationRepository(db));
 const periods = new SubscriptionPeriodService(
   periodRepository,
   new SupplyProducerDirectory(supplyRepository, catalogueRepository, accessRepository),
-  email.sender,
+  notifier,
 );
 const supplies = new SupplyService(supplyRepository, catalogueRepository, periodRepository);
 
@@ -71,7 +76,7 @@ const periodOffers = new PeriodOfferService(
 // link, sent by the same email sender as the period openings (APP_URL is where the link points to).
 const appUrl = process.env.APP_URL?.trim() || undefined;
 if (!appUrl) console.warn('APP_URL is not set: password links point to http://localhost:5173');
-const access = new AccessService(accessRepository, catalogueRepository, periodRepository, { email: email.sender, appUrl });
+const access = new AccessService(accessRepository, catalogueRepository, periodRepository, { email: notifier, appUrl });
 // T7: joining requests in PostgreSQL.
 const joining = new JoiningService(new PrismaJoiningRequestRepository(db), access, periodRepository);
 // T7: AMAP managers, a farm's people and roles.
@@ -110,7 +115,7 @@ const kpis = new ManagementKpiService(periodRepository, subscriptions);
 // US8: the composition of each basket on each delivery date, in PostgreSQL; the subscribers are told by email.
 const compositions = new BasketCompositionService(
   compositionRepository, periodOfferRepository, periodRepository, catalogueRepository, subscriptionRepository, accessRepository,
-  email.sender, todayInPortugal,
+  notifier, todayInPortugal,
 );
 // US9: the products each co-producer prefers not to receive in a basket, in PostgreSQL.
 const exclusions = new ExclusionService(new PrismaExclusionRepository(db), catalogueRepository, compositions, periodRepository, subscriptionRepository);
@@ -127,6 +132,9 @@ const coProducerStay = new CoProducerStayService(periodRepository, accessReposit
 // US10: what a visitor sees of the active AMAPs (public, read only).
 const publicOffers = new PublicOfferService(periodRepository, supplies, subscriptionService, todayInPortugal);
 
-createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, productKpis, coProducerStay, deliveries, compositions, exclusions, subscriptions: subscriptionService, payments, publicOffers, appUrl }).listen(port, () => {
+// T8: the emails of the events N2 to N9, to the people each one concerns.
+const notificationEvents = new NotificationEvents(notifier, accessRepository, catalogueRepository, periodRepository);
+
+createApp({ notifier, notificationEvents, catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, productKpis, coProducerStay, deliveries, compositions, exclusions, subscriptions: subscriptionService, payments, publicOffers, appUrl }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

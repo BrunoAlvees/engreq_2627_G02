@@ -280,6 +280,7 @@ export class AccessService implements Authenticator {
         `Olá ${person.name},\n\nPara escolher uma nova palavra-passe abra este link (válido durante ${PASSWORD_LINK_MINUTES} minutos, uma só vez):\n${link}\n\n` +
         `Hello ${person.name},\n\nTo choose a new password open this link (valid for ${PASSWORD_LINK_MINUTES} minutes, once):\n${link}\n\n` +
         'Se não pediu, ignore este email. / If you did not ask for it, ignore this email.',
+      event: 'PASSWORD_LINK', // T8 (N10): stored, so the person sees it in their notifications
     }).catch((e: unknown) => console.error('Password link not sent:', e));
   }
 
@@ -315,6 +316,7 @@ export class AccessService implements Authenticator {
           `Olá ${person.name},\n\nFoi nomeado(a) ${invitedTo.pt} na plataforma FAIR-AMAP. Para escolher a sua palavra-passe e entrar, abra este link (válido durante ${INVITATION_LINK_DAYS} dias, uma só vez):\n${link}\n\n` +
           `Hello ${person.name},\n\nYou were named ${invitedTo.en} on the FAIR-AMAP platform. To choose your password and sign in, open this link (valid for ${INVITATION_LINK_DAYS} days, once):\n${link}\n\n` +
           'Se o link deixar de funcionar, use "Esqueci-me da palavra-passe". / If the link no longer works, use "Forgot my password".',
+        event: 'ACCOUNT_INVITATION', // T8: stored
       }).catch((e: unknown) => console.error('Invitation not sent:', e));
     };
     return { person, invited: true, sendInvitation };

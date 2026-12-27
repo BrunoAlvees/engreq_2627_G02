@@ -229,7 +229,10 @@ export class SubscriptionPeriodService {
         const result = { producerId: producer.id, producerName: producer.name, channel: 'EMAIL' as const };
         // A farm with no contact email yet is reported, not skipped silently (proposal P6).
         const addresses = addressesOf(producer);
-        if (addresses.length === 0) return { ...result, status: 'FAILED', reason: 'NO_EMAIL_ADDRESS' };
+        if (addresses.length === 0) {
+          await this.email.unreachable?.('PERIOD_OPENED', period.amapId, producer.name); // T8: stored (AC2, AC6)
+          return { ...result, status: 'FAILED', reason: 'NO_EMAIL_ADDRESS' };
+        }
         try {
           await this.email.send(periodOpenedEmail({ ...producer, email: addresses.join(', ') }, amap.name, opened));
           return { ...result, status: 'SENT' };
