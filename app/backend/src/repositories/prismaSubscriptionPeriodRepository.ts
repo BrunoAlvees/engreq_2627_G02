@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { CalendarDate, DateRange } from '../domain/calendarDate.js';
+import type { Region } from '../domain/region.js';
 import {
   type AMAP,
   type DeliveryDate,
@@ -49,6 +50,10 @@ export class PrismaSubscriptionPeriodRepository implements SubscriptionPeriodRep
   }
   listAmaps() {
     return this.db.aMAP.findMany({ orderBy: { name: 'asc' } });
+  }
+  async setAmapRegion(id: string, region: Region | null) {
+    const { count } = await this.db.aMAP.updateMany({ where: { id }, data: { region } });
+    return count > 0;
   }
 
   async addPeriod(p: SubscriptionPeriod) {

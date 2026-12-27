@@ -62,6 +62,10 @@ export default function Login(props: { onSignedIn: (me: Me) => void }) {
           <Button variant="link" type="button" onClick={() => go('signin')}>{mode === 'register' ? t('haveAccount') : t('backToSignIn')}</Button>
         )}
       </div>
+      {/* US10: the active AMAPs and their offer, without signing in */}
+      <div className="login-links">
+        <span>{t('findAmap')} <Button variant="link" type="button" onClick={() => window.location.assign('/amaps')}>{t('seeAmaps')}</Button></span>
+      </div>
     </LoginFrame>
   )
 }

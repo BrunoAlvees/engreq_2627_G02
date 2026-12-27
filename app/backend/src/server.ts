@@ -13,6 +13,7 @@ import { DeliveryService } from './domain/delivery.js';
 import { PeriodOfferService } from './domain/periodOffer.js';
 import { PhotoService } from './domain/photo.js';
 import { SubscriptionPeriodService } from './domain/subscriptionPeriod.js';
+import { PublicOfferService } from './domain/publicOffer.js';
 import { SupplyService } from './domain/supply.js';
 import { SupplyProducerDirectory } from './notifications/supplyProducerDirectory.js';
 import { emailSenderFromEnv } from './notifications/smtpEmailSender.js';
@@ -100,6 +101,9 @@ const kpis = new ManagementKpiService(periodRepository, subscriptions);
 // US6: the producer records the delivered quantities in the subscriptions (PostgreSQL), which K1 (US7) reads.
 const deliveries = new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository);
 
-createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, deliveries, subscriptions: subscriptionService, payments, appUrl }).listen(port, () => {
+// US10: what a visitor sees of the active AMAPs (public, read only).
+const publicOffers = new PublicOfferService(periodRepository, supplies, subscriptionService, todayInPortugal);
+
+createApp({ catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, deliveries, subscriptions: subscriptionService, payments, publicOffers, appUrl }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

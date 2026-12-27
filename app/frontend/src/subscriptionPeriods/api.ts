@@ -1,12 +1,14 @@
 // REST client for the subscription periods (US2). Types mirror the JSON of the backend.
 import { type Lang, locale } from '../i18n/language.ts'
 import { ApiError } from '../shared/apiError.ts'
+import type { Region } from '../visitors/regions.ts'
 
 export { ApiError }
 
 export interface AMAP {
   id: string
   name: string
+  region?: Region | null // US10: the district of its delivery place (provisional), set by the FAIR administrator
 }
 export interface DeliveryDate {
   id: string
@@ -67,7 +69,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   amaps: () => call<AMAP[]>('GET', '/amaps'),
-  createAmap: (name: string) => call<AMAP>('POST', '/amaps', { name }),
+  createAmap: (name: string, region?: Region) => call<AMAP>('POST', '/amaps', { name, region }),
+  setAmapRegion: (id: string, region: Region | null) => call<AMAP>('PUT', `/amaps/${id}/region`, { region }), // US10
   periods: (amapId: string) => call<SubscriptionPeriod[]>('GET', `/amaps/${amapId}/subscription-periods`),
   createPeriod: (amapId: string, start: string, end: string) =>
     call<SubscriptionPeriod>('POST', `/amaps/${amapId}/subscription-periods`, { start, end }),

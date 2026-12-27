@@ -18,12 +18,18 @@ import Login, { PasswordReset } from './session/Login.tsx'
 import { SessionContext } from './session/SessionContext.ts'
 import SubscriptionPeriods from './subscriptionPeriods/SubscriptionPeriods.tsx'
 import { ShellSession } from './ui/shellSession.ts'
+import { isVisitorPath } from './visitors/links.ts'
+import VisitorOffers from './visitors/VisitorOffers.tsx'
 
 // Task T6: nothing is shown before sign-in. Then the address picks the screen (session/screens.ts).
 // Task T7: /password-reset?token=… works before sign-in (AC9).
+// US10: /amaps (the active AMAPs and their offer) is public: anyone sees it, signed in or not.
 function App() {
   if (window.location.pathname.startsWith('/password-reset')) {
     return <PasswordReset />
+  }
+  if (isVisitorPath(window.location.pathname)) {
+    return <VisitorOffers />
   }
   return <SignedInApp />
 }

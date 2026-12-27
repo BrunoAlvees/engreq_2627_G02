@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { CalendarDate, DateRange } from './calendarDate.js';
 import { DomainError, invalid, notFound } from './errors.js';
+import { parseRegion, type Region } from './region.js';
 import {
   addressesOf,
   type EmailSender,
@@ -16,6 +17,7 @@ import {
 export interface AMAP {
   id: string;
   name: string;
+  region?: Region | null; // US10: the district of its delivery place (provisional, Q-US10-1); none until FAIR sets it
 }
 
 // Sprint 1 has only two statuses (proposal P2 in the US2 story file): a period is created as DRAFT and the
@@ -49,6 +51,7 @@ export interface SubscriptionPeriodRepository {
   addAmap(a: AMAP): Promise<AMAP>;
   findAmap(id: string): Promise<AMAP | undefined>;
   listAmaps(): Promise<AMAP[]>;
+  setAmapRegion(id: string, region: Region | null): Promise<boolean>; // US10; false if there is no such AMAP
   addPeriod(p: SubscriptionPeriod): Promise<SubscriptionPeriod>;
   findPeriod(id: string): Promise<SubscriptionPeriod | undefined>;
   listPeriods(amapId: string): Promise<SubscriptionPeriod[]>; // ordered by start date
@@ -66,6 +69,7 @@ export interface SubscriptionPeriodRepository {
 
 export interface AmapInput {
   name?: unknown;
+  region?: unknown; // US10: optional when creating; a Region
 }
 export interface SubscriptionPeriodInput {
   start?: unknown;
@@ -110,7 +114,17 @@ export class SubscriptionPeriodService {
     if (typeof input.name !== 'string' || input.name.trim() === '') {
       throw invalid('INVALID_FIELD', 'name is required');
     }
-    return this.repo.addAmap({ id: randomUUID(), name: input.name.trim() });
+    // US10: the region only when given, so an AMAP without one keeps the shape it had before
+    const region = input.region === undefined || input.region === null || input.region === '' ? undefined : parseRegion(input.region);
+    return this.repo.addAmap({ id: randomUUID(), name: input.name.trim(), ...(region && { region }) });
+  }
+
+  // US10: the FAIR administrator sets or clears (null) the region of an AMAP, so it can be found by region.
+  async setAmapRegion(id: string, input: { region?: unknown }): Promise<AMAP> {
+    if (input.region === undefined) throw invalid('INVALID_REGION', 'region is required (null to clear it)');
+    const region = input.region === null ? null : parseRegion(input.region);
+    if (!(await this.repo.setAmapRegion(id, region))) throw notFound('AMAP');
+    return this.amap(id);
   }
 
   listAmaps(): Promise<AMAP[]> {

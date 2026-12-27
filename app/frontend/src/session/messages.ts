@@ -14,6 +14,8 @@ const pt = {
   signOut: 'Sair',
   // T7, AC1: creating an account
   noAccount: 'Ainda não tem conta?',
+  findAmap: 'Procura uma AMAP?', // US10
+  seeAmaps: 'Ver as AMAP e a sua oferta',
   createAccount: 'Criar conta',
   registerTitle: 'Criar conta',
   registerIntro: 'Depois de criar a conta, escolha a AMAP a que quer aderir.',
@@ -56,6 +58,8 @@ const en: Record<Key, string> = {
   err_UNKNOWN: 'Could not finish. Try again.',
   signOut: 'Sign out',
   noAccount: 'No account yet?',
+  findAmap: 'Looking for an AMAP?', // US10
+  seeAmaps: 'See the AMAPs and their offer',
   createAccount: 'Create an account',
   registerTitle: 'Create an account',
   registerIntro: 'Once the account is created, choose the AMAP you want to join.',

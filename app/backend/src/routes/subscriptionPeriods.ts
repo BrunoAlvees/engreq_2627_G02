@@ -10,6 +10,8 @@ export function subscriptionPeriodRouter(service: SubscriptionPeriodService): Ro
     res.status(201).location(`/api/amaps/${amap.id}`).json(amap);
   });
   router.get('/amaps', async (_req, res) => res.json(await service.listAmaps()));
+  // US10: the FAIR administrator sets the region of an AMAP (body { region }, null to clear it); answers the AMAP.
+  router.put('/amaps/:amapId/region', async (req, res) => res.json(await service.setAmapRegion(req.params.amapId, req.body ?? {})));
 
   router.post('/amaps/:amapId/subscription-periods', async (req, res) => {
     const period = await service.createPeriod(req.params.amapId, req.body ?? {});

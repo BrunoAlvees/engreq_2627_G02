@@ -7,6 +7,10 @@ const pt = {
   joinTitle: 'Encontrar uma AMAP',
   joinIntro: 'Escolha a AMAP perto de si e peça a adesão. A gestão da AMAP aprova o pedido; depois pode subscrever as ofertas dos produtores.',
   noAmapYet: 'Ainda não pertence a nenhuma AMAP.',
+  seePublicOffer: 'Ver as AMAP ativas por região e a oferta dos produtores', // US10
+  alreadyMember: 'Já é coprodutor desta AMAP.', // US10 AC7: "Quero aderir" for an AMAP the person cannot ask again
+  alreadyAsked: 'Já pediu a adesão a esta AMAP: a gestão vai responder ao seu pedido.',
+  unknownAmap: 'Esta AMAP já não está na plataforma. Escolha outra na lista.',
   amaps: 'AMAP na plataforma',
   noAmaps: 'Ainda não há AMAP na plataforma.',
   askToJoin: 'Pedir adesão',
@@ -79,6 +83,10 @@ const en: Record<Key, string> = {
   joinTitle: 'Find an AMAP',
   joinIntro: 'Choose the AMAP near you and ask to join. The AMAP management approves the request; then you can subscribe to the producers’ offers.',
   noAmapYet: 'You do not belong to any AMAP yet.',
+  seePublicOffer: 'See the active AMAPs by region and the producers’ offer', // US10
+  alreadyMember: 'You are already a co-producer of this AMAP.',
+  alreadyAsked: 'You have already asked to join this AMAP: the management will answer your request.',
+  unknownAmap: 'This AMAP is no longer on the platform. Choose another one from the list.',
   amaps: 'AMAPs on the platform',
   noAmaps: 'There are no AMAPs on the platform yet.',
   askToJoin: 'Ask to join',

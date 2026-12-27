@@ -1,0 +1,20 @@
+/* US10 public page: only layout on top of the base components (src/ui). Colours and fonts from index.css. */
+.visitor { min-height: 100vh; background: var(--cream-50); }
+.visitor-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+.visitor-brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-title); font-size: 24px; font-weight: 700; color: var(--green-900); text-decoration: none; }
+.visitor-bar-actions { display: flex; align-items: center; gap: 12px; }
+.visitor-main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 20px; }
+.visitor-hint { color: var(--muted); margin: 0; }
+.visitor-filter { max-width: 320px; }
+.visitor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.visitor-grid .ui-card { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.visitor-grid .ui-btn { margin-top: auto; }
+.visitor-meta { color: var(--muted); margin: 0; font-size: 14px; }
+.visitor-join { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.visitor-farm { display: flex; align-items: center; gap: 12px; }
+.visitor-farm img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.visitor-item { display: flex; align-items: center; gap: 12px; }
+.visitor-item img { width: 56px; height: 56px; border-radius: var(--radius); object-fit: cover; flex: none; }
+.visitor-item small { display: block; color: var(--muted); }
+.visitor-dates { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.visitor-price { text-align: right; white-space: nowrap; }
