@@ -21,9 +21,10 @@ describe('T7 AC8: a person without any AMAP', () => {
     }
   })
 
-  it('a co-producer still opens their subscriptions first, and can open /join', () => {
+  it('a co-producer opens the home screen first, and can open /coproducer and /join', () => {
     const rita = person({ coProducerOf: [porto] })
-    expect(whatToShow(rita, '/', '', null).screen).toBe('coproducer')
+    expect(whatToShow(rita, '/', '', null).screen).toBe('home')
+    expect(whatToShow(rita, '/coproducer', '', null).screen).toBe('coproducer')
     expect(whatToShow(rita, '/join', '', null).screen).toBe('join')
   })
 })
@@ -37,7 +38,7 @@ describe('T7 AC6: the AMAP in use decides the screens and their data', () => {
     expect(inPorto.me.managedAmaps).toEqual([porto])
     expect(inPorto.me.coProducerOf).toEqual([])
     const inBraga = whatToShow(rita, '/periods', '', 'braga')
-    expect(inBraga).toMatchObject({ screen: 'coproducer', amap: braga }) // not a manager in Braga
+    expect(inBraga).toMatchObject({ screen: 'home', amap: braga }) // not a manager in Braga
     expect(inBraga.me.managedAmaps).toEqual([])
   })
 
@@ -59,8 +60,8 @@ describe('T7 AC12, AC13 to AC17: the farm screens', () => {
 
   it('without MEMBERS those addresses open the person’s first screen', () => {
     const tiago = farm(['DELIVERIES'])
-    expect(whatToShow(tiago, '/farm-people', '', null).screen).toBe('deliveries')
-    expect(whatToShow(tiago, '/farm-amaps', '', null).screen).toBe('deliveries')
+    expect(whatToShow(tiago, '/farm-people', '', null).screen).toBe('home')
+    expect(whatToShow(tiago, '/farm-amaps', '', null).screen).toBe('home')
   })
 })
 
@@ -68,6 +69,14 @@ describe('T8 AC4: every signed-in person opens their notifications', () => {
   it('/notifications for anyone, also without an AMAP; never the first screen', () => {
     expect(whatToShow(person({}), '/notifications', '', null).screen).toBe('notifications')
     expect(whatToShow(person({ managedAmaps: [porto] }), '/notifications', '', null).screen).toBe('notifications')
-    expect(whatToShow(person({ coProducerOf: [porto] }), '/', '', null).screen).toBe('coproducer')
+    expect(whatToShow(person({ coProducerOf: [porto] }), '/', '', null).screen).toBe('home')
+  })
+})
+
+describe('home and catalogue addresses', () => {
+  it('"/" is the home screen and the catalogue has its own address', () => {
+    const sofia = person({ farms: [{ producer: { id: 'bio', name: 'BioGoods' }, roles: ['Papel'], permissions: ['CATALOGUE'] }] })
+    expect(whatToShow(sofia, '/', '', null).screen).toBe('home')
+    expect(whatToShow(sofia, '/catalogue', '', null).screen).toBe('catalogue')
   })
 })

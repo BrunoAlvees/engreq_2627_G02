@@ -36,6 +36,8 @@ export interface EmailMessage {
   // an email without them (tests of other stories) is still sent; it is then stored as OTHER, with no AMAP.
   event?: NotificationEvent;
   amapId?: string | null;
+  // The screen where the recipient sees or answers it (e.g. '/members'): the Notifier adds it to the email as a link.
+  path?: string;
 }
 
 // T8: the events that notify someone (story file t8-notifications.md, table "Events proposed"; N1 to N10 = MVP,
@@ -101,6 +103,7 @@ export function periodOpenedEmail(
       'Já pode criar a sua oferta para este período na plataforma FAIR-AMAP.',
     ].join('\n'),
     event: 'PERIOD_OPENED', // T8: stored with the AMAP (AC2, AC6)
+    path: `/offer?period=${period.id}`,
     amapId: period.amapId,
   };
 }

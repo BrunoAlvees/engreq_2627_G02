@@ -398,6 +398,11 @@ export class AccessService implements Authenticator {
     return { ...coProducer, leftOn };
   }
 
+  // A person's name and email, for lists that show who asked (e.g. a farm application).
+  findPersonById(id: string) {
+    return this.repo.findPerson(id);
+  }
+
   // The farm's management role, with every permission, created the first time (decision of 09/12).
   async farmManagementRole(producerId: string): Promise<FarmRole> {
     if (!(await this.catalogue.findProducer(producerId))) throw notFound('Producer');

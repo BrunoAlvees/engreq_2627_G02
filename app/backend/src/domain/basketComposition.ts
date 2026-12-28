@@ -328,6 +328,7 @@ export function compositionEmail(
     ].join('\n'),
     event: 'COMPOSITION_PUBLISHED', // T8: stored with the AMAP (AC2, AC6)
     amapId: period.amapId,
+    path: '/coproducer/mine',
   };
 }
 

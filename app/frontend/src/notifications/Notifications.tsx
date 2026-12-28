@@ -4,7 +4,7 @@ import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, Table } from '../ui'
 import { type Notification, notificationsApi } from './api.ts'
-import { sentAt, shellRole } from './format.ts'
+import { linkOf, sentAt, shellRole } from './format.ts'
 import { messages } from './messages.ts'
 import './notifications.css'
 
@@ -31,6 +31,11 @@ export default function Notifications() {
     n.status === 'SENT' ? <Badge tone="success">{t('sent')}</Badge>
       : <Badge tone="warning">{t('failed')}{n.failure && ` · ${t(`failure_${n.failure}`)}`}</Badge>
   const view = (n: Notification) => <Button variant="link" onClick={() => setOpen(n)}>{t('open')}</Button>
+  // only on the person's own notifications: the link is to the screen of whoever received it
+  const go = (n: Notification) => {
+    const path = linkOf(n.text)
+    return path && <Button variant="link" onClick={() => window.location.assign(path)}>{t('go')}</Button>
+  }
   const failed = ofAmap?.filter((n) => n.status === 'FAILED').length ?? 0
 
   return (
@@ -51,7 +56,7 @@ export default function Notifications() {
                     <td>{t(`ev_${n.event}`)}</td>
                     <td>{n.subject}</td>
                     <td>{result(n)}</td>
-                    <td>{view(n)}</td>
+                    <td className="notifications-actions">{view(n)} {go(n)}</td>
                   </tr>
                 ))}
               </Table>
@@ -80,6 +85,7 @@ export default function Notifications() {
       {open && (
         <Modal title={open.subject} hint={`${sentAt(open.createdAt, lang)} · ${open.recipient}`} closeLabel={t('close')} onClose={() => setOpen(undefined)}>
           <pre className="notifications-text">{open.text}</pre>
+          {mine?.some((n) => n.id === open.id) && go(open)}
         </Modal>
       )}
     </AppShell>

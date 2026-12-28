@@ -16,6 +16,7 @@ export interface DeliveryDateRef {
 
 // One row of the farm's list of deliveries in a period.
 export interface DeliverySummary {
+  recordable?: boolean // the delivery date has arrived
   deliveryDate: DeliveryDateRef
   coProducers: number
   subscribed: number

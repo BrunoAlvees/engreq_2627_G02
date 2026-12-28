@@ -7,3 +7,5 @@
 .members-check { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; cursor: pointer; }
 .members-check input { width: 20px; height: 20px; accent-color: var(--green-700); flex: none; }
 .members-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.members-detail { display: block; color: var(--muted); font-size: 14px; }

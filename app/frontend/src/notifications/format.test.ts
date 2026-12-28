@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sentAt, shellRole } from './format.ts'
+import { linkOf, sentAt, shellRole } from './format.ts'
 
 const none = { managedAmaps: [], farms: [], coProducerOf: [], fairAdministrator: false }
 
@@ -15,5 +15,16 @@ describe('T8 AC4: the list of notifications', () => {
     expect(shellRole({ ...none, coProducerOf: [{}] })).toBe('coproducer')
     expect(shellRole({ ...none, fairAdministrator: true })).toBe('admin')
     expect(shellRole(none)).toBe('coproducer')
+  })
+})
+
+describe('the link of a notification', () => {
+  it('reads the screen from the email text, keeping only the path inside the app', () => {
+    expect(linkOf('Olá,\n\nAbrir na plataforma: https://fairamap.test/members?amap=porto')).toBe('/members?amap=porto')
+    expect(linkOf('Abrir na plataforma: https://elsewhere.example//evil.example/x')).toBe('/evil.example/x')
+  })
+
+  it('gives nothing for an email without that line', () => {
+    expect(linkOf('Olá,\n\nPode ver os detalhes na plataforma FAIR-AMAP.')).toBeUndefined()
   })
 })

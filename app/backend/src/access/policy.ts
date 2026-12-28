@@ -188,6 +188,11 @@ export function accessPolicy(deps: {
   // T7: joining an AMAP (any signed-in person, for themselves) and the managers' side (requests, co-producers, leaving).
   rule('post', '/amaps/:amapId/joining-requests', () => true);
   rule('get', '/amaps/:amapId/joining-requests', managesAmap);
+  // FR-08: a member (accepted co-producer) of the AMAP applies with a new farm; only the AMAP's managers read and decide.
+  // Membership first: decided by Leonor on 28/12 (TP1 lets a producer apply directly; the group has to confirm).
+  rule('post', '/amaps/:amapId/farm-applications', (a, req) => a.coProducerAmapIds.includes(param(req, 'amapId')));
+  rule('get', '/amaps/:amapId/farm-applications', managesAmap); // the applicants' names and emails
+  rule('patch', '/amaps/:amapId/farm-applications/:applicationId', managesAmap);
   rule('patch', '/amaps/:amapId/joining-requests/:requestId', managesAmap);
   rule('get', '/amaps/:amapId/co-producers', managesAmap);
   rule('patch', '/amaps/:amapId/co-producers/:coProducerId', managesAmap);

@@ -76,7 +76,7 @@ export default function AmapProducers(props: {
         <p className="periods-hint">{t('noSuppliers')}</p>
       ) : (
         <Table columns={[t('colProducer'), t('colEmail'), t('colState'), '']}>
-          {suppliers.map(({ producer, status, application }) => (
+          {suppliers.map(({ producer, status, application, peopleWithAccount }) => (
             <tr key={producer.id}>
               <td>
                 <strong>{producer.name}</strong>
@@ -99,7 +99,9 @@ export default function AmapProducers(props: {
                   />
                   <Button variant="secondary">{t('saveEmail')}</Button>
                 </form>
-                {!producer.email && <span className="periods-failed">{t('noEmailYet')}</span>}
+                {!producer.email && (peopleWithAccount
+                  ? <span className="periods-saved">{t('onlyPeople')}</span>
+                  : <span className="periods-failed">{t('noEmailYet')}</span>)}
                 {saved === producer.id && <span className="periods-saved">{t('saved')}</span>}
               </td>
               <td>

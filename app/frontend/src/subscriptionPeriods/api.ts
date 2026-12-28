@@ -27,6 +27,7 @@ export interface Producer {
 export type SupplyStatus = 'APPLIED' | 'INVITED' | 'ACTIVE' | 'INACTIVE'
 export interface AmapSupplier {
   producer: Producer
+  peopleWithAccount?: number
   status: SupplyStatus
   active: boolean
   application: string | null

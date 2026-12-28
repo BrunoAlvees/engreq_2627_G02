@@ -9,6 +9,8 @@ FAIR-AMAP, ENGREQ (ISEP 2026/27), Group 02. A web platform that supports the reg
 activity of AMAPs/CSAs. Pilot: AMAP Porto. TP2 = build an MVP in two Scrum sprints
 (Sprint 1: 23/11 → 13/12, Sprint 2: 14/12 → 10/01). Brief: `docs/briefs/engreq_tp2_2026_27.pdf`.
 
+**Sprint 2: read [docs/tp2/Sprint2TeamGuideEN.md](docs/tp2/Sprint2TeamGuideEN.md) first** (owners, deadlines, how the stories connect).
+
 ## The plan is the group's, not yours
 
 1. **Never invent requirements.** The sources of truth, in this order:

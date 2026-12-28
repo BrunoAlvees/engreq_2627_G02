@@ -21,9 +21,12 @@ export class Notifier implements EmailSender {
   constructor(
     private readonly sender: EmailSender,
     private readonly repo: NotificationRepository,
+    // Where the application is, for the links in the emails.
+    private readonly appUrl = 'http://localhost:5173',
   ) {}
 
-  async send(message: EmailMessage): Promise<void> {
+  async send(original: EmailMessage): Promise<void> {
+    const message = this.withLink(original);
     try {
       await this.sender.send(message);
     } catch (e) {
@@ -46,6 +49,15 @@ export class Notifier implements EmailSender {
   // AC6: the notifications of one AMAP, newest first, for its managers (the screen shows which failed).
   async ofAmap(amapId: string): Promise<Notification[]> {
     return this.repo.listByAmap(amapId);
+  }
+
+  // One line with the address of the recipient's screen, in the AMAP the email is about. The app reads this same line
+  // to offer the link in the list of notifications.
+  private withLink(message: EmailMessage): EmailMessage {
+    if (!message.path) return message;
+    const url = new URL(message.path, this.appUrl);
+    if (message.amapId) url.searchParams.set('amap', message.amapId);
+    return { ...message, text: `${message.text}\n\nAbrir na plataforma: ${url.href}` };
   }
 
   private async store(message: EmailMessage, status: NotificationStatus, failure: NotificationFailure | null) {

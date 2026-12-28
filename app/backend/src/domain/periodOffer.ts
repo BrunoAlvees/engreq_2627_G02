@@ -121,6 +121,11 @@ export class PeriodOfferService {
     return this.offers.update({ ...current, lines, paymentOptions });
   }
 
+  // Whether co-producers already subscribed: the screen then shows the offer read-only instead of failing on save.
+  async isLocked(offerId: string): Promise<boolean> {
+    return this.subscribed(offerId);
+  }
+
   async get(producerId: string, id: string): Promise<PeriodOffer> {
     await this.requireProducer(producerId);
     const offer = await this.offers.find(id);

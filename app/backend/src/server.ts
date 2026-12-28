@@ -31,6 +31,8 @@ import { PrismaExclusionRepository } from './repositories/prismaExclusionReposit
 import { PrismaAccessRepository } from './repositories/prismaAccessRepository.js';
 import { PrismaJoiningRequestRepository } from './repositories/prismaJoiningRequestRepository.js';
 import { JoiningService } from './domain/joiningRequest.js';
+import { FarmApplicationService } from './domain/farmApplication.js';
+import { PrismaFarmApplicationRepository } from './repositories/prismaFarmApplicationRepository.js';
 import { PeopleService } from './domain/people.js';
 import { PrismaCatalogueRepository } from './repositories/prismaCatalogueRepository.js';
 import { PrismaPeriodOfferRepository } from './repositories/prismaPeriodOfferRepository.js';
@@ -53,13 +55,14 @@ const accessRepository = new PrismaAccessRepository(db);
 const email = emailSenderFromEnv();
 console.log(`Emails: ${email.description}`);
 // T8: every email goes through the Notifier, which stores it in PostgreSQL with its result (AC2).
-const notifier = new Notifier(email.sender, new PrismaNotificationRepository(db));
+const notifier = new Notifier(email.sender, new PrismaNotificationRepository(db), process.env.APP_URL?.trim() || undefined);
 const periods = new SubscriptionPeriodService(
   periodRepository,
   new SupplyProducerDirectory(supplyRepository, catalogueRepository, accessRepository),
   notifier,
 );
-const supplies = new SupplyService(supplyRepository, catalogueRepository, periodRepository);
+const supplies = new SupplyService(supplyRepository, catalogueRepository, periodRepository,
+  async (producerId) => (await accessRepository.listFarmMembers(producerId)).length);
 
 const port = Number(process.env.PORT ?? 3000);
 // US3 reads the catalogue (US1) and the periods (US2) through their repositories.
@@ -123,18 +126,21 @@ const exclusions = new ExclusionService(new PrismaExclusionRepository(db), catal
 // baskets of that date keep the composition they were delivered with (US8).
 const deliveries = new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository, (p, period, date) =>
   compositions.keepDelivered(p, period, date),
+  todayInPortugal,
 );
 
 // US7 Sprint 2: K6 (per product, from the US8 compositions) and K7 (time co-producers stay, from the T7 dates).
 const productKpis = new ProductKpiService(periodRepository, subscriptionRepository, catalogueRepository, compositions);
 const coProducerStay = new CoProducerStayService(periodRepository, accessRepository, todayInPortugal);
 
+// FR-08: applications of new farms, in PostgreSQL.
+const farmApplications = new FarmApplicationService(new PrismaFarmApplicationRepository(db), catalogue, access, supplies);
 // US10: what a visitor sees of the active AMAPs (public, read only).
 const publicOffers = new PublicOfferService(periodRepository, supplies, subscriptionService, todayInPortugal);
 
 // T8: the emails of the events N2 to N9, to the people each one concerns.
 const notificationEvents = new NotificationEvents(notifier, accessRepository, catalogueRepository, periodRepository);
 
-createApp({ notifier, notificationEvents, catalogue, periods, periodOffers, supplies, access, joining, people, photos, accounts, kpis, productKpis, coProducerStay, deliveries, compositions, exclusions, subscriptions: subscriptionService, payments, publicOffers, appUrl }).listen(port, () => {
+createApp({ notifier, notificationEvents, catalogue, periods, periodOffers, supplies, access, joining, farmApplications, people, photos, accounts, kpis, productKpis, coProducerStay, deliveries, compositions, exclusions, subscriptions: subscriptionService, payments, publicOffers, appUrl }).listen(port, () => {
   console.log(`FAIR-AMAP API on http://localhost:${port}`);
 });

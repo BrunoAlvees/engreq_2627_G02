@@ -1,20 +1,29 @@
 import { Router } from 'express';
 import type { SupplyService } from '../domain/supply.js';
+import type { NotificationEvents } from '../notifications/notificationEvents.js';
 
 // Proposal P6: which producers supply which AMAP. Task T7 (FR-08): each side has its own address for the same link,
 // so the access rules (src/access/policy.ts) can say who may call it: the AMAP's managers under /amaps, the farm's
 // people with MEMBERS under /producers.
-export function supplyRouter(service: SupplyService): Router {
+export function supplyRouter(service: SupplyService, events: NotificationEvents): Router {
   const router = Router();
+  const isApplication = async (producerId: string, amapId: string) =>
+    (await service.amapsOf(producerId)).some((s) => s.amap.id === amapId && s.status === 'APPLIED');
 
   // The AMAP's side: invite a farm (201), approve its application, make it inactive or active again (200).
   router.put('/amaps/:amapId/producers/:producerId', async (req, res) => {
-    const { supply, created } = await service.changeByAmap(req.params.amapId, req.params.producerId, req.body ?? {});
+    const { amapId, producerId } = req.params;
+    const applied = await isApplication(producerId, amapId).catch(() => false); // unknown farm: the service answers 404
+    const { supply, created } = await service.changeByAmap(amapId, producerId, req.body ?? {});
+    if (applied && supply.status === 'ACTIVE') await events.farmDecided(amapId, producerId, true);
     res.status(created ? 201 : 200).json(supply);
   });
   // Reject an application or withdraw an invitation.
   router.delete('/amaps/:amapId/producers/:producerId', async (req, res) => {
-    await service.removePending(req.params.amapId, req.params.producerId);
+    const { amapId, producerId } = req.params;
+    const applied = await isApplication(producerId, amapId).catch(() => false);
+    await service.removePending(amapId, producerId);
+    if (applied) await events.farmDecided(amapId, producerId, false);
     res.status(204).end();
   });
   // The producers of one AMAP, with the status of each link (and the text of an application).

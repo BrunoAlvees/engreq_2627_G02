@@ -1,3 +1,4 @@
+import type { CalendarDate } from './calendarDate.js';
 import type { CatalogueRepository } from './catalogue.js';
 import { DomainError, invalid, notFound } from './errors.js';
 import type { OfferKind } from './periodOffer.js';
@@ -45,6 +46,7 @@ export interface DeliverySummary {
   delivered: number | null; // Σ delivered quantity, null until the delivery is recorded
   changedLines: number; // lines where delivered ≠ subscribed
   recorded: boolean;
+  recordable: boolean; // the delivery date has arrived
 }
 
 export interface DeliveryInput {
@@ -61,7 +63,13 @@ export class DeliveryService {
     private readonly catalogue: Pick<CatalogueRepository, 'findProducer' | 'findSimpleOffer' | 'findProduct' | 'findBasket'>,
     // US8: told when a delivery is recorded, so the baskets of that date keep the composition they were delivered with.
     private readonly onRecorded?: (producerId: string, periodId: string, deliveryDateId: string) => Promise<void>,
+    // Today in Portugal: with it, a delivery is only recorded on its date or after (Sprint Review F3, backlog B-22).
+    private readonly today?: () => CalendarDate,
   ) {}
+
+  private arrived(date: CalendarDate): boolean {
+    return !this.today || date.compareTo(this.today()) <= 0;
+  }
 
   // AC1: the producer's deliveries in a period: one row per delivery date on which co-producers subscribed to it.
   async list(producerId: string, periodId: string): Promise<{ period: SubscriptionPeriod; deliveries: DeliverySummary[] }> {
@@ -78,6 +86,7 @@ export class DeliveryService {
         delivered: recorded ? lines.reduce((sum, { l }) => sum + (l.deliveredQuantity ?? 0), 0) : null,
         changedLines: lines.filter(({ l }) => l.deliveredQuantity !== null && l.deliveredQuantity !== l.subscribedQuantity).length,
         recorded,
+        recordable: this.arrived(deliveryDate.date),
       });
     }
     return { period, deliveries };
@@ -98,6 +107,9 @@ export class DeliveryService {
     const { period, mine } = await this.load(producerId, periodId);
     const deliveryDate = this.requireDate(period, deliveryDateId);
     if (period.status !== 'OPEN') throw periodNotOpen();
+    if (!this.arrived(deliveryDate.date)) {
+      throw new DomainError(409, 'DELIVERY_NOT_YET', 'a delivery is recorded on its date or after it');
+    }
     const expected = new Map<string, true>();
     for (const s of mine) for (const l of s.lines) if (l.deliveryDateId === deliveryDate.id) expected.set(keyOf(s.id, l.offerKind, l.offerId), true);
     if (expected.size === 0) throw notFound('Delivery');

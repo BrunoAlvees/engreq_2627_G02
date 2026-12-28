@@ -2,3 +2,6 @@
 .notifications-stack { display: flex; flex-direction: column; gap: 20px; }
 .notifications-hint { color: var(--muted); margin: 0; }
 .notifications-text { white-space: pre-wrap; margin: 0; font-family: inherit; }
+
+.notifications-actions { white-space: nowrap; }
+.notifications-actions > * + * { margin-left: 0.75rem; }

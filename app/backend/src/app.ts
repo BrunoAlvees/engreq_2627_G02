@@ -28,6 +28,9 @@ import { InMemoryExclusionRepository } from './repositories/inMemoryExclusionRep
 import { InMemoryAccessRepository } from './repositories/inMemoryAccessRepository.js';
 import { InMemoryJoiningRequestRepository } from './repositories/inMemoryJoiningRequestRepository.js';
 import { JoiningService } from './domain/joiningRequest.js';
+import { FarmApplicationService } from './domain/farmApplication.js';
+import { InMemoryFarmApplicationRepository } from './repositories/inMemoryFarmApplicationRepository.js';
+import { farmApplicationRouter } from './routes/farmApplications.js';
 import { joiningRouter } from './routes/joining.js';
 import { PeopleService } from './domain/people.js';
 import { peopleRouter } from './routes/people.js';
@@ -80,6 +83,7 @@ export function createApp(
     access?: AccessService;
     authenticator?: Authenticator;
     joining?: JoiningService; // T7: joining requests
+    farmApplications?: FarmApplicationService; // FR-08: farms not on the platform yet
     people?: PeopleService; // T7: AMAP managers, a farm's people and roles
     publicOffers?: PublicOfferService; // US10: what a visitor sees
     // T8: the sender that stores every notification, and the emails of the events N2 to N9 (built on the same
@@ -99,7 +103,7 @@ export function createApp(
   const accessRepository = new InMemoryAccessRepository();
   const compositionRepository = new InMemoryBasketCompositionRepository();
   // T8: every email goes through the Notifier, which stores it (AC2).
-  const notifier = options.notifier ?? new Notifier(new ConsoleEmailSender(), new InMemoryNotificationRepository());
+  const notifier = options.notifier ?? new Notifier(new ConsoleEmailSender(), new InMemoryNotificationRepository(), options.appUrl);
   const catalogue =
     options.catalogue ?? new CatalogueService(catalogueRepository, periodOfferRepository, (id) => compositionRepository.usesProduct(id));
   const periods =
@@ -171,7 +175,10 @@ export function createApp(
   app.use('/api', photoRouter(photos));
   app.use('/api', subscriptionPeriodRouter(periods));
   app.use('/api', periodOfferRouter(periodOffers, notificationEvents));
-  app.use('/api', supplyRouter(supplies));
+  app.use('/api', supplyRouter(supplies, notificationEvents));
+  const farmApplications =
+    options.farmApplications ?? new FarmApplicationService(new InMemoryFarmApplicationRepository(), catalogue, access, supplies);
+  app.use('/api', farmApplicationRouter(farmApplications, notificationEvents, access, { findAmap: async (id) => (await periods.listAmaps()).find((a) => a.id === id) }));
   app.use('/api', accountStatementRouter(accounts, notificationEvents));
   app.use('/api', managementKpiRouter(kpis, productKpis, coProducerStay));
   app.use('/api', deliveryRouter(deliveries, notificationEvents));

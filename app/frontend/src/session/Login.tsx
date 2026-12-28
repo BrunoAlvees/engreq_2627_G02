@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { ApiError } from '../shared/apiError.ts'
-import { Button, Card, Notice, TextField } from '../ui'
+import { Button, Notice, TextField } from '../ui'
 import { type Me, sessionApi } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './session.css'
@@ -62,10 +62,6 @@ export default function Login(props: { onSignedIn: (me: Me) => void }) {
           <Button variant="link" type="button" onClick={() => go('signin')}>{mode === 'register' ? t('haveAccount') : t('backToSignIn')}</Button>
         )}
       </div>
-      {/* US10: the active AMAPs and their offer, without signing in */}
-      <div className="login-links">
-        <span>{t('findAmap')} <Button variant="link" type="button" onClick={() => window.location.assign('/amaps')}>{t('seeAmaps')}</Button></span>
-      </div>
     </LoginFrame>
   )
 }
@@ -99,16 +95,27 @@ export function PasswordReset() {
   )
 }
 
+// The form on one side; on the other the brand and, for a visitor, the way to the AMAPs and their offer (US10).
 function LoginFrame(props: { title: string; children: ReactNode }) {
+  const t = useT(messages)
   return (
     <main className="login">
-      <div className="login-brand">
-        <img src="/logo.png" alt="" width={56} height={56} />
-        FAIR-AMAP
+      <aside className="login-side">
+        <div className="login-brand">
+          <img src="/logo.png" alt="" width={64} height={64} />
+          FAIR-AMAP
+        </div>
+        <p className="login-visitor">
+          {t('findAmap')} <a href="/amaps">{t('seeAmaps')}</a>
+        </p>
+      </aside>
+      <div className="login-main">
+        <div className="login-lang"><LanguageSwitch /></div>
+        <section className="login-form">
+          <h1>{props.title}</h1>
+          {props.children}
+        </section>
       </div>
-      <Card title={props.title} aside={<LanguageSwitch />}>
-        {props.children}
-      </Card>
     </main>
   )
 }

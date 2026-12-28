@@ -29,6 +29,7 @@ import { InMemorySupplyRepository } from '../src/repositories/inMemorySupplyRepo
 const PASSWORD = 'correct horse battery';
 const PHOTO = 'https://example.org/photo.jpg';
 let app: ReturnType<typeof createApp>;
+let deliveryToday: CalendarDate; // the day the delivery service believes it is
 let access: AccessService;
 let accessRepository: InMemoryAccessRepository;
 let periods: SubscriptionPeriodService;
@@ -56,6 +57,7 @@ const line = (subscriptionId: string, offerKind: string, offerId: string, delive
 const demoDelivery = () => [line(luisaBio, 'composite', basket, 1), line(luisaBio, 'simple', eggs, 0), line(anaBio, 'composite', basket, 1)];
 
 beforeEach(async () => {
+  deliveryToday = CalendarDate.parse('2027-12-31', 'today'); // after every date: recording is allowed
   const today = CalendarDate.parse('2027-01-01', 'today');
   const catalogueRepository = new InMemoryCatalogueRepository();
   const periodRepository = new InMemorySubscriptionPeriodRepository();
@@ -75,7 +77,7 @@ beforeEach(async () => {
     catalogue, periods, supplies, access, periodOffers: offers, subscriptions,
     accounts: new AccountStatementService(periodRepository, source, new InMemoryAccountStatementRepository()),
     kpis: new ManagementKpiService(periodRepository, source),
-    deliveries: new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository),
+    deliveries: new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository, undefined, () => deliveryToday),
   });
 
   // AMAP Porto, its manager, two farms that supply it and two co-producers (demo steps 1 to 4).
@@ -140,9 +142,9 @@ describe('AC1 the producer sees its deliveries of the period and, for each one, 
     const res = await sofia.get(url(bioGoods));
     expect(res.status).toBe(200);
     expect(res.body.deliveries).toEqual([
-      { deliveryDate: { id: dates[0], date: '2027-01-12' }, coProducers: 2, subscribed: 3, delivered: null, changedLines: 0, recorded: false },
-      { deliveryDate: { id: dates[1], date: '2027-01-26' }, coProducers: 2, subscribed: 2, delivered: null, changedLines: 0, recorded: false },
-      { deliveryDate: { id: dates[2], date: '2027-02-09' }, coProducers: 1, subscribed: 1, delivered: null, changedLines: 0, recorded: false },
+      { deliveryDate: { id: dates[0], date: '2027-01-12' }, coProducers: 2, subscribed: 3, delivered: null, changedLines: 0, recorded: false, recordable: true },
+      { deliveryDate: { id: dates[1], date: '2027-01-26' }, coProducers: 2, subscribed: 2, delivered: null, changedLines: 0, recorded: false, recordable: true },
+      { deliveryDate: { id: dates[2], date: '2027-02-09' }, coProducers: 1, subscribed: 1, delivered: null, changedLines: 0, recorded: false, recordable: true },
     ]);
   });
 
@@ -276,5 +278,27 @@ describe('AC5 only the farm people with DELIVERIES record and read the farm deli
     const date = (await periods.addDeliveryDate(draft, { date: '2027-07-13' })).id;
     const res = await sofia.put(`/api/producers/${bioGoods}/subscription-periods/${draft}/deliveries/${date}`).send({ lines: [] });
     expect([res.status, res.body.error.code]).toEqual([409, 'PERIOD_NOT_OPEN']);
+  });
+});
+
+describe('B-22: a delivery is recorded on its date or after it', () => {
+  it('refuses a delivery of a later day (409 DELIVERY_NOT_YET) and says which dates can be recorded', async () => {
+    deliveryToday = CalendarDate.parse('2027-01-12', 'today'); // the first delivery date
+    const sofia = await signIn('sofia@biogoods.example');
+    const list = await sofia.get(url(bioGoods));
+    expect(list.body.deliveries.map((d: { recordable: boolean }) => d.recordable)).toEqual([true, false, false].slice(0, list.body.deliveries.length));
+    const later = await sofia.put(url(bioGoods, dates[1])).send({ lines: [] });
+    expect(later.status).toBe(409);
+    expect(later.body.error.code).toBe('DELIVERY_NOT_YET');
+    expect((await sofia.put(url(bioGoods, dates[0])).send({ lines: demoDelivery() })).status).toBe(200);
+  });
+});
+
+describe('US3: an offer with subscriptions says it is locked', () => {
+  it('GET answers locked: true, so the screen shows it read-only', async () => {
+    const sofia = await signIn('sofia@biogoods.example');
+    const offers = await sofia.get(`/api/producers/${bioGoods}/period-offers?periodId=${period}`);
+    expect(offers.status).toBe(200);
+    expect(offers.body[0].locked).toBe(true);
   });
 });

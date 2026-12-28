@@ -2,7 +2,6 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, formatDate } from '../ui'
-import AmapProducers from './AmapProducers.tsx'
 import { type AMAP, type AmapSupplier, api, ApiError, type PeriodOpening, periodName, type SubscriptionPeriod, weekday } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import { endAfterMonths } from './recurrence.ts'
@@ -52,6 +51,10 @@ export default function SubscriptionPeriods() {
   useEffect(() => {
     load().catch(setError)
   }, [load])
+  useEffect(() => {
+    setSuppliers([])
+    if (amapId && me.managedAmaps.some((m) => m.id === amapId)) api.suppliers(amapId).then(setSuppliers, setError)
+  }, [amapId])
 
   const run = async (action: () => Promise<void>) => {
     try {
@@ -205,8 +208,6 @@ export default function SubscriptionPeriods() {
           <p className="periods-hint">{t('chooseAmapText')}</p>
         </Card>
       )}
-
-      {amapId && manages(amapId) && <AmapProducers amapId={amapId} onError={setError} onChange={setSuppliers} />}
 
       {amapId && creating && (
         <Modal title={t('newPeriodTitle')} hint={t('newPeriodHint')} closeLabel={t('closePanel')} onClose={() => setCreating(false)}>
@@ -407,7 +408,11 @@ export default function SubscriptionPeriods() {
                   <span>
                     <strong>{t('ready')}</strong> {t('readyText', { amap: amapName })}
                     {selected.deliveryDates.length === 0 && <> {t('addOneFirst')}</>}
-                    {!suppliers.some((s) => s.active) && <span className="periods-failed">{t('noActiveSuppliers')}</span>}
+                    {!suppliers.some((s) => s.active) && (
+                      <span className="periods-failed">
+                        {t('noActiveSuppliers')} <Button variant="link" onClick={() => window.location.assign('/farms')}>{t('goFarms')}</Button>
+                      </span>
+                    )}
                     {!notificationsReady && <span className="periods-failed">{t('notReady')}</span>}
                   </span>
                   <Button
@@ -433,6 +438,8 @@ export default function SubscriptionPeriods() {
                         sent: opening.notifications.filter((n) => n.status === 'SENT').length,
                         total: opening.notifications.length,
                       })}
+                  {' '}
+                  <Button variant="link" onClick={() => window.location.assign('/')}>{t('whatNext')}</Button>
                   {opening.notifications
                     .filter((n) => n.status === 'FAILED')
                     .map((n) => (

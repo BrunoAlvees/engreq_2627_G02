@@ -252,8 +252,16 @@ export default function PeriodOffer() {
 
       {producerId && period && (
         <>
-          {offer && !saved && <Notice>{t('existing')}</Notice>}
+          {offer && !offer.locked && !saved && <Notice>{t('existing')}</Notice>}
+          {offer?.locked && (
+            <Notice>
+              <span>{t('locked')}</span>
+              <Button variant="link" onClick={() => window.location.assign('/compositions')}>{t('goCompositions')}</Button>
+            </Notice>
+          )}
 
+          {/* a disabled fieldset makes every date, option and field read-only at once */}
+          <fieldset className="offer-lock" disabled={offer?.locked}>
           <section className="offer-section" aria-labelledby="offer-items">
             <div className="offer-section-head">
               <h2 id="offer-items">{t('stepItems')}</h2>
@@ -367,15 +375,16 @@ export default function PeriodOffer() {
               )}
             </Card>
           </section>
+          </fieldset>
 
-          <div className="offer-bar">
+          {!offer?.locked && <div className="offer-bar">
             <span aria-live="polite">
               {saved ? <strong>{t('saved')}</strong> : t('summary', { items: chosenItems.length, deliveries, options: validOptions })}
             </span>
             <Button onClick={() => void onSave()} disabled={saving} aria-busy={saving}>
               {saving ? t('saving') : offer ? t('saveChanges') : t('save')}
             </Button>
-          </div>
+          </div>}
         </>
       )}
     </AppShell>

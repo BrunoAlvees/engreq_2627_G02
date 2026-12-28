@@ -46,6 +46,7 @@ export interface SupplyInput {
 export type SupplyView = Supply & { active: boolean };
 export interface AmapSupplier {
   producer: Producer;
+  peopleWithAccount: number; // they also get the farm's emails
   status: SupplyStatus;
   active: boolean;
   application: string | null;
@@ -81,6 +82,7 @@ export class SupplyService {
     private readonly supplies: SupplyRepository,
     private readonly catalogue: CatalogueRepository,
     private readonly periods: SubscriptionPeriodRepository,
+    private readonly countPeople?: (producerId: string) => Promise<number>,
   ) {}
 
   // The AMAP's side (PUT /amaps/:amapId/producers/:producerId, its AMAP Managers): invite (AC14), approve an
@@ -112,7 +114,9 @@ export class SupplyService {
     const result: AmapSupplier[] = [];
     for (const s of await this.supplies.listByAmap(amapId)) {
       const producer = await this.catalogue.findProducer(s.producerId);
-      if (producer) result.push({ producer, status: s.status, active: isActiveSupply(s), application: s.application });
+      if (!producer) continue;
+      const peopleWithAccount = (await this.countPeople?.(producer.id)) ?? 0;
+      result.push({ producer, status: s.status, active: isActiveSupply(s), application: s.application, peopleWithAccount });
     }
     return result.sort((a, b) => a.producer.name.localeCompare(b.producer.name));
   }

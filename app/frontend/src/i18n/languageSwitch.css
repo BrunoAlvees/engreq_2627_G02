@@ -1,2 +1,4 @@
-/* PT / EN switch: the Tabs component, a little smaller. */
-.lang-switch .ui-tab { padding: 7px 14px; font-size: 14px; font-weight: 600; letter-spacing: 0.08em; }
+/* PT / EN switch: the Tabs component as two quiet words, the one in use underlined. */
+.lang-switch.ui-tabs, .lang-switch .ui-tabs { gap: 2px; }
+.lang-switch .ui-tab { padding: 6px 8px; min-height: 36px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; border: 0; border-radius: 0; background: none; color: var(--muted); }
+.lang-switch .ui-tab.is-active { background: none; color: var(--green-900); box-shadow: inset 0 -2px 0 var(--green-900); }

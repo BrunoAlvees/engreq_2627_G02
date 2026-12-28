@@ -8,14 +8,16 @@ import Catalogue from './catalogue/Catalogue.tsx'
 import Deliveries from './deliveries/Deliveries.tsx'
 import PeriodOffer from './periodOffers/PeriodOffer.tsx'
 import Subscriptions from './subscriptions/Subscriptions.tsx'
+import Farms from './subscriptionPeriods/Farms.tsx'
 import FarmAmaps from './farm/FarmAmaps.tsx'
 import FarmPeople from './farm/FarmPeople.tsx'
+import Home from './home/Home.tsx'
 import Join from './members/Join.tsx'
 import Members from './members/Members.tsx'
 import Notifications from './notifications/Notifications.tsx'
 import { type Me, sessionApi } from './session/api.ts'
 import { amapsOf, lastUsedAmapId, rememberAmap } from './session/currentAmap.ts'
-import { PATHS, whatToShow } from './session/screens.ts'
+import { PATHS, requested, screensOf, whatToShow } from './session/screens.ts'
 import Login, { PasswordReset } from './session/Login.tsx'
 import { SessionContext } from './session/SessionContext.ts'
 import SubscriptionPeriods from './subscriptionPeriods/SubscriptionPeriods.tsx'
@@ -61,12 +63,25 @@ function SignedInApp() {
     window.location.assign(window.location.pathname)
   }
   if (screen !== wanted) window.history.replaceState(null, '', PATHS[screen])
+  // The menu has every role the person has in the AMAP in use, and their farm's.
+  const allowed = screensOf(inUse)
+  const menu = {
+    roles: [
+      ...(inUse.managedAmaps.length > 0 ? (['manager'] as const) : []),
+      ...(inUse.farms.length > 0 ? (['producer'] as const) : []),
+      ...(inUse.coProducerOf.length > 0 ? (['coproducer'] as const) : []),
+      ...(inUse.fairAdministrator ? (['admin'] as const) : []),
+    ],
+    canOpen: (path: string) => allowed.includes(requested(path)),
+  }
 
   return (
     <SessionContext.Provider value={inUse}>
-      <ShellSession.Provider value={{ signOut, amap: current && { current, options, change: changeAmap } }}>
+      <ShellSession.Provider value={{ signOut, menu, amap: current && { current, options, change: changeAmap } }}>
+        {screen === 'home' && <Home />}
         {screen === 'admin' && <Admin />}
         {screen === 'periods' && <SubscriptionPeriods />}
+        {screen === 'farms' && <Farms />}
         {screen === 'payments' && <Payments />}
         {screen === 'accounts' && <Accounts />}
         {screen === 'kpis' && <Kpis />}

@@ -120,3 +120,50 @@
   .ui-modal { max-width: none; min-height: 100%; border-radius: 0; border: 0; }
   .ui-header h1 { font-size: 32px; }
 }
+
+/* Heading of each role's group, for a person with several roles; hidden with the menu collapsed or on a phone. */
+.ui-nav-area { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; padding: 0.75rem 0.75rem 0.25rem; }
+.ui-shell.is-collapsed .ui-nav-area { display: none; }
+@media (max-width: 860px) { .ui-nav-area { display: none; } }
+
+/* Refresh of 28/12 (direction "Horta"): calmer surfaces, a menu with names, clearer main action. */
+.ui-shell { grid-template-columns: 250px 1fr; }
+.ui-sidebar { padding: 24px 16px; gap: 20px; }
+.ui-brand-logo { background: var(--white); }
+.ui-nav { gap: 2px; }
+.ui-nav a, .ui-nav button { padding: 10px 12px; border-radius: 6px; font-size: 15px; }
+.ui-nav button > span[aria-hidden] { display: inline-flex; flex-shrink: 0; }
+.ui-nav-area { font-size: 11px; font-weight: 700; padding: 18px 12px 6px; opacity: 0.65; }
+.ui-main { padding: 28px 48px 56px; gap: 24px; width: 100%; max-width: 1180px; }
+.ui-amap { padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.ui-header h1 { font-weight: 550; }
+.ui-btn { border-radius: 8px; padding: 11px 20px; min-height: 44px; }
+.ui-btn-link { min-height: 0; padding: 0; }
+.ui-card { border-radius: 10px; }
+.ui-badge { border-radius: 4px; }
+.ui-tab { border-radius: 8px; }
+.ui-card-title h2 { font-size: 23px; font-weight: 550; }
+.ui-table th { color: var(--muted); font-size: 13px; }
+.ui-input { border-radius: 8px; }
+:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+/* A missing picture shows the placeholder (ui/index.tsx) at the size the screen gave the picture. */
+img[data-missing] { object-fit: cover; }
+.ui-menu-button { display: none; }
+
+@media (max-width: 860px) {
+  .ui-shell, .ui-shell.is-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .ui-brand { white-space: nowrap; }
+  /* Phone: logo, "Menu" and "Sair" in one row; the whole menu opens below, grouped, with no sideways scrolling. */
+  .ui-sidebar, .ui-shell.is-collapsed .ui-sidebar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; padding: 12px 16px; }
+  .ui-menu-button { display: inline-flex; align-items: center; gap: 8px; grid-column: 2; grid-row: 1; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.3); background: none; color: var(--cream-50); cursor: pointer; }
+  .ui-signout, .ui-shell.is-collapsed .ui-signout { grid-column: 3; }
+  .ui-nav { display: none; }
+  .ui-nav.is-open { display: flex; flex-direction: column; overflow: visible; }
+  .ui-nav.is-open a, .ui-nav.is-open button, .ui-shell.is-collapsed .ui-nav.is-open button { justify-content: flex-start; padding: 12px; }
+  .ui-nav-area, .ui-shell.is-collapsed .ui-nav-area { display: block; }
+  .ui-main { padding: 20px 16px 40px; }
+}
+/* The signed-in person: a long email is cut, it never squashes the initials. */
+.ui-avatar { flex-shrink: 0; }
+.ui-user > .ui-label { min-width: 0; }
+.ui-user small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

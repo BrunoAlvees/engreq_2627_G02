@@ -24,6 +24,7 @@ export interface PeriodOffer {
   periodId: string
   lines: PeriodOfferLine[]
   paymentOptions: PaymentOption[]
+  locked?: boolean // co-producers subscribed: the offer can no longer change
 }
 // What the producer sends: the options have no id yet.
 export interface PeriodOfferInput {

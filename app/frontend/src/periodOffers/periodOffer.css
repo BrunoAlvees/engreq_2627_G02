@@ -62,3 +62,8 @@
 .offer-pay-option small { color: var(--muted); font-size: 14px; }
 .offer-monthly { display: flex; gap: 12px; align-items: flex-end; margin-top: 16px; }
 .offer-monthly .ui-field { max-width: 180px; }
+
+/* The sections of an offer that can no longer change. */
+.offer-lock { border: 0; margin: 0; padding: 0; min-width: 0; display: contents; }
+.offer-lock:disabled { cursor: default; }
+.offer-lock:disabled button, .offer-lock:disabled label { cursor: default; }

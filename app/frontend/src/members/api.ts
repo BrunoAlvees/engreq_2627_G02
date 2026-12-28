@@ -1,4 +1,5 @@
 // REST client for task T7: joining an AMAP (the person) and its members (the AMAP's managers).
+import type { Region } from '../visitors/regions.ts'
 import { ApiError } from '../shared/apiError.ts'
 
 export type JoiningRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
@@ -10,6 +11,25 @@ export interface JoiningRequest {
   termsAcceptedAt: string
   requestedAt: string
   decidedAt: string | null
+}
+export type FarmingMethod = 'ORGANIC' | 'NOT_ORGANIC'
+export interface NewFarm {
+  name: string
+  region: Region
+  mainProducts: string
+  farmingMethod: FarmingMethod
+}
+// FR-08: a farm not on the platform yet asking to supply an AMAP.
+export interface FarmApplication {
+  id: string
+  amap: { id: string; name: string }
+  person: { name: string; email: string }
+  farmName: string
+  region: Region
+  mainProducts: string
+  farmingMethod: FarmingMethod
+  status: JoiningRequestStatus
+  requestedAt: string
 }
 export interface CoProducer {
   id: string
@@ -33,6 +53,7 @@ export interface Named {
 export interface AMAP {
   id: string
   name: string
+  region?: Region | null // US10
 }
 
 // The day of a moment (ISO 8601 with time) in Portugal, as dd/mm/yyyy (NFR-14): 23:30 UTC in summer is the next day.
@@ -54,6 +75,13 @@ export const membersApi = {
   amaps: () => call<AMAP[]>('GET', '/amaps'),
   // AC2, AC5: the person's side
   askToJoin: (amapId: string) => call<JoiningRequest>('POST', `/amaps/${amapId}/joining-requests`, { acceptTerms: true }),
+  // FR-08: ask to bring a new farm into the AMAP.
+  applyWithFarm: (amapId: string, farm: NewFarm) =>
+    call<FarmApplication>('POST', `/amaps/${amapId}/farm-applications`, farm),
+  myFarmApplications: () => call<FarmApplication[]>('GET', '/me/farm-applications'),
+  farmApplications: (amapId: string) => call<FarmApplication[]>('GET', `/amaps/${amapId}/farm-applications`),
+  decideFarm: (amapId: string, id: string, status: 'APPROVED' | 'REJECTED') =>
+    call<FarmApplication>('PATCH', `/amaps/${amapId}/farm-applications/${id}`, { status }),
   myRequests: () => call<JoiningRequest[]>('GET', '/me/joining-requests'),
   // AC3, AC4, AC7: the managers' side
   pendingRequests: (amapId: string) => call<JoiningRequest[]>('GET', `/amaps/${amapId}/joining-requests?status=PENDING`),

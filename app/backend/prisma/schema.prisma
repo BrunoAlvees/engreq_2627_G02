@@ -168,6 +168,7 @@ model AMAP {
   managers            AMAPManager[]
   coProducers         CoProducer[]
   joiningRequests     JoiningRequest[]
+  farmApplications FarmApplication[]
 }
 
 // ---- Proposal P6 (US2 step 5b): which producers supply which AMAP ------------------------------------
@@ -309,6 +310,7 @@ model Person {
   joiningRequests   JoiningRequest[]
   decidedRequests   JoiningRequest[]     @relation("JoiningRequestDecidedBy")
   passwordResets    PasswordResetToken[]
+  farmApplications FarmApplication[]
 }
 
 model FAIRAdministrator {
@@ -383,6 +385,37 @@ enum JoiningRequestStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum FarmingMethod {
+  ORGANIC
+  NOT_ORGANIC
+}
+
+enum FarmApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// FR-08: a farm not on the platform yet asks to supply an AMAP; the Producer is registered only when approved.
+model FarmApplication {
+  id          String                @id
+  personId    String
+  amapId      String
+  farmName    String
+  region        Region
+  mainProducts  String
+  farmingMethod FarmingMethod
+  status      FarmApplicationStatus @default(PENDING)
+  requestedAt DateTime              @default(now())
+  decidedAt   DateTime?
+  person      Person                @relation(fields: [personId], references: [id])
+  amap        AMAP                  @relation(fields: [amapId], references: [id])
+
+  // The migration adds a partial unique index: one PENDING application per person.
+  @@index([amapId, status])
+  @@index([personId])
 }
 
 model JoiningRequest {

@@ -214,9 +214,13 @@ export default function Deliveries() {
                     <td>{d.recorded && d.changedLines > 0 ? t('changes', { n: d.changedLines }) : '—'}</td>
                     <td>{d.recorded ? <Badge tone="success">{t('recorded')}</Badge> : <Badge>{t('notRecorded')}</Badge>}</td>
                     <td>
-                      <Button variant={d.recorded ? 'secondary' : 'primary'} onClick={() => openDelivery(d.deliveryDate.id)}>
-                        {d.recorded ? t('correct') : t('record')}
-                      </Button>
+                      {d.recordable === false ? (
+                        <span className="deliv-hint">{t('notYet')}</span>
+                      ) : (
+                        <Button variant={d.recorded ? 'secondary' : 'primary'} onClick={() => openDelivery(d.deliveryDate.id)}>
+                          {d.recorded ? t('correct') : t('record')}
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}

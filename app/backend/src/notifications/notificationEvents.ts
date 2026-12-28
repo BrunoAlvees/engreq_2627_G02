@@ -2,6 +2,7 @@ import type { AccessRepository } from '../domain/access.js';
 import type { AccountStatement, PeriodCalculation } from '../domain/accountStatement.js';
 import type { CatalogueRepository } from '../domain/catalogue.js';
 import type { Delivery, DeliveryLine } from '../domain/delivery.js';
+import type { FarmApplication } from '../domain/farmApplication.js';
 import type { JoiningRequestView } from '../domain/joiningRequest.js';
 import { type EmailSender, euros, type NotificationEvent, notifyQuietly } from '../domain/notification.js';
 import type { PeriodOffer } from '../domain/periodOffer.js';
@@ -46,7 +47,7 @@ export class NotificationEvents {
           period.subscriptionDeadline ? `Pode subscrever até ${period.subscriptionDeadline.toDisplay()}.` : 'Já pode subscrever.',
           '',
           FOOTER,
-        ]);
+        ], '/coproducer');
       }
     });
   }
@@ -67,8 +68,8 @@ export class NotificationEvents {
         '',
         FOOTER,
       ];
-      await this.toEach(event, period.amapId, [await this.coProducerEmail(s.coProducer.id)], s.coProducer.name, subject, body(s.coProducer.name));
-      await this.toEach(event, period.amapId, await this.farmAddresses(s.producerId), farm, subject, body(farm));
+      await this.toEach(event, period.amapId, [await this.coProducerEmail(s.coProducer.id)], s.coProducer.name, subject, body(s.coProducer.name), '/coproducer/mine');
+      await this.toEach(event, period.amapId, await this.farmAddresses(s.producerId), farm, subject, body(farm), '/deliveries');
     });
   }
 
@@ -88,7 +89,7 @@ export class NotificationEvents {
         `O pagamento de ${euros(p.amount.cents)} (${PAYMENT_METHOD_PT[p.method]}) da sua subscrição de ${farm} no período ${dates(period)} ${state}.`,
         '',
         FOOTER,
-      ]);
+      ], '/coproducer/mine');
     });
   }
 
@@ -103,7 +104,8 @@ export class NotificationEvents {
         if (st.holder.kind === 'AMAP') continue;
         const addresses = st.holder.kind === 'CO_PRODUCER' ? [await this.coProducerEmail(st.holder.id)] : await this.farmAddresses(st.holder.id);
         const subject = `${amapName}: valores do período ${dates(period)}`;
-        await this.toEach('AMOUNTS_CALCULATED', period.amapId, addresses, st.holder.name, subject, statementText(st, amapName, period));
+        await this.toEach('AMOUNTS_CALCULATED', period.amapId, addresses, st.holder.name, subject, statementText(st, amapName, period),
+          st.holder.kind === 'CO_PRODUCER' ? '/coproducer/mine' : undefined); // farms have no accounts screen yet (B-08)
       }
     });
   }
@@ -137,7 +139,7 @@ export class NotificationEvents {
           ...lines,
           '',
           `As alterações não mudam o valor a pagar (${amapName}).`,
-        ]);
+        ], '/coproducer/mine');
       }
     });
   }
@@ -151,7 +153,7 @@ export class NotificationEvents {
           '',
           `${r.person.name} (${r.person.email}) pediu para aderir à ${r.amap.name} e aceitou as suas regras.`,
           'Pode aprovar ou recusar o pedido na plataforma FAIR-AMAP, em "Pedidos de adesão".',
-        ]);
+        ], '/members');
       }
     });
   }
@@ -166,20 +168,70 @@ export class NotificationEvents {
         approved
           ? `O seu pedido de adesão à ${r.amap.name} foi aprovado. Já é coprodutor(a) e pode subscrever as ofertas dos períodos abertos.`
           : `O seu pedido de adesão à ${r.amap.name} foi recusado. Para saber mais, contacte a gestão da AMAP.`,
-      ]);
+      ], approved ? '/coproducer' : '/join');
     });
   }
 
-  private async send(event: NotificationEvent, amapId: string, to: string, subject: string, lines: string[]) {
-    await notifyQuietly(this.email, { to, subject, text: lines.join('\n'), event, amapId });
+  // FR-08: the AMAP's managers are told a new farm asks to supply it (a joining request, as N8).
+  async farmApplied(a: FarmApplication): Promise<void> {
+    await this.quietly(async () => {
+      const amapName = (await this.periods.findAmap(a.amapId))?.name ?? '';
+      const person = await this.people.findPerson(a.personId);
+      for (const manager of await this.people.listAmapManagers(a.amapId)) {
+        await this.send('JOINING_REQUESTED', a.amapId, manager.email, `${amapName}: a quinta ${a.farmName} quer fornecer a AMAP`, [
+          `Olá ${manager.name},`,
+          '',
+          `${person?.name ?? ''} candidatou a quinta ${a.farmName} a fornecer a ${amapName}.`,
+          'Pode aceitar ou recusar a candidatura na plataforma FAIR-AMAP, em "Quintas".',
+        ], '/farms');
+      }
+    });
+  }
+
+  // FR-08: the applicant is told the answer to the application of a new farm.
+  async farmApplicationDecided(a: FarmApplication): Promise<void> {
+    await this.quietly(async () => {
+      const amapName = (await this.periods.findAmap(a.amapId))?.name ?? '';
+      const person = await this.people.findPerson(a.personId);
+      if (!person) return;
+      const approved = a.status === 'APPROVED';
+      const subject = `${amapName}: candidatura da quinta ${a.farmName} ${approved ? 'aprovada' : 'recusada'}`;
+      await this.send('JOINING_DECIDED', a.amapId, person.email, subject, [
+        `Olá ${person.name},`,
+        '',
+        approved
+          ? `A candidatura foi aprovada: a quinta ${a.farmName} já fornece a ${amapName}. Já pode criar o catálogo e a oferta.`
+          : `A candidatura da quinta ${a.farmName} à ${amapName} foi recusada. Para saber mais, contacte a gestão da AMAP.`,
+      ], approved ? '/' : '/join');
+    });
+  }
+
+  // FR-08: the farm is told whether its application was approved.
+  async farmDecided(amapId: string, producerId: string, approved: boolean): Promise<void> {
+    await this.quietly(async () => {
+      const amapName = (await this.periods.findAmap(amapId))?.name ?? '';
+      const farm = await this.farmName(producerId);
+      const subject = `${amapName}: candidatura da quinta ${farm} ${approved ? 'aprovada' : 'recusada'}`;
+      await this.toEach('JOINING_DECIDED', amapId, await this.farmAddresses(producerId), farm, subject, [
+        `Olá ${farm},`,
+        '',
+        approved
+          ? `A candidatura foi aprovada: a quinta já fornece a ${amapName} e pode fazer a oferta nos períodos abertos.`
+          : `A candidatura à ${amapName} foi recusada. Para saber mais, contacte a gestão da AMAP.`,
+      ], approved ? '/' : '/farm-amaps');
+    });
+  }
+
+  private async send(event: NotificationEvent, amapId: string, to: string, subject: string, lines: string[], path?: string) {
+    await notifyQuietly(this.email, { to, subject, text: lines.join('\n'), event, amapId, path });
   }
 
   // One email per address of one recipient (a co-producer, or a farm and its people); with no address at all, the
   // Notifier stores that they could not be told (AC2, AC6).
-  private async toEach(event: NotificationEvent, amapId: string, addresses: (string | undefined)[], name: string, subject: string, lines: string[]) {
+  private async toEach(event: NotificationEvent, amapId: string, addresses: (string | undefined)[], name: string, subject: string, lines: string[], path?: string) {
     const valid = addresses.filter((a): a is string => !!a);
     if (valid.length === 0) await this.email.unreachable?.(event, amapId, name);
-    for (const address of valid) await this.send(event, amapId, address, subject, lines);
+    for (const address of valid) await this.send(event, amapId, address, subject, lines, path);
   }
 
   // Reading the people to notify may fail too (database down): that must not undo the action (AC3).
