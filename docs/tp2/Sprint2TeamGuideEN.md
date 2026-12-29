@@ -2,7 +2,7 @@
 
 **Read this before changing anything, whether you are a person or an AI agent.** [AGENTS.md](../../AGENTS.md) still applies; this page adds what Sprint 2 needs.
 
-**Sprint 2 ends on 03/01/2027.** Written on 28/12/2026 (Leonor). The division in section 1 is a **proposal until the group confirms it**; record the confirmation here with its date.
+**Sprint 2 ends on 10/01/2027** ([brief, version 2.1](../briefs/engreq_tp2_2026_27.pdf)). Written on 28/12/2026, dates updated on 29/12 (Leonor). The division in section 1 is a **proposal until the group confirms it**; record the confirmation here with its date.
 
 ## 1. Owners and deadlines
 
@@ -10,15 +10,15 @@ A story is **done** only when section 5 is fully ticked by its deadline.
 
 | Deadline | Story | Owner | Reviewer | Why this date |
 |---|---|---|---|---|
-| **29/12** | T7 Accounts and joining (includes farm applications, FR-08) | Leonor | Liane | US10, US7 and T8 depend on it |
-| **30/12** | US8 Basket composition per delivery | Leonor | Jakub | US9 and US7 depend on it |
-| **30/12** | US10 Visitor sees the offers | Liane | João | Leads people into T7 |
-| **31/12** | US9 Preferences and substitutes | Jakub | Liane | Needs US8 |
-| **31/12** | US5 Account aggregation | Bruno | Jakub | Bruno is away until 04/01: Jakub closes it for this delivery |
-| **01/01** | US7 New KPIs | João | Jakub | Needs US8 and T7 |
-| **01/01** | T8 Notifications | Liane | João | Touches every other story, so it closes last |
-| **02/01** | Report closed, everything checked on the published application | Everyone (Liane coordinates) | | |
-| **03/01** | Delivery | Scrum Master | | |
+| **02/01** | T7 Accounts and joining (includes farm applications, FR-08) | Leonor | Liane | US10, US7 and T8 depend on it |
+| **03/01** | US8 Basket composition per delivery | Leonor | Jakub | US9 and US7 depend on it |
+| **03/01** | US10 Visitor sees the offers | Liane | João | Leads people into T7 |
+| **05/01** | US9 Preferences and substitutes | Jakub | Liane | Needs US8 |
+| **05/01** | US5 Account aggregation | Bruno | Jakub | Bruno is back on 04/01 |
+| **06/01** | US7 New KPIs | João | Jakub | Needs US8 and T7 |
+| **07/01** | T8 Notifications, and everything merged into `main` | Liane | João | Touches every other story, so it closes last |
+| **08/01** | Report closed, everything checked on the server | Everyone (Liane coordinates) | | The server only deploys `main` |
+| **10/01** | Delivery (confirm the report date with the lecturer) | Scrum Master | | |
 
 Other tasks: product backlog and story map, Jakub; domain model, Bruno (someone must take it while Bruno is away); Scrum events and dailies, Scrum Master.
 
@@ -67,7 +67,8 @@ The lecturer's feedback was that stories existed but did not link to each other.
 |---|---|
 | Must a person be a member of the AMAP before applying with a farm? TP1 does not ask for it | Yes |
 | The new look departs from the TP1 mockups | Applied |
-| Who pays whom: the co-producer pays the farm (Pagamentos) or the AMAP (Contas)? | Both screens exist and contradict each other |
+| Who pays whom: the co-producer pays the farm (Pagamentos) or the AMAP (Contas)? The brief (US5) asks that payment through the AMAP is possible; ask the client whether direct payment stays | Both screens exist and contradict each other |
+| US8 asks for KPIs useful to the producer and the manager: is what the producer sees today enough? | Indicadores is for managers only; a producer sees the quantities delivered, for planning |
 | `FarmApplication` is a new class | To add to the domain model |
 | Farm applications: documents, farm visit and waiting list (FR-08) | Not built |
 
