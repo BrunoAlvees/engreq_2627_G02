@@ -108,7 +108,7 @@ const subscriptionService = new SubscriptionService(
 const stripe = paymentGatewayFromEnv(process.env);
 console.log(`Card payments: ${stripe.description}`);
 const payments = new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, stripe.gateway, catalogueRepository, periodRepository);
-const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
+const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, catalogueRepository, paymentRepository);
 const accounts = new AccountStatementService(periodRepository, subscriptions, new PrismaAccountStatementRepository(db), new PrismaAMAPPaymentRepository(db));
 
 // US7: the management KPIs, calculated from the same subscriptions as US5 (US4).

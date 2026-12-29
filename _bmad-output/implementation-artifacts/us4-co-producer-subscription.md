@@ -25,7 +25,8 @@ available." (brief, Sprint 1)
   Stripe). Phase 2, see below.
 - D5 (US3 assumption A5): once an offer has subscriptions the farm can no longer change it
   (409 `OFFER_HAS_SUBSCRIPTIONS`).
-- Values are the current catalogue reference prices (US5 uses the same).
+- Values use the price agreed when the offer was subscribed (Leonor, 29/12, replaces "current catalogue reference
+  prices" of 10/12; D19). US5 and US7 use the same. To be confirmed with Bruno and Jakub.
 
 ## Acceptance criteria (tests/subscription.test.ts)
 
@@ -40,6 +41,8 @@ available." (brief, Sprint 1)
 7. AC7 change or cancel until the first delivery, then 409 `SUBSCRIPTION_LOCKED`; someone else's: 404.
 8. AC8 US3 offer with subscriptions cannot change (409).
 9. AC9 the subscriptions feed US5 (amounts to pay and receive) and US7 (K2).
+10. AC11 a later catalogue price change does not change a subscription; an offer subscribed afterwards gets the new
+    price (added 29/12; migration `20261229000000_subscription_line_price` gives existing lines the current price).
 
 ## Phase 2: payments (10/12)
 

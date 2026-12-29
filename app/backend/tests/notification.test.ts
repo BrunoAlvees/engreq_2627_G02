@@ -126,7 +126,7 @@ beforeEach(async () => {
     catalogue, periods, supplies, access, periodOffers: offers, subscriptions, payments, compositions,
     deliveries: new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository, (p, per, d) => compositions.keepDelivered(p, per, d)),
     accounts: new AccountStatementService(
-      periodRepository, new RecordedSubscriptionSource(subscriptionRepository, subscriptions, catalogueRepository, paymentRepository),
+      periodRepository, new RecordedSubscriptionSource(subscriptionRepository, catalogueRepository, paymentRepository),
       new InMemoryAccountStatementRepository(), new InMemoryAMAPPaymentRepository(),
     ),
     people: new PeopleService(accessRepository, access, catalogueRepository, periodRepository),

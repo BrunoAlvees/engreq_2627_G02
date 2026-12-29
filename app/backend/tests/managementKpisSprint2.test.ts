@@ -69,7 +69,7 @@ beforeEach(async () => {
   const deliveries = new DeliveryService(subscriptionRepository, periodRepository, catalogueRepository, (p, per, d) => compositions.keepDelivered(p, per, d));
   app = createApp({
     catalogue, periods, supplies, access, periodOffers: offers, subscriptions, compositions, deliveries,
-    kpis: new ManagementKpiService(periodRepository, new RecordedSubscriptionSource(subscriptionRepository, subscriptions, catalogueRepository)),
+    kpis: new ManagementKpiService(periodRepository, new RecordedSubscriptionSource(subscriptionRepository, catalogueRepository)),
     productKpis: new ProductKpiService(periodRepository, subscriptionRepository, catalogueRepository, compositions),
     coProducerStay: new CoProducerStayService(periodRepository, accessRepository, () => today),
   });

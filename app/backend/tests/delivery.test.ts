@@ -72,7 +72,7 @@ beforeEach(async () => {
   const offers = new PeriodOfferService(offerRepository, catalogueRepository, periodRepository, supplyRepository, (id) => subscriptionRepository.hasSubscriptions(id));
   access = new AccessService(accessRepository, catalogueRepository, periodRepository);
   const subscriptions = new SubscriptionService(subscriptionRepository, offerRepository, periodRepository, catalogueRepository, supplyRepository, accessRepository, () => today);
-  const source = new RecordedSubscriptionSource(subscriptionRepository, subscriptions, catalogueRepository, paymentRepository);
+  const source = new RecordedSubscriptionSource(subscriptionRepository, catalogueRepository, paymentRepository);
   app = createApp({
     catalogue, periods, supplies, access, periodOffers: offers, subscriptions,
     accounts: new AccountStatementService(periodRepository, source, new InMemoryAccountStatementRepository()),

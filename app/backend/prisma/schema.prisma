@@ -483,6 +483,7 @@ model SubscriptionLine {
   deliveryDateId     String
   subscribedQuantity Int
   deliveredQuantity  Int?
+  referencePriceCents Int // the price agreed when the offer was subscribed
   position           Int          @default(0)
   subscription       Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   simpleOffer        SimpleOffer? @relation(fields: [simpleOfferId], references: [id])

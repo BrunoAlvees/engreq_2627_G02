@@ -45,6 +45,7 @@ let serrinhaOption: string;
 let bioGoods: string;
 let serrinha: string;
 let bioOfferService: PeriodOfferService;
+let catalogueService: CatalogueService;
 // Fake Stripe: sessions created here; the test marks one paid as Stripe would after the card is accepted.
 let sessions: Map<string, { subscriptionId: string; amount: { cents: number; currency: 'EUR' }; status: CheckoutStatus; successUrl: string }>;
 let gatewayReady: boolean;
@@ -86,6 +87,7 @@ beforeEach(async () => {
   bioOfferService = new PeriodOfferService(offerRepository, catalogueRepository, periodRepository, supplyRepository, (id) =>
     subscriptionRepository.hasSubscriptions(id),
   );
+  catalogueService = catalogue;
   access = new AccessService(accessRepository, catalogueRepository, periodRepository);
   sessions = new Map();
   gatewayReady = true;
@@ -96,7 +98,7 @@ beforeEach(async () => {
     paidOrPendingIn(paymentRepository),
   );
   const payments = new PaymentService(subscriptions, offerRepository, paymentRepository, fakeStripe, catalogueRepository, periodRepository, () => today);
-  const source = new RecordedSubscriptionSource(subscriptionRepository, subscriptions, catalogueRepository, paymentRepository);
+  const source = new RecordedSubscriptionSource(subscriptionRepository, catalogueRepository, paymentRepository);
   app = createApp({
     catalogue, periods, supplies, access, periodOffers: bioOfferService, subscriptions, payments, appUrl: 'https://fairamap.test',
     accounts: new AccountStatementService(periodRepository, source, new InMemoryAccountStatementRepository()),
@@ -355,6 +357,44 @@ describe('AC7 changing or cancelling until the first delivery; then it is a comm
     const ana = await signIn('ana@example.org');
     expect((await ana.put(`/api/subscriptions/${res.body.id}`).send({})).status).toBe(404);
     expect((await ana.delete(`/api/subscriptions/${res.body.id}`)).status).toBe(404);
+  });
+});
+
+describe('AC11 the price is the one agreed when subscribing', () => {
+  const setBasketPrice = async (cents: number) => {
+    const current = await catalogueService.getBasket(bioGoods, basket);
+    const { name, description, photoUrl, composition } = current;
+    await catalogueService.updateBasket(bioGoods, basket, { name, description, photoUrl, composition, referencePrice: { cents, currency: 'EUR' } });
+  };
+  const create = async () => {
+    const luisa = await signIn('luisa@example.org');
+    const res = await luisa.post(`/api/subscription-periods/${period}/subscriptions`).send({
+      periodOfferId: bioOffer,
+      paymentOptionId: bioOptions[0].id,
+      lines: [line('composite', basket, dates[0])],
+    });
+    expect(res.status).toBe(201);
+    return { luisa, id: res.body.id as string, price: res.body.lines[0].referencePrice.cents as number };
+  };
+
+  it('keeps the total when the catalogue price goes up, also on a date added later', async () => {
+    const { luisa, id, price } = await create();
+    await setBasketPrice(price + 200);
+    const mine = await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`);
+    expect(mine.body[0].total.cents).toBe(price);
+    const changed = await luisa.put(`/api/subscriptions/${id}`).send({
+      paymentOptionId: bioOptions[0].id,
+      lines: [line('composite', basket, dates[0]), line('composite', basket, dates[1])],
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.body.total.cents).toBe(2 * price);
+  });
+
+  it('uses the new price for an offer subscribed after the change', async () => {
+    const { luisa, id, price } = await create();
+    await setBasketPrice(price + 200);
+    expect((await luisa.delete(`/api/subscriptions/${id}`)).status).toBe(204);
+    expect((await create()).price).toBe(price + 200);
   });
 });
 

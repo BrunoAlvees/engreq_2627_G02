@@ -115,14 +115,14 @@ export class ProductKpiService {
               products.set(key, { product: { id: offer.productId, name: product?.name ?? '' }, producer, quantity: { amount: 0, unit }, simpleOffersValue: eur(0) });
             }
             const row = products.get(key)!;
-            row.simpleOffersValue = eur(row.simpleOffersValue.cents + Math.round(l.deliveredQuantity * offer.referencePrice.cents));
+            row.simpleOffersValue = eur(row.simpleOffersValue.cents + Math.round(l.deliveredQuantity * l.referencePrice.cents));
           } else {
             const basket = await this.catalogue.findBasket(l.offerId);
             if (!basket) continue;
             const key = `${producerId}:${basket.id}`;
             const row = baskets.get(key) ?? { basket: { id: basket.id, name: basket.name }, producer, delivered: 0, value: eur(0) };
             row.delivered += l.deliveredQuantity;
-            row.value = eur(row.value.cents + Math.round(l.deliveredQuantity * basket.referencePrice.cents));
+            row.value = eur(row.value.cents + Math.round(l.deliveredQuantity * l.referencePrice.cents));
             baskets.set(key, row);
           }
         }

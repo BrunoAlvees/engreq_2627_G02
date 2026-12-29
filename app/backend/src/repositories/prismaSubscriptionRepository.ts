@@ -29,6 +29,7 @@ const toSubscription = (r: Row): Subscription => ({
         deliveryDateId: l.deliveryDateId,
         subscribedQuantity: l.subscribedQuantity,
         deliveredQuantity: l.deliveredQuantity,
+        referencePrice: { cents: l.referencePriceCents, currency: 'EUR' },
       }),
     ),
 });
@@ -42,6 +43,7 @@ const linesData = (lines: SubscriptionLine[]) =>
     deliveryDateId: l.deliveryDateId,
     subscribedQuantity: l.subscribedQuantity,
     deliveredQuantity: l.deliveredQuantity,
+    referencePriceCents: l.referencePrice.cents,
   }));
 
 export class PrismaSubscriptionRepository implements SubscriptionRepository {

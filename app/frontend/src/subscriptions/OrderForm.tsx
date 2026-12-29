@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import { weekday } from '../subscriptionPeriods/api.ts'
 import { Badge, Button, Notice, formatDate, formatMoney } from '../ui'
+import { withAgreedPrices } from './agreedPrices.ts'
 import { type FarmOffer, type LineInput, type OfferItem, type PaymentOption, type PeriodOffers, type Subscription, subscriptionsApi } from './api.ts'
 import { type Key, messages } from './messages.ts'
 
@@ -36,7 +37,8 @@ export function OrderForm(props: {
   const { lang } = useLanguage()
   const t = useT(messages)
   const { offers, mine } = props
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(offers.offers, mine))
+  const farms = withAgreedPrices(offers.offers, mine)
+  const [draft, setDraft] = useState<Draft>(() => draftFrom(farms, mine))
   const [perDate, setPerDate] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -46,7 +48,7 @@ export function OrderForm(props: {
     const kept = keep.current
     keep.current = new Set()
     setDraft((before) => {
-      const next = draftFrom(offers.offers, mine)
+      const next = draftFrom(farms, mine)
       for (const id of kept) if (before[id]) next[id] = before[id]
       return next
     })
@@ -134,8 +136,8 @@ export function OrderForm(props: {
     return formatMoney(total)
   }
 
-  const toSave = offers.offers.filter((f) => !locked(f) && changed(f))
-  const total = offers.offers.reduce((sum, f) => sum + farmTotal(f), 0)
+  const toSave = farms.filter((f) => !locked(f) && changed(f))
+  const total = farms.reduce((sum, f) => sum + farmTotal(f), 0)
 
   const save = async () => {
     setError(undefined)
@@ -177,7 +179,7 @@ export function OrderForm(props: {
   return (
     <div className="sub-order">
       <div className="sub-stack">
-        {offers.offers.map((f) => {
+        {farms.map((f) => {
           const isLocked = locked(f)
           const farmSum = farmTotal(f)
           return (
@@ -254,7 +256,7 @@ export function OrderForm(props: {
         <h2>{t('summary')}</h2>
         {total === 0 && toSave.length === 0 && !closed && <p className="sub-hint">{t('nothingChosen')}</p>}
         <ul>
-          {offers.offers.filter((f) => farmTotal(f) > 0 || existing(f)).map((f) => {
+          {farms.filter((f) => farmTotal(f) > 0 || existing(f)).map((f) => {
             const o = f.paymentOptions.find((x) => x.id === draft[f.periodOfferId]?.optionId)
             const pending = toSave.includes(f)
             // What will happen to this farm when saving: new subscription, change (with the value before), leave.
@@ -276,7 +278,7 @@ export function OrderForm(props: {
           {toSave.some((f) => existing(f)) ? t('saveChanges') : t('saveAll')}
         </Button>
         {toSave.length > 0 && (
-          <Button variant="secondary" disabled={busy} onClick={() => setDraft(draftFrom(offers.offers, mine))}>{t('discard')}</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => setDraft(draftFrom(farms, mine))}>{t('discard')}</Button>
         )}
         <small className="sub-hint">{offers.subscriptionDeadline
           ? t(closed ? 'closedHint' : 'saveHintDeadline', { date: formatDate(offers.subscriptionDeadline) }) : t('saveHint')}</small>

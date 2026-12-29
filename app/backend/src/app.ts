@@ -133,7 +133,7 @@ export function createApp(
     );
   const payments =
     options.payments ?? new PaymentService(subscriptionService, periodOfferRepository, paymentRepository, paymentsOff, catalogueRepository, periodRepository);
-  const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, subscriptionService, catalogueRepository, paymentRepository);
+  const subscriptions = new RecordedSubscriptionSource(subscriptionRepository, catalogueRepository, paymentRepository);
   const accounts =
     options.accounts ?? new AccountStatementService(periodRepository, subscriptions, new InMemoryAccountStatementRepository(), new InMemoryAMAPPaymentRepository());
   const kpis = options.kpis ?? new ManagementKpiService(periodRepository, subscriptions);

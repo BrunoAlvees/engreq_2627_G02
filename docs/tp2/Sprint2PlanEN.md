@@ -91,15 +91,16 @@ B-01, B-03, B-07 and B-10 are covered by US8, T8, US5 and T8.
 
 ## 6. Proposed division of work
 
-A starting point for the planning, built on who has the context from Sprint 1. The group decides (D3).
+Updated on 29/12 (Leonor) to match the [team guide](Sprint2TeamGuideEN.md), which has the deadlines and reviewers.
+Still a proposal: the group decides (D3).
 
 | Member | Stories | Other tasks | Why |
 |---|---|---|---|
 | Bruno | US5 | Domain model (new classes of every story), section 5; the server (D9) | Owner of US5 and of the domain model. Away until 04/01, so only one story |
-| Leonor | US8, US10 | — | The basket and the offer are US1 and US3; the public page shows the same catalogue and offers |
+| Leonor | T7, US8 | — | T7 is the first story and blocks three others; the basket is US1 and US3 |
 | Jakub | US9 | Product backlog and story map rebuilt from the TP1 SRS (section 3) | The preferences are set from the subscription (US4); owner of section 3, the part the professor's feedback touches most |
-| João | US7, T8 | — | Owner of US7; the notifications touch deliveries (US6) and every other story late in the sprint |
-| Liane | T7 | Report coordination; section 9 (use of AI) | T7 is the first story and blocks three others; she knows the managers' screens (US2) where requests and suppliers are handled |
+| João | US7 | — | Owner of US7 |
+| Liane | US10, T8 | Report coordination; section 9 (use of AI) | US10 leads people into T7; T8 touches every other story, so it closes last |
 
 ## 7. Tasks
 

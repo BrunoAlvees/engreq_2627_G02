@@ -23,6 +23,9 @@ export interface SubscriptionLine {
   deliveryDateId: string;
   subscribedQuantity: number; // whole units of the offer (boxes, baskets...), 1 or more
   deliveredQuantity: number | null; // recorded by the producer in US6; null until then
+  // The catalogue price agreed when this offer was subscribed (29/12, changes the earlier "current prices" rule of
+  // plan 2.1): a later price change in the catalogue does not change what the co-producer owes.
+  referencePrice: Money;
 }
 
 export interface Subscription {
@@ -184,7 +187,7 @@ export class SubscriptionService {
     if (period.status !== 'OPEN') throw periodNotOpen();
     this.requireBeforeDeadline(period);
     const offer = await this.requireOffer(period, input.periodOfferId);
-    const content = this.parseContent(period, offer, input);
+    const content = await this.withPrices(this.parseContent(period, offer, input));
     return this.subscriptions.add({
       id: randomUUID(),
       periodId: period.id,
@@ -207,7 +210,7 @@ export class SubscriptionService {
     this.requireBeforeDeadline(period);
     this.requireNotStarted(period, current);
     const offer = await this.requireOffer(period, current.periodOfferId);
-    const changed = { ...current, ...this.parseContent(period, offer, input) };
+    const changed = { ...current, ...(await this.withPrices(this.parseContent(period, offer, input), current.lines)) };
     const paid = await this.paidOrPending(current.id);
     if (paid > 0 && (await this.priced(changed)).total.cents < paid) throw belowPaid(paid);
     return this.subscriptions.update(changed);
@@ -222,15 +225,14 @@ export class SubscriptionService {
     await this.subscriptions.delete(current.id);
   }
 
-  // The value of a subscription with the current catalogue reference prices (plan 2.1), for the screen.
+  // The value of a subscription at its agreed prices, for the screen.
   async priced(s: Subscription) {
     const lines = [];
     let total = 0;
     for (const l of s.lines) {
-      const referencePrice = await this.priceOf(l.offerKind, l.offerId);
-      const value = Math.round(l.subscribedQuantity * referencePrice.cents);
+      const value = Math.round(l.subscribedQuantity * l.referencePrice.cents);
       total += value;
-      lines.push({ ...l, referencePrice, value: { cents: value, currency: 'EUR' as const } });
+      lines.push({ ...l, value: { cents: value, currency: 'EUR' as const } });
     }
     return { ...s, lines, total: { cents: total, currency: 'EUR' as const } };
   }
@@ -259,7 +261,17 @@ export class SubscriptionService {
     return { offerKind: 'simple', offerId: o.id, name: p.name, description: p.description, photoUrl: p.photoUrl, packaging: o.packaging, referencePrice: o.referencePrice, deliveryDateIds: line.deliveryDateIds };
   }
 
-  async priceOf(kind: OfferKind, id: string): Promise<Money> {
+  // An offer already in the subscription keeps its agreed price, also on dates added later; a new one gets today's.
+  private async withPrices(content: { paymentOptionId: string; lines: Omit<SubscriptionLine, 'referencePrice'>[] }, agreed: SubscriptionLine[] = []) {
+    const lines: SubscriptionLine[] = [];
+    for (const l of content.lines) {
+      const before = agreed.find((a) => a.offerKind === l.offerKind && a.offerId === l.offerId);
+      lines.push({ ...l, referencePrice: before?.referencePrice ?? (await this.priceOf(l.offerKind, l.offerId)) });
+    }
+    return { ...content, lines };
+  }
+
+  private async priceOf(kind: OfferKind, id: string): Promise<Money> {
     const item = kind === 'composite' ? await this.catalogue.findBasket(id) : await this.catalogue.findSimpleOffer(id);
     return item?.referencePrice ?? { cents: 0, currency: 'EUR' };
   }
@@ -320,7 +332,7 @@ export class SubscriptionService {
     const byDate = new Map(period.deliveryDates.map((d) => [d.id, d.date]));
     const today = this.today();
     const seen = new Set<string>();
-    const lines: SubscriptionLine[] = raw.map((item, i) => {
+    const lines = raw.map((item, i) => {
       const where = `lines[${i}]`;
       const { offerKind, offerId, deliveryDateId, quantity } = (item ?? {}) as Record<string, unknown>;
       const offerLine = offer.lines.find((l) => l.offerKind === offerKind && l.offerId === offerId);
@@ -345,11 +357,10 @@ export class SubscriptionService {
 }
 
 // US5 and US7 read the subscriptions through their port (domain/accountStatement.ts), now from US4. Prices are the
-// current catalogue reference prices (plan 2.1). Payments: those confirmed through Stripe (phase 2).
+// ones agreed in each subscription. Payments: those confirmed through Stripe (phase 2).
 export class RecordedSubscriptionSource implements SubscriptionSource {
   constructor(
     private readonly subscriptions: SubscriptionRepository,
-    private readonly service: SubscriptionService,
     private readonly catalogue: CatalogueRepository,
     private readonly payments?: { listBySubscription(id: string): Promise<{ amount: Money; status: 'PAID' | 'PENDING' }[]> },
   ) {}
@@ -364,7 +375,7 @@ export class RecordedSubscriptionSource implements SubscriptionSource {
           deliveryDateId: l.deliveryDateId,
           subscribedQuantity: l.subscribedQuantity,
           deliveredQuantity: l.deliveredQuantity,
-          referencePrice: await this.service.priceOf(l.offerKind, l.offerId),
+          referencePrice: l.referencePrice,
         });
       }
       result.push({
