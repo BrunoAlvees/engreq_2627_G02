@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { api, periodName, type SubscriptionPeriod } from '../subscriptionPeriods/api.ts'
@@ -133,7 +132,7 @@ export default function Subscriptions() {
 
   return (
     <AppShell role="coproducer" active={view === 'mine' ? 'my-subscriptions' : 'subscribe'} user={{ name: me.person.name, detail: amaps }}>
-      <PageHeader eyebrow={t('kicker')} title={view === 'mine' ? t('titleMine') : t('titleSubscribe')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={t('kicker')} title={view === 'mine' ? t('titleMine') : t('titleSubscribe')} />
       <div className="sub-stack">
         {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}
         {periods.length > 1 && (
@@ -183,7 +182,9 @@ export default function Subscriptions() {
                           <td>
                             {name(l.offerId)}
                             {l.offerKind === 'composite' && compositionOf(s, l.offerId, l.deliveryDateId) && (
-                              <div className="sub-hint sub-composition">{formatComposition(compositionOf(s, l.offerId, l.deliveryDateId)!.lines, lang)}</div>
+                              <div className="sub-hint sub-composition">{compositionOf(s, l.offerId, l.deliveryDateId)!.lines.length > 0
+                                  ? formatComposition(compositionOf(s, l.offerId, l.deliveryDateId)!.lines, lang)
+                                  : t('compositionNotPublished')}</div>
                             )}
                           </td>
                           <td className="sub-num">{l.subscribedQuantity}</td>

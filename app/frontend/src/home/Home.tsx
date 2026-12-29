@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { locale, useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { shellRole } from '../notifications/format.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { AppShell, Badge, Button, Card, Notice, PageHeader } from '../ui'
@@ -43,7 +42,7 @@ export default function Home() {
 
   return (
     <AppShell role={shellRole(me)} active="home" user={{ name: me.person.name, detail: me.person.email }}>
-      <PageHeader eyebrow={t('kicker')} title={t('title')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={t('kicker')} title={t('title')} />
       <div className="home-stack">
         {failed && <Notice tone="error">{t('failed')}</Notice>}
         {!todos && <p className="home-hint">{t('loading')}</p>}

@@ -1,6 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { farmsWith } from '../session/api.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
@@ -69,7 +68,7 @@ export default function FarmAmaps() {
 
   return (
     <AppShell role="producer" active="farm-amaps" user={{ name: farmName || t('kicker'), detail: t('amapsTitle') }}>
-      <PageHeader eyebrow={`${t('kicker')}${farmName ? ` · ${farmName}` : ''}`} title={t('amapsTitle')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={`${t('kicker')}${farmName ? ` · ${farmName}` : ''}`} title={t('amapsTitle')} />
       <div className="farm-stack">
         {farms.length > 1 && (
           <SelectField label={t('farm')} value={producerId} onChange={(e) => setProducerId(e.target.value)}>

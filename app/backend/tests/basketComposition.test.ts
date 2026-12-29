@@ -247,9 +247,11 @@ describe('AC3 publishing the composition of a date tells each co-producer subscr
 });
 
 describe('AC4 the co-producer sees the composition of each basket delivery in their subscriptions', () => {
-  it('Luisa sees 12/01 (own composition) and 26/01 (catalogue); eggs are not a basket', async () => {
+  it('Luisa sees what was published for 12/01 (own composition) and 26/01 (catalogue); eggs are not a basket', async () => {
     const sofia = await signIn('sofia@biogoods.example');
     await sofia.put(one(dates[0])).send({ lines: [kg(potato, 1.5), kg(carrot, 1)] });
+    await sofia.post(`${one(dates[0])}/publication`);
+    await sofia.post(`${one(dates[1])}/publication`);
     const luisa = await signIn('luisa@example.org');
     const res = await luisa.get(`/api/subscriptions/${luisaBio}/basket-compositions`);
     expect(res.status).toBe(200);
@@ -364,5 +366,84 @@ describe('AC7 a composition of a date already delivered cannot be changed', () =
     const sofia = await signIn('sofia@biogoods.example');
     expect((await sofia.put(one(dates[0])).send({ lines: [kg(carrot, 1)] })).status).toBe(409);
     expect((await sofia.put(one(dates[1])).send({ lines: [kg(carrot, 1)] })).status).toBe(200);
+  });
+});
+
+type Seen = { deliveryDate: { date: string }; publishedAt: string | null; lines: { productName: string; quantity: { amount: number } }[] };
+const seenByLuisa = async () => {
+  const res = await (await signIn('luisa@example.org')).get(`/api/subscriptions/${luisaBio}/basket-compositions`);
+  return (res.body.compositions as Seen[]).map((c) => c.lines.map((l) => `${l.productName} ${l.quantity.amount}`));
+};
+
+describe('AC8 the co-producer only sees what was published', () => {
+  it('sees nothing before publication, and the published list until the change is published', async () => {
+    const sofia = await signIn('sofia@biogoods.example');
+    await sofia.put(one(dates[0])).send({ lines: [kg(carrot, 1)] });
+    expect(await seenByLuisa()).toEqual([[], []]);
+    await sofia.post(`${one(dates[0])}/publication`);
+    await sofia.put(one(dates[0])).send({ lines: [kg(carrot, 3)] });
+    expect(await seenByLuisa()).toEqual([['Cenoura 1'], []]);
+    await sofia.post(`${one(dates[0])}/publication`);
+    expect(await seenByLuisa()).toEqual([['Cenoura 3'], []]);
+  });
+
+  it('once the date has passed, sees the composition that applied on it', async () => {
+    today = CalendarDate.parse('2027-01-13', 'today');
+    expect(await seenByLuisa()).toEqual([['Batata 2'], []]);
+  });
+});
+
+describe('AC9 the producer goes back to the catalogue composition of a date', () => {
+  it('removes the own composition (200) and frees its products', async () => {
+    const sofia = await signIn('sofia@biogoods.example');
+    await sofia.put(one(dates[0])).send({ lines: [kg(carrot, 1)] });
+    const res = await sofia.delete(one(dates[0]));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ own: false, changedSincePublication: false, lines: [{ productId: potato }] });
+    expect((await sofia.delete(`/api/producers/${bioGoods}/products/${carrot}`)).status).toBe(204);
+  });
+
+  it('after publication, the co-producers keep the published list until it is published again', async () => {
+    const sofia = await signIn('sofia@biogoods.example');
+    await sofia.put(one(dates[0])).send({ lines: [kg(carrot, 1)] });
+    await sofia.post(`${one(dates[0])}/publication`);
+    expect((await sofia.delete(one(dates[0]))).body).toMatchObject({ own: false, changedSincePublication: true });
+    expect(await seenByLuisa()).toEqual([['Cenoura 1'], []]);
+  });
+
+  it('refuses a delivered date (409) and people without the offer permission (403)', async () => {
+    expect((await (await signIn('rui@biogoods.example')).delete(one(dates[0]))).status).toBe(403);
+    today = CalendarDate.parse('2027-01-13', 'today');
+    expect((await (await signIn('sofia@biogoods.example')).delete(one(dates[0]))).body.error.code).toBe('ALREADY_DELIVERED');
+  });
+});
+
+describe('AC10 the producer sees, per product, what is subscribed on the dates still to deliver', () => {
+  const url = () => `/api/producers/${bioGoods}/subscription-periods/${period}/subscribed-products`;
+  const rows = (body: { products: { deliveryDate: { date: string }; productName: string; quantity: { amount: number; unit: string } }[] }) =>
+    body.products.map((p) => `${p.deliveryDate.date} ${p.productName} ${p.quantity.amount} ${p.quantity.unit}`);
+
+  it('breaks the subscribed baskets into products and leaves out the delivered dates', async () => {
+    const sofia = await signIn('sofia@biogoods.example');
+    const res = await sofia.get(url());
+    expect(res.status).toBe(200);
+    // 12/01: 3 baskets (2 kg of potatoes each) and 3 dozen eggs; 26/01: 1 basket and 2 boxes of 500 g
+    expect(rows(res.body)).toEqual(['2027-01-12 Batata 6 KG', '2027-01-12 Ovos 3 DOZEN', '2027-01-26 Batata 3 KG']);
+    today = CalendarDate.parse('2027-01-13', 'today');
+    expect(rows((await sofia.get(url())).body)).toEqual(['2027-01-26 Batata 3 KG']);
+  });
+
+  it('is only for the farm people with the offer permission (403)', async () => {
+    expect((await (await signIn('rui@biogoods.example')).get(url())).status).toBe(403);
+  });
+});
+
+describe('AC11 the email says how many baskets the co-producer has on that date', () => {
+  it('tells Luisa 2 baskets and Ana 1', async () => {
+    const sofia = await signIn('sofia@biogoods.example');
+    await sofia.post(`${one(dates[0])}/publication`);
+    const textTo = (to: string) => sent.find((m) => m.to === to)!.text;
+    expect(textTo('luisa@example.org')).toContain('tem 2 cabazes "Cabaz da quinta" de BioGoods.\nCada um leva:');
+    expect(textTo('ana@example.org')).toContain('tem 1 cabaz "Cabaz da quinta" de BioGoods.\nO cabaz leva:');
   });
 });

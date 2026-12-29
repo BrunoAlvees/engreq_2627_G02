@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { type AMAP, api, periodName, type SubscriptionPeriod, weekday } from '../subscriptionPeriods/api.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
@@ -102,7 +101,7 @@ export default function Kpis() {
 
   return (
     <AppShell role="manager" active="kpis" user={{ name: t('manager'), detail: amapName || '—' }}>
-      <PageHeader eyebrow={`${t('kicker')}${amapName ? ` · ${amapName}` : ''}`} title={t('title')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={`${t('kicker')}${amapName ? ` · ${amapName}` : ''}`} title={t('title')} />
 
       {error !== undefined && (
         <div className="kpis-toast">

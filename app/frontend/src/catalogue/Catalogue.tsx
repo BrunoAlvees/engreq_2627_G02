@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { locale, useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { farmsWith } from '../session/api.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, Tabs, TextField, formatMoney } from '../ui'
@@ -351,7 +350,6 @@ export default function Catalogue() {
         title={t('title')}
         actions={
           <>
-            <LanguageSwitch />
             {producerId && (
               <>
                 <Button variant="secondary" onClick={() => open({ kind: 'product' })}>

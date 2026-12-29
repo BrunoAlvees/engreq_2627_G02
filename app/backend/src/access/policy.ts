@@ -147,7 +147,9 @@ export function accessPolicy(deps: {
   // (GET /subscriptions/:subscriptionId/basket-compositions: the service answers 404 for anyone else's).
   rule('get', '/producers/:producerId/period-offers/:periodOfferId/basket-compositions', farm('OFFER'));
   rule('put', '/producers/:producerId/period-offers/:periodOfferId/basket-compositions/:basketId/:deliveryDateId', farm('OFFER'));
+  rule('delete', '/producers/:producerId/period-offers/:periodOfferId/basket-compositions/:basketId/:deliveryDateId', farm('OFFER'));
   rule('post', '/producers/:producerId/period-offers/:periodOfferId/basket-compositions/:basketId/:deliveryDateId/publication', farm('OFFER'));
+  rule('get', '/producers/:producerId/subscription-periods/:periodId/subscribed-products', farm('OFFER'));
   rule('get', '/producers/:producerId/subscription-periods/:periodId/delivered-products', farm('OFFER'));
 
   rule('post', '/amaps/:amapId/subscription-periods', managesAmap);

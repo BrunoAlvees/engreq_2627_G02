@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api as catalogueApi, type Product } from '../catalogue/api.ts'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { api as offersApi, type PeriodOffer } from '../periodOffers/api.ts'
 import { farmsWith } from '../session/api.ts'
 import { useSession } from '../session/SessionContext.ts'
@@ -9,6 +8,7 @@ import { type AMAP, api as periodsApi, periodName, type SubscriptionPeriod, week
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, formatDate } from '../ui'
 import { ApiError, compositionsApi, type DateComposition, type DeliveredProduct, type Notification } from './api.ts'
 import { formatComposition, formatQuantity, unitName } from './format.ts'
+import { sumByProduct } from './totals.ts'
 import { exclusionsApi, type OfferExclusions } from '../exclusions/api.ts'
 import { formatExcluded } from '../exclusions/format.ts'
 import { messages as exclusionMessages } from '../exclusions/messages.ts'
@@ -40,13 +40,17 @@ export default function BasketCompositions() {
   const [periodId, setPeriodId] = useState('')
   const [offer, setOffer] = useState<PeriodOffer | null>()
   const [compositions, setCompositions] = useState<DateComposition[]>([])
+  const [planned, setPlanned] = useState<DeliveredProduct[]>([])
   const [delivered, setDelivered] = useState<DeliveredProduct[]>([])
+  // AC12: the periods whose delivered quantities are added up; the chosen period until the producer picks others.
+  const [summed, setSummed] = useState<string[]>([])
+  const [restoring, setRestoring] = useState<DateComposition>()
   const [products, setProducts] = useState<Product[]>([])
   // US9 (AC3, AC4): what the subscribers prefer not to receive, per basket and date.
   const [exclusions, setExclusions] = useState<OfferExclusions>()
   const [editing, setEditing] = useState<Editing>()
   const [busy, setBusy] = useState('')
-  const [done, setDone] = useState<{ saved: string } | { notifications: Notification[] }>()
+  const [done, setDone] = useState<{ saved: string } | { restored: string } | { notifications: Notification[] }>()
   // The error is kept as it came and translated when shown, so it follows a change of language.
   const [error, setError] = useState<unknown>()
 
@@ -83,7 +87,7 @@ export default function BasketCompositions() {
   // A farm has at most one offer per period (US3, AC4). `isCurrent` drops an answer that comes back after the farm or
   // the period changed, so the screen never shows another period's baskets.
   const load = async (producer: string, period: string, isCurrent: () => boolean = () => true) => {
-    const [offers, done] = await Promise.all([offersApi.list(producer, period), compositionsApi.delivered(producer, period)])
+    const [offers, toCome] = await Promise.all([offersApi.list(producer, period), compositionsApi.subscribed(producer, period)])
     const mine = offers[0] ?? null
     const [list, excluded] = mine
       ? await Promise.all([compositionsApi.list(producer, mine.id).then((r) => r.compositions), exclusionsApi.ofPeriodOffer(producer, mine.id).catch(() => undefined)]) // US9 is extra: if it fails, the compositions still show
@@ -91,7 +95,7 @@ export default function BasketCompositions() {
     if (!isCurrent()) return
     setOffer(mine)
     setExclusions(excluded)
-    setDelivered(done.products)
+    setPlanned(toCome.products)
     setCompositions(list)
   }
   useEffect(() => {
@@ -99,6 +103,18 @@ export default function BasketCompositions() {
     if (producerId && periodId) load(producerId, periodId, () => current).catch((e) => current && setError(e))
     return () => { current = false }
   }, [producerId, periodId])
+
+  useEffect(() => { setSummed(periodId ? [periodId] : []) }, [periodId])
+  useEffect(() => {
+    let current = true
+    setDelivered([])
+    if (producerId) {
+      Promise.all(summed.map((id) => compositionsApi.delivered(producerId, id)))
+        .then((all) => current && setDelivered(all.flatMap((r) => r.products)))
+        .catch((e) => current && setError(e))
+    }
+    return () => { current = false }
+  }, [producerId, summed])
 
   const errorText = (e: unknown) => {
     const key = `err_${e instanceof ApiError ? e.code : 'UNKNOWN'}`
@@ -143,6 +159,18 @@ export default function BasketCompositions() {
       .finally(() => setBusy(''))
   }
 
+  // AC9: back to the catalogue composition of that date, after the producer confirms.
+  const restore = (c: DateComposition) => {
+    setDone(undefined)
+    setError(undefined)
+    setBusy('restore')
+    compositionsApi
+      .restore(producerId, offer!.id, c.basket.id, c.deliveryDate.id)
+      .then(() => { setDone({ restored: c.deliveryDate.date }); return load(producerId, periodId) })
+      .catch(setError)
+      .finally(() => { setBusy(''); setRestoring(undefined) })
+  }
+
   // US9, AC3: the subscribers of that date who prefer not to receive a product of its composition.
   const excludedOn = (c: DateComposition) =>
     exclusions?.baskets.find((b) => b.basket.id === c.basket.id)?.dates.find((d) => d.deliveryDateId === c.deliveryDate.id)?.excluded ?? []
@@ -159,9 +187,21 @@ export default function BasketCompositions() {
       : c.own ? <Badge tone="warning">{t('notPublished')}</Badge>
       : <Badge>{t('fromCatalogue')}</Badge>
 
+  const productsOnDates = (rows: DeliveredProduct[]) => (
+    <Table numeric={[2]} columns={[t('colDate'), t('product'), t('quantity')]}>
+      {[...rows].sort((a, b) => a.deliveryDate.date.localeCompare(b.deliveryDate.date)).map((d) => (
+        <tr key={`${d.deliveryDate.id}|${d.productId}|${d.quantity.unit}`}>
+          <td>{dateLabel(d.deliveryDate.date)}</td>
+          <td>{d.productName}</td>
+          <td className="comp-num">{formatQuantity(d.quantity, lang)}</td>
+        </tr>
+      ))}
+    </Table>
+  )
+
   return (
     <AppShell role="producer" active="compositions" user={{ name: farmName || t('kicker'), detail: amapName || '—' }}>
-      <PageHeader eyebrow={`${t('kicker')}${farmName ? ` · ${farmName}` : ''}`} title={t('title')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={`${t('kicker')}${farmName ? ` · ${farmName}` : ''}`} title={t('title')} />
 
       {error !== undefined && (
         <div className="comp-toast">
@@ -176,13 +216,13 @@ export default function BasketCompositions() {
         <Card>
           <div className="comp-pick">
             {farms.length > 1 && (
-              <SelectField label={t('farm')} value={producerId} onChange={(e) => { setProducerId(e.target.value); setAmaps([]); setAmapId(''); setPeriods([]); setPeriodId(''); setOffer(undefined); setProducts([]); setCompositions([]); setExclusions(undefined); setDelivered([]); setEditing(undefined); setDone(undefined) }}>
+              <SelectField label={t('farm')} value={producerId} onChange={(e) => { setProducerId(e.target.value); setAmaps([]); setAmapId(''); setPeriods([]); setPeriodId(''); setOffer(undefined); setProducts([]); setCompositions([]); setExclusions(undefined); setPlanned([]); setEditing(undefined); setDone(undefined) }}>
                 <option value="">{t('chooseFarm')}</option>
                 {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </SelectField>
             )}
             {amaps.length > 1 && (
-              <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriods([]); setPeriodId(''); setOffer(undefined); setCompositions([]); setExclusions(undefined); setDelivered([]); setDone(undefined) }}>
+              <SelectField label={t('amap')} value={amapId} onChange={(e) => { setAmapId(e.target.value); setPeriods([]); setPeriodId(''); setOffer(undefined); setCompositions([]); setExclusions(undefined); setPlanned([]); setDone(undefined) }}>
                 <option value="">{t('chooseAmap')}</option>
                 {amaps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </SelectField>
@@ -197,6 +237,7 @@ export default function BasketCompositions() {
         </Card>
 
         {done && 'saved' in done && <Notice>{t('saved', { date: dateLabel(done.saved) })}</Notice>}
+        {done && 'restored' in done && <Notice>{t('restored', { date: dateLabel(done.restored) })}</Notice>}
         {done && 'notifications' in done && (
           <Notice>
             {done.notifications.length === 0 ? t('sentNobody') : t('sent', { n: done.notifications.filter((n) => n.status === 'SENT').length })}
@@ -228,6 +269,7 @@ export default function BasketCompositions() {
                         {!c.delivered && (
                           <div className="comp-actions">
                             <Button variant="secondary" onClick={() => edit(c)}>{t('edit')}</Button>
+                            {c.own && <Button variant="secondary" disabled={busy !== ''} onClick={() => setRestoring(c)}>{t('restore')}</Button>}
                             <Button disabled={busy !== ''} onClick={() => publish(c)}>
                               {busy === key ? t('publishing') : c.publishedAt ? t('publishAgain') : t('publish')}
                             </Button>
@@ -260,22 +302,62 @@ export default function BasketCompositions() {
         )}
 
         {offer !== undefined && periodId && (
+          <Card title={t('plannedTitle')}>
+            <p className="comp-hint">{t('plannedHint')}</p>
+            {planned.length === 0 ? <p className="comp-hint">{t('noPlanned')}</p> : productsOnDates(planned)}
+          </Card>
+        )}
+
+        {offer !== undefined && periodId && (
           <Card title={t('deliveredTitle')}>
             <p className="comp-hint">{t('deliveredHint')}</p>
-            {delivered.length === 0 ? <p className="comp-hint">{t('noDelivered')}</p> : (
-              <Table numeric={[2]} columns={[t('colDate'), t('product'), t('quantity')]}>
-                {delivered.map((d) => (
-                  <tr key={`${d.deliveryDate.id}|${d.productId}|${d.quantity.unit}`}>
-                    <td>{dateLabel(d.deliveryDate.date)}</td>
-                    <td>{d.productName}</td>
-                    <td className="comp-num">{formatQuantity(d.quantity, lang)}</td>
-                  </tr>
+            {periods.length > 1 && (
+              <fieldset className="comp-periods">
+                <legend>{t('sumPeriods')}</legend>
+                {periods.map((p) => (
+                  <label key={p.id}>
+                    <input type="checkbox" checked={summed.includes(p.id)}
+                      onChange={(e) => setSummed((ids) => (e.target.checked ? [...ids, p.id] : ids.filter((id) => id !== p.id)))} />
+                    {periodName(p.start, p.end, lang)}
+                  </label>
                 ))}
-              </Table>
+              </fieldset>
+            )}
+            {delivered.length === 0 ? <p className="comp-hint">{t('noDelivered')}</p> : (
+              <>
+                <h3 className="comp-subtitle">{t('totalsTitle')}</h3>
+                <Table numeric={[1]} columns={[t('product'), t('quantity')]}>
+                  {sumByProduct(delivered).map((d) => (
+                    <tr key={`${d.productId}|${d.quantity.unit}`}>
+                      <td>{d.productName}</td>
+                      <td className="comp-num">{formatQuantity(d.quantity, lang)}</td>
+                    </tr>
+                  ))}
+                </Table>
+                <h3 className="comp-subtitle">{t('perDateTitle')}</h3>
+                {productsOnDates(delivered)}
+              </>
             )}
           </Card>
         )}
       </div>
+
+      {restoring && (
+        <Modal
+          title={t('modalTitle', { basket: restoring.basket.name, date: dateLabel(restoring.deliveryDate.date) })}
+          hint={t('restoreHint')}
+          closeLabel={t('close')}
+          onClose={() => setRestoring(undefined)}
+        >
+          <div className="comp-foot">
+            <span />
+            <div className="comp-buttons">
+              <Button type="button" variant="secondary" onClick={() => setRestoring(undefined)}>{t('cancel')}</Button>
+              <Button type="button" disabled={busy !== ''} onClick={() => restore(restoring)}>{t('restore')}</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {editing && (
         <Modal

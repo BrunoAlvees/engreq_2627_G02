@@ -21,6 +21,12 @@ export function basketCompositionRouter(service: BasketCompositionService, subsc
     res.json(dateCompositionToJson(await service.define(producerId, periodOfferId, basketId, deliveryDateId, req.body ?? {})));
   });
 
+  // AC9: back to the catalogue composition on that date: the date's own composition is removed.
+  router.delete(`${base}/:basketId/:deliveryDateId`, async (req, res) => {
+    const { producerId, periodOfferId, basketId, deliveryDateId } = req.params;
+    res.json(dateCompositionToJson(await service.restore(producerId, periodOfferId, basketId, deliveryDateId)));
+  });
+
   // AC3: publish it: the co-producers subscribed to that basket on that date are told by email.
   router.post(`${base}/:basketId/:deliveryDateId/publication`, async (req, res) => {
     const { producerId, periodOfferId, basketId, deliveryDateId } = req.params;
@@ -34,14 +40,20 @@ export function basketCompositionRouter(service: BasketCompositionService, subsc
     res.json({ subscriptionId: s.id, compositions: (await service.ofSubscription(s)).map(dateCompositionToJson) });
   });
 
-  // AC5: for planning, what the farm delivered per product on each recorded delivery date of a period.
-  router.get('/producers/:producerId/subscription-periods/:periodId/delivered-products', async (req, res) => {
-    const { period, products } = await service.delivered(req.params.producerId, req.params.periodId);
-    res.json({
-      periodId: period.id,
-      products: products.map((p) => ({ ...p, deliveryDate: { id: p.deliveryDate.id, date: p.deliveryDate.date.toString() } })),
+  // AC5: what the farm delivered per product on each recorded delivery date of a period.
+  // AC10: for planning, what is subscribed per product on each delivery date still to come.
+  for (const [resource, of] of [
+    ['delivered-products', (p: string, per: string) => service.delivered(p, per)],
+    ['subscribed-products', (p: string, per: string) => service.subscribed(p, per)],
+  ] as const) {
+    router.get(`/producers/:producerId/subscription-periods/:periodId/${resource}`, async (req, res) => {
+      const { period, products } = await of(String(req.params.producerId), String(req.params.periodId));
+      res.json({
+        periodId: period.id,
+        products: products.map((p) => ({ ...p, deliveryDate: { id: p.deliveryDate.id, date: p.deliveryDate.date.toString() } })),
+      });
     });
-  });
+  }
 
   return router;
 }

@@ -2,7 +2,7 @@ import { Tabs } from '../ui'
 import { type Lang, LANGS, useLanguage } from './language.ts'
 import './languageSwitch.css'
 
-// PT / EN switch for the page header of every screen (TP1 NFR-13).
+// PT / EN switch (TP1 NFR-13): in the top bar of every screen (AppShell) and on the screens without a menu.
 export default function LanguageSwitch() {
   const { lang, setLang } = useLanguage()
   return (

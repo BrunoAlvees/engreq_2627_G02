@@ -1,6 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, formatDate } from '../ui'
 import { type AMAP, type AmapSupplier, api, ApiError, type PeriodOpening, periodName, type SubscriptionPeriod, weekday } from './api.ts'
 import { type Key, messages } from './messages.ts'
@@ -158,7 +157,6 @@ export default function SubscriptionPeriods() {
         title={t('title')}
         actions={
           <>
-            <LanguageSwitch />
             {amapId && manages(amapId) && <Button onClick={startCreating}>{t('newPeriod')}</Button>}
           </>
         }

@@ -1,7 +1,7 @@
 # US8: basket composition on each delivery
 
-**Owner:** to assign at Sprint 2 planning · **Sprint:** 2 · **Due:** 03/01/2027
-**Status:** review (implemented by the hpserver agent, 27/12; not reviewed yet by the owner). Drafted by Bruno with Claude Code, 26/12; the acceptance criteria are still **proposals** to confirm with the client.
+**Owner:** Leonor · **Sprint:** 2 · **Due:** 03/01/2027
+**Status:** review (implemented by the hpserver agent, 27/12; owner decisions applied on 29/12, see below; not reviewed yet). Drafted by Bruno with Claude Code, 26/12; the acceptance criteria are still **proposals** to confirm with the client.
 **Touches:** US1 catalogue (Leonor), US6 deliveries (João), US2 notifications (Liane).
 **Needed by:** [US7 KPIs](us7-kpis-sprint2.md) (K6) and [US9](us9-preferences-substitutions.md).
 
@@ -56,10 +56,52 @@ plan production from past deliveries and sales, and to produce KPIs for producer
 | AC1 | For a basket in its period offer, the producer defines the composition of a delivery date: products from its catalogue with quantities | Brief v2; D4 |
 | AC2 | A date without its own composition uses the basket's composition from the catalogue | Q-US8-1 |
 | AC3 | When the producer publishes the composition of a date, each co-producer subscribed to that basket on that date is notified with the list of products | Brief v2; FR-25; FR-35 |
-| AC4 | The co-producer sees the composition of each basket delivery in their subscriptions | FR-25 |
+| AC4 | The co-producer sees the composition of each basket delivery in their subscriptions, once published (see AC8) | FR-25 |
 | AC5 | The producer sees, per product, the quantities delivered in past delivery dates | Brief v2; FR-23 |
 | AC6 | Only the farm's people with the offer permission define a composition; a composition uses only that farm's products | TP1 NFR-04; D5 |
 | AC7 | A composition of a date already delivered cannot be changed | US6 |
+| AC8 | The co-producer never sees a draft: before publication the screen says the composition is not published; after a change they see the last published list until it is published again. A delivered date shows what applied on it | Owner decision, 29/12 |
+| AC9 | The producer can put a date back to the catalogue composition, after confirming | Owner decision, 29/12 |
+| AC10 | For planning, the producer sees per product what is subscribed on each date still to deliver | Brief v2; FR-23; owner decision, 29/12 |
+| AC11 | The publication email says how many baskets the co-producer has on that date | Owner decision, 29/12 |
+| AC12 | The producer can add up the delivered quantities of several periods (of the chosen AMAP), per product | Owner decision, 29/12 |
+
+## Owner decisions (Leonor, 29/12/2026)
+
+Proposals until the client answers; where they change what was built on 27/12, this section wins.
+
+| # | Decision |
+|---|---|
+| 1 | A date without its own composition uses the catalogue one (kept, Q-US8-1) |
+| 2 | The email is sent when the producer publishes (kept, Q-US8-2) |
+| 3 | The composition can change until the delivery; **no** cut-off some days before (Q-US8-3 kept) |
+| 4 | Planning also shows what is subscribed on the coming dates (AC10) |
+| 5 | The composition never changes the price (kept, Q-US8-5) |
+| 6 | The co-producer sees only what was published (AC8; this was the open question Q-US8-6) |
+| 7 | "Restore catalogue" button (AC9) |
+| 8 | The email says how many baskets (AC11) |
+| 9 | Delivered quantities can be added over several periods (AC12) |
+
+Not taken up: filtering catalogue products by "active/available" (products have no such attribute in the model).
+
+### Implementation of 29/12
+
+| AC | Where | Tests |
+|---|---|---|
+| AC4, AC8 | `ofSubscription` answers the published lines (empty before publication); the applying lines once delivered. "As minhas subscrições" shows "Composição ainda não publicada" | `basketComposition.test.ts` "AC4" (2), "AC8" (2) |
+| AC9 | `DELETE …/basket-compositions/:basketId/:deliveryDateId` (farm `OFFER`); button and confirmation on `/compositions` | "AC9" (3) |
+| AC10 | `GET /api/producers/:producerId/subscription-periods/:periodId/subscribed-products` (farm `OFFER`); card "Subscrito por produto" | "AC10" (2) |
+| AC11 | `compositionEmail` | "AC11" (1) |
+| AC12 | Period checkboxes on the delivered card, shown when the AMAP has more than one open period; `basketCompositions/totals.ts` | frontend `totals.test.ts` (1) |
+
+Storage: `BasketComposition` keeps the producer's lines (none = catalogue) and the published lines
+(`BasketCompositionLine.published`); `changedAt` was removed, "changed since published" now compares the two lists.
+Migration `20261229160000_us8_published_lines` (for compositions published before it, the current lines are taken as
+the published ones). Also touched: US4 `subscriptions/Subscriptions.tsx` and `messages.ts` (the "not published" text).
+
+Backend: 448 tests pass. Frontend: 55 tests pass. Both build. Checked by hand on 29/12 against PostgreSQL: draft,
+publication, restore, subscribed products, and the producer and co-producer screens (computer width, Portuguese).
+Not checked: phone width, English, and AC12 on screen (the test data has one period).
 
 ## Impact to agree with the group
 
@@ -147,6 +189,8 @@ loaded; on "As minhas subscrições" one failed request hides only that subscrip
 delivery with the catalogue composition, grams added to kilos, keeping the delivered composition and reading rights.
 
 ### Open decisions for the owner
+
+List of 27/12. Points 1, 2, 5 and 9 were decided and built on 29/12; points 3, 4, 6, 7 and 8 are unchanged.
 
 1. **What a co-producer sees before publication.** Today they see the current composition of each date (own or
    catalogue), even if the producer saved it and did not publish it yet. Alternative: show only what was published

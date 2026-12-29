@@ -1,6 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import NamePersonForm from '../members/NamePersonForm.tsx'
 import { type FarmPermission, farmsWith } from '../session/api.ts'
 import { useSession } from '../session/SessionContext.ts'
@@ -88,7 +87,7 @@ export default function FarmPeople() {
 
   return (
     <AppShell role="producer" active="farm-people" user={{ name: farmName || t('kicker'), detail: t('peopleTitle') }}>
-      <PageHeader eyebrow={`${t('kicker')}${farmName ? ` · ${farmName}` : ''}`} title={t('peopleTitle')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={`${t('kicker')}${farmName ? ` · ${farmName}` : ''}`} title={t('peopleTitle')} />
       <div className="farm-stack">
         {farms.length > 1 && (
           <SelectField label={t('farm')} value={producerId} onChange={(e) => setProducerId(e.target.value)}>

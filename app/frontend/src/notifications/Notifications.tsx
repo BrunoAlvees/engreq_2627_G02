@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, Table } from '../ui'
 import { type Notification, notificationsApi } from './api.ts'
@@ -42,7 +41,7 @@ export default function Notifications() {
     <AppShell role={shellRole(me)} active="notifications"
       only={shellRole(me) === 'coproducer' && me.coProducerOf.length === 0 ? ['join', 'notifications'] : undefined}
       user={{ name: me.person.name, detail: me.person.email }}>
-      <PageHeader eyebrow={t('kicker')} title={t('title')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={t('kicker')} title={t('title')} />
       <div className="notifications-stack">
         <p className="notifications-hint">{t('intro')}</p>
         {error && <Notice tone="error">{t('err_UNKNOWN')}</Notice>}

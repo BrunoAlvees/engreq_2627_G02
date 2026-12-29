@@ -16,6 +16,7 @@ import type { Basket, BasketLine, Quantity, Unit } from './types.js';
 // - Q-US8-1: a date without its own composition uses the basket's usual composition from the catalogue (US1);
 // - Q-US8-2: the subscribers are told by email when the producer publishes a date's composition (no fixed delay);
 // - Q-US8-3: a composition can change after it was published, until the delivery; publishing again tells them again;
+//   until then the co-producers keep seeing the list last published (owner decision, 29/12);
 // - Q-US8-4: for planning, the producer sees the quantity delivered per product and delivery date;
 // - Q-US8-5: the composition does not change the basket's price.
 
@@ -23,15 +24,15 @@ export interface BasketComposition {
   id: string;
   basketId: string;
   deliveryDateId: string;
-  lines: BasketLine[];
+  lines: BasketLine[] | null; // the producer's lines for this date; null = the catalogue composition applies
+  publishedLines: BasketLine[] | null; // what the subscribers were last told; null = never published
   publishedAt: Date | null; // when the subscribers were last told; null = never published
-  changedAt: Date; // when the lines last changed: after publishedAt means the subscribers hold an older list
 }
 
 // Storage port: PostgreSQL in production, memory in the tests.
 export interface BasketCompositionRepository {
   find(basketId: string, deliveryDateId: string): Promise<BasketComposition | undefined>;
-  save(c: BasketComposition): Promise<BasketComposition>; // creates, or replaces the lines and publishedAt
+  save(c: BasketComposition): Promise<BasketComposition>; // creates, or replaces both lists and publishedAt
   usesProduct(productId: string): Promise<boolean>;
 }
 
@@ -63,8 +64,8 @@ export interface PublicationResult {
   notifications: { coProducerId: string; coProducerName: string; channel: 'EMAIL'; status: 'SENT' | 'FAILED'; reason?: 'NO_EMAIL_ADDRESS' | 'SEND_ERROR' }[];
 }
 
-// AC5: what one producer delivered of one product on one date (baskets broken into products, D4).
-export interface DeliveredProduct {
+// AC5, AC10: the quantity of one product on one date, delivered or still to deliver (baskets broken into products, D4).
+export interface ProductOnDate {
   deliveryDate: DeliveryDate;
   productId: string;
   productName: string;
@@ -91,6 +92,9 @@ export function inUnit(q: Quantity, unit: Unit): Quantity | undefined {
   if (g?.base === q.unit) return { amount: q.amount / g.factor, unit };
   return undefined;
 }
+const sameLines = (a: BasketLine[], b: BasketLine[]) =>
+  a.length === b.length &&
+  a.every((l, i) => l.productId === b[i].productId && l.quantity.amount === b[i].quantity.amount && l.quantity.unit === b[i].quantity.unit);
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 export class BasketCompositionService {
@@ -128,15 +132,17 @@ export class BasketCompositionService {
     const lines = await basketLines(this.catalogue, producerId, input.lines, 'lines');
     const current = await this.compositions.find(basketId, deliveryDateId);
     // Q-US8-3 (provisional): a published composition can still change; the producer publishes it again to tell them.
-    const same = !!current && JSON.stringify(current.lines) === JSON.stringify(lines);
-    await this.compositions.save({
-      id: current?.id ?? randomUUID(),
-      basketId,
-      deliveryDateId,
-      lines,
-      publishedAt: current?.publishedAt ?? null,
-      changedAt: same ? current.changedAt : new Date(),
-    });
+    await this.compositions.save({ ...(current ?? unpublished(basketId, deliveryDateId)), lines });
+    return this.view(basket, date, subscriptions);
+  }
+
+  // AC9: the producer goes back to the catalogue composition on a date. What was already published stays with the
+  // subscribers until the producer publishes again.
+  async restore(producerId: string, periodOfferId: string, basketId: string, deliveryDateId: string): Promise<DateComposition> {
+    const { basket, date, subscriptions } = await this.loadDate(producerId, periodOfferId, basketId, deliveryDateId);
+    if (this.isDelivered(date, subscriptions)) throw alreadyDelivered();
+    const current = await this.compositions.find(basketId, deliveryDateId);
+    if (current) await this.compositions.save({ ...current, lines: null });
     return this.view(basket, date, subscriptions);
   }
 
@@ -147,25 +153,26 @@ export class BasketCompositionService {
     const { basket, date, period, subscriptions } = await this.loadDate(producerId, periodOfferId, basketId, deliveryDateId);
     if (this.isDelivered(date, subscriptions)) throw alreadyDelivered();
     const current = await this.compositions.find(basketId, deliveryDateId);
+    const lines = current?.lines ?? basket.composition;
     await this.compositions.save({
-      id: current?.id ?? randomUUID(),
-      basketId,
-      deliveryDateId,
-      lines: current?.lines ?? basket.composition,
+      ...(current ?? unpublished(basketId, deliveryDateId)),
+      lines,
+      publishedLines: lines,
       publishedAt: new Date(),
-      changedAt: current?.changedAt ?? new Date(0),
     });
     const composition = await this.view(basket, date, subscriptions);
     const producerName = (await this.catalogue.findProducer(producerId))?.name ?? '';
-    const subscribers = new Map<string, string>();
+    const subscribers = new Map<string, { name: string; baskets: number }>();
     for (const s of subscriptions) {
       if (s.periodOfferId !== periodOfferId) continue;
-      if (s.lines.some((l) => l.offerKind === 'composite' && l.offerId === basketId && l.deliveryDateId === deliveryDateId && l.subscribedQuantity > 0)) {
-        subscribers.set(s.coProducer.id, s.coProducer.name);
+      for (const l of s.lines) {
+        if (l.offerKind !== 'composite' || l.offerId !== basketId || l.deliveryDateId !== deliveryDateId || l.subscribedQuantity <= 0) continue;
+        const before = subscribers.get(s.coProducer.id)?.baskets ?? 0;
+        subscribers.set(s.coProducer.id, { name: s.coProducer.name, baskets: before + l.subscribedQuantity });
       }
     }
     const notifications: PublicationResult['notifications'] = [];
-    for (const [coProducerId, coProducerName] of [...subscribers].sort((a, b) => a[1].localeCompare(b[1], 'pt'))) {
+    for (const [coProducerId, { name: coProducerName, baskets }] of [...subscribers].sort((a, b) => a[1].name.localeCompare(b[1].name, 'pt'))) {
       const to = await this.contacts.coProducerEmail(coProducerId);
       const base = { coProducerId, coProducerName, channel: 'EMAIL' as const };
       if (!to) {
@@ -174,7 +181,7 @@ export class BasketCompositionService {
         continue;
       }
       try {
-        await this.email.send(compositionEmail(to, coProducerName, producerName, period, composition));
+        await this.email.send(compositionEmail(to, coProducerName, producerName, period, composition, baskets));
         notifications.push({ ...base, status: 'SENT' });
       } catch {
         // as in US2 (FR-35): a failed email is reported, it does not undo the publication
@@ -184,7 +191,8 @@ export class BasketCompositionService {
     return { composition, notifications };
   }
 
-  // AC4: the co-producer's own subscription: the composition of each basket on each of its delivery dates.
+  // AC4, AC8: the co-producer's own subscription: what was published for each basket on each of its delivery dates
+  // (never a draft); once a date is delivered, the composition that applied on it.
   async ofSubscription(subscription: Subscription): Promise<DateComposition[]> {
     const period = await this.periods.findPeriod(subscription.periodId);
     if (!period) throw notFound('Subscription period');
@@ -194,19 +202,41 @@ export class BasketCompositionService {
       if (l.offerKind !== 'composite') continue;
       const basket = await this.catalogue.findBasket(l.offerId);
       const date = period.deliveryDates.find((d) => d.id === l.deliveryDateId);
-      if (basket && date) result.push(await this.view(basket, date, all.filter((s) => s.producerId === subscription.producerId)));
+      if (!basket || !date) continue;
+      const composition = await this.view(basket, date, all.filter((s) => s.producerId === subscription.producerId));
+      if (!composition.delivered) {
+        const published = (await this.compositions.find(basket.id, date.id))?.publishedLines ?? [];
+        composition.lines = await this.named(published);
+        composition.changedSincePublication = false;
+      }
+      result.push(composition);
     }
     return result.sort((a, b) => a.deliveryDate.date.compareTo(b.deliveryDate.date) || a.basket.name.localeCompare(b.basket.name, 'pt'));
   }
 
   // AC5: per product, what the producer delivered on each recorded delivery date of the period (US6 delivered
-  // quantities): simple offers by their content, baskets by the composition of that date.
-  async delivered(producerId: string, periodId: string): Promise<{ period: SubscriptionPeriod; products: DeliveredProduct[] }> {
+  // quantities).
+  async delivered(producerId: string, periodId: string): Promise<{ period: SubscriptionPeriod; products: ProductOnDate[] }> {
+    return this.perProduct(producerId, periodId, (line) => line.deliveredQuantity ?? 0);
+  }
+
+  // AC10: for planning, per product, what is subscribed on each delivery date still to come.
+  async subscribed(producerId: string, periodId: string): Promise<{ period: SubscriptionPeriod; products: ProductOnDate[] }> {
+    return this.perProduct(producerId, periodId, (line, date, mine) => (this.isDelivered(date, mine) ? 0 : line.subscribedQuantity));
+  }
+
+  // Adds the lines of the farm's subscriptions per date and product: simple offers by their content, baskets by the
+  // composition of that date. `count` says how many of each line to add.
+  private async perProduct(
+    producerId: string,
+    periodId: string,
+    count: (line: Subscription['lines'][number], date: DeliveryDate, mine: Subscription[]) => number,
+  ): Promise<{ period: SubscriptionPeriod; products: ProductOnDate[] }> {
     if (!(await this.catalogue.findProducer(producerId))) throw notFound('Producer');
     const period = await this.periods.findPeriod(periodId);
     if (!period) throw notFound('Subscription period');
     const mine = (await this.subscriptions.listByPeriod(period.id)).filter((s) => s.producerId === producerId);
-    const totals = new Map<string, DeliveredProduct>();
+    const totals = new Map<string, ProductOnDate>();
     const add = async (date: DeliveryDate, productId: string, q: Quantity) => {
       const product = await this.catalogue.findProduct(productId);
       if (!product) return;
@@ -219,13 +249,15 @@ export class BasketCompositionService {
     for (const date of period.deliveryDates) {
       for (const s of mine) {
         for (const l of s.lines) {
-          if (l.deliveryDateId !== date.id || !l.deliveredQuantity) continue;
+          if (l.deliveryDateId !== date.id) continue;
+          const n = count(l, date, mine);
+          if (!n) continue;
           if (l.offerKind === 'simple') {
             const offer = await this.catalogue.findSimpleOffer(l.offerId);
-            if (offer) await add(date, offer.productId, { amount: offer.packaging.amount * l.deliveredQuantity, unit: offer.packaging.unit });
+            if (offer) await add(date, offer.productId, { amount: offer.packaging.amount * n, unit: offer.packaging.unit });
           } else {
             for (const bl of await this.linesOf(l.offerId, date.id)) {
-              await add(date, bl.productId, { amount: bl.quantity.amount * l.deliveredQuantity, unit: bl.quantity.unit });
+              await add(date, bl.productId, { amount: bl.quantity.amount * n, unit: bl.quantity.unit });
             }
           }
         }
@@ -246,16 +278,17 @@ export class BasketCompositionService {
       for (const l of s.lines) if (l.offerKind === 'composite' && l.deliveryDateId === deliveryDateId) baskets.add(l.offerId);
     }
     for (const basketId of baskets) {
-      if (await this.compositions.find(basketId, deliveryDateId)) continue;
+      const current = await this.compositions.find(basketId, deliveryDateId);
+      if (current?.lines) continue;
       const basket = await this.catalogue.findBasket(basketId);
-      if (basket) await this.compositions.save({ id: randomUUID(), basketId, deliveryDateId, lines: basket.composition, publishedAt: null, changedAt: new Date() });
+      if (basket) await this.compositions.save({ ...(current ?? unpublished(basketId, deliveryDateId)), lines: basket.composition });
     }
   }
 
   // The lines that apply to a basket on a date: its own composition, or the catalogue one (AC2). Also read by US9.
   async linesOf(basketId: string, deliveryDateId: string): Promise<BasketLine[]> {
     const own = await this.compositions.find(basketId, deliveryDateId);
-    if (own) return own.lines;
+    if (own?.lines) return own.lines;
     return (await this.catalogue.findBasket(basketId))?.composition ?? [];
   }
 
@@ -267,19 +300,25 @@ export class BasketCompositionService {
 
   private async view(basket: Basket, date: DeliveryDate, producerSubscriptions: Subscription[]): Promise<DateComposition> {
     const own = await this.compositions.find(basket.id, date.id);
-    const lines: CompositionLineView[] = [];
-    for (const l of own?.lines ?? basket.composition) {
-      lines.push({ productId: l.productId, productName: (await this.catalogue.findProduct(l.productId))?.name ?? '', quantity: l.quantity });
-    }
+    const effective = own?.lines ?? basket.composition;
+    const lines = await this.named(effective);
     return {
       basket: { id: basket.id, name: basket.name },
       deliveryDate: date,
-      own: !!own,
+      own: !!own?.lines,
       lines,
       publishedAt: own?.publishedAt ?? null,
-      changedSincePublication: !!own?.publishedAt && own.changedAt > own.publishedAt,
+      changedSincePublication: !!own?.publishedLines && !sameLines(effective, own.publishedLines),
       delivered: this.isDelivered(date, producerSubscriptions),
     };
+  }
+
+  private async named(lines: BasketLine[]): Promise<CompositionLineView[]> {
+    const result: CompositionLineView[] = [];
+    for (const l of lines) {
+      result.push({ productId: l.productId, productName: (await this.catalogue.findProduct(l.productId))?.name ?? '', quantity: l.quantity });
+    }
+    return result;
   }
 
   // AC6: the offer must be this farm's (404 otherwise, as for any other farm's resource).
@@ -311,6 +350,7 @@ export function compositionEmail(
   producerName: string,
   period: SubscriptionPeriod,
   c: DateComposition,
+  baskets: number,
 ): EmailMessage {
   const amount = (q: Quantity) => String(q.amount).replace('.', ',');
   const lines = c.lines.map((l) => `- ${l.productName}: ${amount(l.quantity)} ${UNIT_PT[l.quantity.unit]}`).join('\n');
@@ -320,7 +360,8 @@ export function compositionEmail(
     text: [
       `Olá ${coProducerName},`,
       '',
-      `Na entrega de ${c.deliveryDate.date.toDisplay()}, o cabaz "${c.basket.name}" de ${producerName} leva:`,
+      `Na entrega de ${c.deliveryDate.date.toDisplay()}, tem ${baskets} ${baskets === 1 ? 'cabaz' : 'cabazes'} "${c.basket.name}" de ${producerName}.`,
+      baskets === 1 ? 'O cabaz leva:' : 'Cada um leva:',
       lines,
       '',
       `Período de subscrição de ${period.dates.start.toDisplay()} a ${period.dates.end.toDisplay()}.`,
@@ -333,6 +374,15 @@ export function compositionEmail(
 }
 
 const UNIT_PT: Record<Unit, string> = { KG: 'kg', G: 'g', L: 'L', ML: 'mL', UNIT: 'un.', DOZEN: 'dúzia(s)', BUNCH: 'molho(s)' };
+
+const unpublished = (basketId: string, deliveryDateId: string): BasketComposition => ({
+  id: randomUUID(),
+  basketId,
+  deliveryDateId,
+  lines: null,
+  publishedLines: null,
+  publishedAt: null,
+});
 
 export function dateCompositionToJson(c: DateComposition) {
   return {

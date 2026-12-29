@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField } from '../ui'
@@ -73,7 +72,7 @@ export default function Join(props: { memberOf: { id: string }[] }) {
     // Someone who is not a co-producer yet sees only this item of the co-producer menu (the others need an AMAP).
     <AppShell role="coproducer" active="join" only={props.memberOf.length === 0 ? ['join', 'notifications'] : undefined}
       user={{ name: me.person.name, detail: me.person.email }}>
-      <PageHeader eyebrow={t('joinKicker')} title={t('joinTitle')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={t('joinKicker')} title={t('joinTitle')} />
       <div className="members-stack">
         {props.memberOf.length === 0 && <Notice>{t('noAmapYet')}</Notice>}
         <p className="members-hint">{t('joinIntro')}{' '}

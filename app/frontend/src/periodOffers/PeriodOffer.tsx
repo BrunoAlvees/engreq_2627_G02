@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { api as catalogueApi, type Catalogue, type Producer } from '../catalogue/api.ts'
 import { type AMAP, api as periodsApi, periodName, type SubscriptionPeriod, weekday } from '../subscriptionPeriods/api.ts'
 import { AppShell, Badge, Button, Card, Notice, PageHeader, SelectField, TextField, formatDate, formatMoney } from '../ui'
@@ -195,7 +194,7 @@ export default function PeriodOffer() {
 
   return (
     <AppShell role="producer" active="offer" user={{ name: producerName || t('producer'), detail: amapName }}>
-      <PageHeader eyebrow={t('eyebrow')} title={t('title')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')} />
 
       {error !== undefined && (
         <div className="offer-toast">

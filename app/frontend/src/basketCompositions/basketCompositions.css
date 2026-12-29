@@ -15,3 +15,7 @@
 .comp-toast { position: fixed; right: 24px; bottom: 24px; z-index: 30; max-width: min(440px, calc(100vw - 48px)); border-radius: var(--radius); }
 .comp-toast .ui-notice { align-items: flex-start; justify-content: space-between; }
 .comp-toast .ui-btn-link { color: inherit; text-decoration: none; font-size: 18px; line-height: 1; }
+.comp-periods { border: 0; padding: 0; margin: 0 0 14px; display: flex; gap: 16px; flex-wrap: wrap; }
+.comp-periods legend { color: var(--muted); margin-bottom: 6px; }
+.comp-periods label { display: flex; gap: 6px; align-items: center; }
+.comp-subtitle { margin: 16px 0 8px; font-size: 1rem; }

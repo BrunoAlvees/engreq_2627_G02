@@ -2,7 +2,6 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import PhotoField from '../catalogue/PhotoField.tsx'
 import '../catalogue/catalogue.css' // the photo field's layout
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { type AMAP, api, periodName, type Producer, type SubscriptionPeriod, type SupplyStatus } from '../subscriptionPeriods/api.ts'
@@ -162,7 +161,6 @@ export default function Admin() {
         title={t('title')}
         actions={
           <>
-            <LanguageSwitch />
             <Button variant="secondary" onClick={() => setDialog({ kind: 'amap' })}>
               {t('newAmapButton')}
             </Button>

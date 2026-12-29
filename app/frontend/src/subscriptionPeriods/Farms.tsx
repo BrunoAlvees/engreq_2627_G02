@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { AppShell, Button, Notice, PageHeader } from '../ui'
 import AmapProducers from './AmapProducers.tsx'
@@ -24,7 +23,7 @@ export default function Farms() {
   }
   return (
     <AppShell role="manager" active="farms" user={{ name: t('manager'), detail: amap?.name ?? '—' }}>
-      <PageHeader eyebrow={`${t('kicker')}${amap ? ` · ${amap.name}` : ''}`} title={t('farmsTitle')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={`${t('kicker')}${amap ? ` · ${amap.name}` : ''}`} title={t('farmsTitle')} />
       {error !== undefined && (
         <div className="periods-toast">
           <Notice tone="error">

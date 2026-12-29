@@ -3,6 +3,7 @@
 import { type ButtonHTMLAttributes, Fragment, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
 import { BarChart3, Bell, Building2, CalendarDays, ClipboardList, CreditCard, Handshake, House, Layers, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, Search, ShoppingBasket, Sprout, Tag, Truck, UserCog, Users, Wallet } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
+import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { ShellSession } from './shellSession.ts'
 import { menuGroups } from './menu.ts'
 import './ui.css'
@@ -144,18 +145,22 @@ export function AppShell(props: {
         )}
       </aside>
       <main className="ui-main">
-        {session?.amap && (
-          <div className="ui-amap">
-            <span>{AMAP_IN_USE[lang]}:</span>
-            {session.amap.options.length > 1 ? (
-              <select aria-label={AMAP_IN_USE[lang]} value={session.amap.current.id} onChange={(e) => session.amap?.change(e.target.value)}>
-                {session.amap.options.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            ) : (
-              <strong>{session.amap.current.name}</strong>
-            )}
-          </div>
-        )}
+        {/* The bar at the top of every screen: the AMAP in use, when there is one, and the language (NFR-13). */}
+        <div className="ui-amap">
+          {session?.amap && (
+            <>
+              <span>{AMAP_IN_USE[lang]}:</span>
+              {session.amap.options.length > 1 ? (
+                <select aria-label={AMAP_IN_USE[lang]} value={session.amap.current.id} onChange={(e) => session.amap?.change(e.target.value)}>
+                  {session.amap.options.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              ) : (
+                <strong>{session.amap.current.name}</strong>
+              )}
+            </>
+          )}
+          <LanguageSwitch />
+        </div>
         {props.children}
       </main>
     </div>

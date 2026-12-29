@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { type AMAP, api as periodsApi, periodName, type SubscriptionPeriod, weekday } from '../subscriptionPeriods/api.ts'
 import { farmsWith } from '../session/api.ts'
 import { useSession } from '../session/SessionContext.ts'
@@ -159,7 +158,7 @@ export default function Deliveries() {
 
   return (
     <AppShell role="producer" active="deliveries" user={{ name: farmName || t('kicker'), detail: amapName || '—' }}>
-      <PageHeader eyebrow={`${t('kicker')}${farmName ? ` · ${farmName}` : ''}`} title={t('title')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={`${t('kicker')}${farmName ? ` · ${farmName}` : ''}`} title={t('title')} />
 
       {error !== undefined && (
         <div className="deliv-toast">

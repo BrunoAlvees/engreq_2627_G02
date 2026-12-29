@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { type AMAP, api, periodName, type SubscriptionPeriod } from '../subscriptionPeriods/api.ts'
@@ -71,7 +70,7 @@ export default function Payments() {
 
   return (
     <AppShell role="manager" active="payments" user={{ name: me.person.name, detail: t('manager') }}>
-      <PageHeader eyebrow={t('kicker')} title={t('title')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={t('kicker')} title={t('title')} />
       <div className="pay-stack">
         {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}
         <div className="pay-filters">

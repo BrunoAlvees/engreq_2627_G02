@@ -1,4 +1,5 @@
 import type { BasketComposition, BasketCompositionRepository } from '../domain/basketComposition.js';
+import type { BasketLine } from '../domain/types.js';
 
 // In-memory storage used by the automated tests (no database needed).
 export class InMemoryBasketCompositionRepository implements BasketCompositionRepository {
@@ -14,8 +15,9 @@ export class InMemoryBasketCompositionRepository implements BasketCompositionRep
     return copy(c);
   }
   async usesProduct(productId: string) {
-    return this.compositions.some((c) => c.lines.some((l) => l.productId === productId));
+    return this.compositions.some((c) => [...(c.lines ?? []), ...(c.publishedLines ?? [])].some((l) => l.productId === productId));
   }
 }
 
-const copy = (c: BasketComposition): BasketComposition => ({ ...c, changedAt: new Date(c.changedAt), lines: c.lines.map((l) => ({ ...l, quantity: { ...l.quantity } })) });
+const copyLines = (lines: BasketLine[] | null) => lines && lines.map((l) => ({ ...l, quantity: { ...l.quantity } }));
+const copy = (c: BasketComposition): BasketComposition => ({ ...c, lines: copyLines(c.lines), publishedLines: copyLines(c.publishedLines) });

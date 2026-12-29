@@ -62,6 +62,10 @@ export const compositionsApi = {
     call<DateComposition>('PUT', `${base(producerId, offerId)}/${e(basketId)}/${e(dateId)}`, { lines }),
   publish: (producerId: string, offerId: string, basketId: string, dateId: string) =>
     call<{ composition: DateComposition; notifications: Notification[] }>('POST', `${base(producerId, offerId)}/${e(basketId)}/${e(dateId)}/publication`),
+  restore: (producerId: string, offerId: string, basketId: string, dateId: string) =>
+    call<DateComposition>('DELETE', `${base(producerId, offerId)}/${e(basketId)}/${e(dateId)}`),
+  subscribed: (producerId: string, periodId: string) =>
+    call<{ products: DeliveredProduct[] }>('GET', `/producers/${e(producerId)}/subscription-periods/${e(periodId)}/subscribed-products`),
   delivered: (producerId: string, periodId: string) =>
     call<{ products: DeliveredProduct[] }>('GET', `/producers/${e(producerId)}/subscription-periods/${e(periodId)}/delivered-products`),
   ofSubscription: (subscriptionId: string) =>

@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
-import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { AppShell, Badge, Button, Card, formatDate, Modal, Notice, PageHeader, Table, TextField } from '../ui'
@@ -69,7 +68,7 @@ export default function Members() {
 
   return (
     <AppShell role="manager" active="members" user={{ name: me.person.name, detail: amap.name }}>
-      <PageHeader eyebrow={`${t('manager')} · ${amap.name}`} title={t('membersTitle')} actions={<LanguageSwitch />} />
+      <PageHeader eyebrow={`${t('manager')} · ${amap.name}`} title={t('membersTitle')} />
       <div className="members-stack">
         {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}
         {toast && <Notice>{toast}</Notice>}
