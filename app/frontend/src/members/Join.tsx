@@ -6,6 +6,7 @@ import { ApiError } from '../shared/apiError.ts'
 import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField } from '../ui'
 import { type AMAP, type FarmApplication, type FarmingMethod, type JoiningRequest, lisbonDay, membersApi } from './api.ts'
 import { type Key, messages } from './messages.ts'
+import { requestStatus } from './requestStatus.ts'
 import { amapToJoin, joinIntent } from '../visitors/links.ts'
 import { type Region, REGIONS, regionName } from '../visitors/regions.ts'
 import { api as periodsApi } from '../subscriptionPeriods/api.ts'
@@ -138,7 +139,9 @@ export default function Join(props: { memberOf: { id: string }[] }) {
                 <tr key={r.id}>
                   <td>{r.amap.name}</td>
                   <td>{lisbonDay(r.requestedAt)}</td>
-                  <td>{statusBadge(r)}</td>
+                  <td>
+                    {requestStatus(r, props.memberOf) === 'LEFT' ? <Badge tone="neutral">{t('left')}</Badge> : statusBadge(r)}
+                  </td>
                 </tr>
               ))}
             </Table>

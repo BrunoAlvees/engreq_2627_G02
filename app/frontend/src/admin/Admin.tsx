@@ -10,6 +10,7 @@ import { AppShell, Badge, Button, Modal, Notice, PageHeader, SelectField, TextFi
 import { isRegion, REGIONS, regionName } from '../visitors/regions.ts'
 import { farmApi } from '../farm/api.ts'
 import { membersApi, type PersonRef } from '../members/api.ts'
+import { countKey } from './counts.ts'
 import { type Key, messages } from './messages.ts'
 import './admin.css'
 
@@ -200,7 +201,7 @@ export default function Admin() {
                   <div className="admin-card-text">
                     <strong>{a.name}</strong>
                     <small>
-                      {t('activeFarms', { n: a.activeFarms })} · {t('periodsCount', { n: a.periods.length })}
+                      {t(countKey('activeFarms', a.activeFarms), { n: a.activeFarms })} · {t(countKey('periodsCount', a.periods.length), { n: a.periods.length })}
                     </small>
                     <small className={a.region ? undefined : 'admin-missing'}>
                       {t('regionOf', { region: a.region ? regionName(a.region, lang) : t('noRegion') })}{' '}
