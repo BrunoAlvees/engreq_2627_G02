@@ -14,7 +14,7 @@ activity of AMAPs/CSAs. Pilot: AMAP Porto. TP2 = build an MVP in two Scrum sprin
 ## The plan is the group's, not yours
 
 1. **Never invent requirements.** The sources of truth, in this order:
-   1. `docs/briefs/engreq_tp2_2026_27.pdf` (the 7 user stories of Sprint 1);
+   1. `docs/briefs/engreq_tp2_2026_27.pdf` (version 2.1: the 10 user stories);
    2. the group's domain model, story map and backlog in `docs/` and `_bmad-output/planning-artifacts/`;
    3. the TP1 SRS in `docs/tp1/srs/` (non-functional requirements, glossary);
    4. professor feedback: `docs/tp2/recommendations/RecomendacoesDefesaTP1PT.md`.
@@ -49,6 +49,15 @@ activity of AMAPs/CSAs. Pilot: AMAP Porto. TP2 = build an MVP in two Scrum sprin
 The report must list where AI was used and the prompts. After each BMAD workflow or relevant
 prompt, append one line to `docs/tp2/ai-usage-log.md`: date, member, tool, workflow/prompt, what
 was produced, what the group changed.
+
+## Branches
+
+- `main`: the published version. Every push to `main` with passing tests goes live on the server, so never commit to it
+  directly; `develop` is merged into it only when the group agrees.
+- `develop`: the group's shared branch, with the work of everyone. Start here, not from `main`.
+- `<story>-review` (e.g. `us10-review`): one branch per story, created from an up-to-date `develop` and merged back into
+  it after another member's review.
+- Before changing files, check the current branch. On `main` or `develop`, propose a story branch first.
 
 ## Repository conventions
 

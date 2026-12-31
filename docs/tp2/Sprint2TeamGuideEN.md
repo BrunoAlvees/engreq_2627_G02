@@ -25,7 +25,8 @@ Other tasks: product backlog and story map, Jakub; domain model, Bruno (someone 
 ## 2. Where the code is
 
 - The code of the Sprint 2 stories already exists and is integrated. **Do not write it again.** Your job is to review it, test it as a real person, fix it, decide the open points and write your report section.
-- Start from the branch `integracao-leonor` (until it is merged into `main`). Make your own branch from it: `us9-review`, `t8-review`, and so on.
+- Start from the branch `develop`, the group's shared branch (created on 31/12 from `integracao-leonor`, which is no longer used). Make your own branch from it: `us9-review`, `t8-review`, and so on. When your story is reviewed, merge it into `develop`.
+- `main` is what the server publishes: `develop` goes into `main` only when the group agrees.
 - Read your story file in `_bmad-output/implementation-artifacts/` first: acceptance criteria, assumptions and open questions.
 - There is a new database migration: run `npx prisma migrate deploy` in `app/backend` after pulling.
 
