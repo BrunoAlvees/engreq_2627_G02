@@ -1,8 +1,8 @@
-# Sprint 1 status (23/11/2026 -> 13/12/2026), FAIR-AMAP, Group 02
+# Sprint 1 (23/11/2026 -> 13/12/2026) and Sprint 2 (14/12/2026 -> 10/01/2027) status, FAIR-AMAP, Group 02
 # Written by hand by the Scrum Master on 05/12/2026: the group did not run bmad-prd /
 # bmad-architecture / bmad-create-epics-and-stories, so there is no epics file to generate it from.
-# One epic = Sprint 1; story 1-N = user story USN of the brief (section 1.3).
-# Owners and due dates: docs/tp2/Sprint1PlanEN.md (D2, section 3.2).
+# One epic = one sprint; story 1-N or 2-N = user story USN of the brief (section 1.3); 2-t7 and 2-t8 = tasks of the group.
+# Owners and due dates: docs/tp2/Sprint1PlanEN.md (D2, section 3.2) and docs/tp2/Sprint2TeamGuideEN.md (section 1).
 # Story files live in story_location, one per US (e.g. us1-product-catalogue.md).
 #
 # Story status: backlog -> ready-for-dev -> in-progress -> review -> done
@@ -12,7 +12,7 @@
 # Timestamps use MM-DD-YYYY HH:MM.
 
 generated: 12-05-2026 19:00
-last_updated: 12-12-2026 21:30
+last_updated: 12-31-2026 03:08
 project: FAIR-AMAP
 project_key: NOKEY
 tracking_system: file-system
@@ -28,3 +28,13 @@ development_status:
   1-6-us6-delivery-registration: done        # Joao, due 11/12; built 11/12 on branch us6-delivery-registration (record delivered quantities per delivery date, screen /deliveries; feeds K1 of US7); reviewed by Bruno with Claude Code and merged into main 12/12 with the review fixes
   1-7-us7-management-kpis: review            # Joao, due 12/12; built 09/12 by Bruno with Claude Code on branch us7-management-kpis (K1, K2, screen /kpis); fed by US4 since 10/12; delivered quantities wait for US6; not reviewed yet
   epic-1-retrospective: optional             # Sprint 1 retrospective (report section 10)
+  # Sprint 2: all built on 27/12 by the hpserver agent and integrated by Leonor on 28/12; in develop, not in main.
+  epic-2: in-progress
+  2-t7-accounts-and-joining: review          # Leonor, due 02/01; the 19 test steps run by Claude Code on 29/12, 2 small fixes; report 6.x drafted; review by Liane to do
+  2-8-us8-basket-composition: review         # Leonor, due 03/01; owner decisions built on 29/12 (AC8-AC12); report 6.8 and 7.8 drafted; review by Jakub to do
+  2-10-us10-visitor-offers: review           # Liane, due 03/01; owner review, open decisions and report to do
+  2-9-us9-preferences-substitutions: review  # Jakub, due 05/01; owner review, open decisions and report to do
+  2-5-us5-account-aggregation: review        # Bruno, due 05/01; owner review, open decisions and report to do
+  2-7-us7-kpis-sprint2: review               # Joao, due 06/01; owner review, open decisions and report to do
+  2-t8-notifications: review                 # Liane, due 07/01; owner review, open decisions and report to do
+  epic-2-retrospective: optional

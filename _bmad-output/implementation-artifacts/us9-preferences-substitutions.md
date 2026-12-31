@@ -1,6 +1,6 @@
 # US9: products a co-producer prefers not to receive, and their substitutes
 
-**Owner:** Jakub (Sprint 2 plan, section 7) · **Sprint:** 2 · **Due:** 03/01/2027
+**Owner:** Jakub (Sprint 2 plan, section 7) · **Sprint:** 2 · **Due:** 05/01/2027
 **Status:** review (implemented by the hpserver agent, 27/12; not reviewed yet by the owner). Drafted by Bruno with Claude Code, 26/12; the acceptance criteria are still **proposals** to confirm with the client.
 **Depends on:** [US8](us8-basket-composition.md): preferences only matter once a basket has products per delivery.
 

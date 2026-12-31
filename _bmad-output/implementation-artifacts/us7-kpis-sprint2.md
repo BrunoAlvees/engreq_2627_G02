@@ -1,6 +1,6 @@
 # US7 (Sprint 2): the KPIs added by brief v2
 
-**Owner:** to assign at Sprint 2 planning (US7 was João's in Sprint 1) · **Sprint:** 2 · **Due:** 03/01/2027
+**Owner:** João · **Sprint:** 2 · **Due:** 06/01/2027
 **Status:** review (implemented by the hpserver agent, 27/12; not reviewed yet by the owner). Drafted by Bruno with Claude Code, 26/12; the acceptance criteria are still **proposals** to confirm with the client.
 **Continues:** [US7 of Sprint 1](us7-management-kpis.md) (K1 and K2, in `main`).
 **Depends on:** [US8](us8-basket-composition.md) for the products inside a basket; [accounts and joining](t7-accounts-and-joining.md) for the joining date.

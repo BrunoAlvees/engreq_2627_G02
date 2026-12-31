@@ -4,14 +4,38 @@
     {
       "name": "backend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "app", "run", "dev:backend"],
+      "runtimeArgs": [
+        "--prefix",
+        "app",
+        "run",
+        "dev:backend"
+      ],
       "port": 3000
     },
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "app", "run", "dev:frontend"],
+      "runtimeArgs": [
+        "--prefix",
+        "app",
+        "run",
+        "dev:frontend"
+      ],
       "port": 5173
+    },
+    {
+      "name": "backend-review",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "app",
+        "run",
+        "dev:backend"
+      ],
+      "port": 3000,
+      "env": {
+        "DATABASE_URL": "postgresql://fairamap:fairamap@localhost:5433/fairamap_review2"
+      }
     }
   ]
 }

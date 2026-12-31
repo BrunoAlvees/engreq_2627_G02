@@ -1,6 +1,6 @@
 # T7: accounts, joining an AMAP and people in several AMAPs
 
-**Owner:** to assign at Sprint 2 planning · **Sprint:** 2 · **Due:** 03/01/2027
+**Owner:** Leonor · **Sprint:** 2 · **Due:** 02/01/2027
 **Status:** review: AC1 to AC17 implemented on branch `t7-accounts-and-joining` (hpserver agent, 27/12: part 1 AC1 to
 AC9, part 2 AC10 to AC17), not reviewed yet by the owner. Acceptance criteria are still the 26/12 **proposals** (see
 "Implementation" below).

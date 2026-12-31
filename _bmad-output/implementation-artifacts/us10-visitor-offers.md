@@ -1,6 +1,6 @@
 # US10: a visitor sees the producers' offer in the active AMAPs of their region
 
-**Owner:** to assign at Sprint 2 planning · **Sprint:** 2 · **Due:** 03/01/2027
+**Owner:** Liane · **Sprint:** 2 · **Due:** 03/01/2027
 **Status:** review: AC1 to AC7 implemented on branch `us10-visitor-offers` (hpserver agent, 27/12), not reviewed yet
 by the owner. Acceptance criteria are still the 26/12 **proposals** (see "Implementation" below).
 **Leads to:** [accounts and joining](t7-accounts-and-joining.md): the visitor who finds an AMAP here asks to join it there.
