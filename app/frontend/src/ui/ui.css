@@ -86,13 +86,13 @@
 .ui-notice { background: var(--cream-100); border-radius: var(--radius); padding: 14px 18px; display: flex; gap: 10px; }
 .ui-notice-error { background: var(--red-100); color: var(--red-700); }
 
-/* Modal window (09/12). */
-.ui-modal-overlay { position: fixed; inset: 0; z-index: 20; background: rgba(31, 51, 20, 0.45); overflow-y: auto; display: flex; justify-content: center; align-items: flex-start; padding: 48px 16px; box-sizing: border-box; }
-.ui-modal { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 12px 40px rgba(31, 51, 20, 0.25); }
-.ui-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.ui-modal-head h2 { margin: 0; font-size: 24px; }
-.ui-modal-hint { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
-.ui-modal-close { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--line); background: var(--white); color: var(--green-900); font-size: 20px; cursor: pointer; }
+/* A form or detail in place of the page (Modal, 30/12): the rest of the page is hidden while it is open. */
+.ui-main:has(> .ui-view) > :not(.ui-view, .ui-amap) { display: none; }
+.ui-view { display: flex; flex-direction: column; align-items: stretch; gap: 20px; width: 100%; max-width: 640px; }
+.ui-view h2 { margin: 0; font-size: 32px; font-weight: 550; }
+.ui-view-hint { color: var(--muted); margin: 6px 0 0; }
+.ui-view-back { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--green-700); font: inherit; font-weight: 600; cursor: pointer; }
+.ui-view-back:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 860px) {
   .ui-shell, .ui-shell.is-collapsed { grid-template-columns: 1fr; }
@@ -116,8 +116,6 @@
   .ui-nav a, .ui-nav button, .ui-shell.is-collapsed .ui-nav button { white-space: nowrap; flex: 0 0 auto; padding: 10px; gap: 8px; font-size: 15px; }
   .ui-user { display: none; }
   .ui-main { padding: 24px 16px; }
-  .ui-modal-overlay { padding: 0; }
-  .ui-modal { max-width: none; min-height: 100%; border-radius: 0; border: 0; }
   .ui-header h1 { font-size: 32px; }
 }
 
@@ -168,3 +166,8 @@ img[data-missing] { object-fit: cover; }
 .ui-avatar { flex-shrink: 0; }
 .ui-user > .ui-label { min-width: 0; }
 .ui-user small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 30/12: no small capitals label above the titles, and titles that do not shout. */
+.ui-eyebrow { display: none; }
+.ui-header h1 { font-size: 34px; }
+@media (max-width: 860px) { .ui-header h1 { font-size: 28px; } }

@@ -1,6 +1,7 @@
 // Base components of the FAIR-AMAP interface (look and feel of the TP1 mockups).
 // Build every screen with these; content and fields come from the domain model, not the mockups.
 import { type ButtonHTMLAttributes, Fragment, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { BarChart3, Bell, Building2, CalendarDays, ClipboardList, CreditCard, Handshake, House, Layers, LogOut, Menu, Package, PanelLeftClose, PanelLeftOpen, Search, ShoppingBasket, Sprout, Tag, Truck, UserCog, Users, Wallet } from 'lucide-react'
 import { type Lang, useLanguage } from '../i18n/language.ts'
 import LanguageSwitch from '../i18n/LanguageSwitch.tsx'
@@ -176,43 +177,44 @@ document.addEventListener('error', (e) => {
   }
 }, true)
 
-// A form or detail in a window over the page (Bruno, 09/12: forms open one at a time, not stacked on the page).
-// Escape, the × button or a click outside closes it; the page behind does not scroll; focus goes to the first field.
-// Full screen on a phone.
+// A form or detail that takes the place of the page's content, with a way back: no window over the page (Leonor,
+// 30/12). One thing at a time, as before. The page behind stays mounted, so nothing typed or loaded is lost.
+// Escape also goes back; focus goes to the first field.
 export function Modal(props: { title: string; hint?: string; closeLabel: string; onClose: () => void; children: ReactNode }) {
+  const { lang } = useLanguage()
   const titleId = useId()
   const onClose = useRef(props.onClose)
   useEffect(() => {
     onClose.current = props.onClose
   })
   const box = useRef<HTMLElement>(null)
+  const [main] = useState(() => document.querySelector('.ui-main'))
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose.current()
     }
     document.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    box.current?.querySelector<HTMLElement>('input, select, textarea')?.focus()
+    const scroll = window.scrollY
+    window.scrollTo(0, 0)
+    box.current?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true })
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
+      window.requestAnimationFrame(() => window.scrollTo(0, scroll))
     }
   }, [])
-  return (
-    <div className="ui-modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <section ref={box} className="ui-card ui-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <div className="ui-modal-head">
-          <div>
-            <h2 id={titleId}>{props.title}</h2>
-            {props.hint && <p className="ui-modal-hint">{props.hint}</p>}
-          </div>
-          <button type="button" className="ui-modal-close" aria-label={props.closeLabel} onClick={props.onClose}>×</button>
-        </div>
-        {props.children}
-      </section>
-    </div>
+  const view = (
+    <section ref={box} className="ui-view" aria-labelledby={titleId}>
+      <button type="button" className="ui-view-back" onClick={props.onClose}>
+        <span aria-hidden="true">←</span> {lang === 'pt' ? 'Voltar' : 'Back'}
+      </button>
+      <div>
+        <h2 id={titleId}>{props.title}</h2>
+        {props.hint && <p className="ui-view-hint">{props.hint}</p>}
+      </div>
+      {props.children}
+    </section>
   )
+  return main ? createPortal(view, main) : view
 }
 
 export function PageHeader(props: { eyebrow?: string; title: string; actions?: ReactNode }) {
