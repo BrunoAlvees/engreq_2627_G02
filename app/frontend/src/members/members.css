@@ -9,3 +9,6 @@
 .members-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .members-detail { display: block; color: var(--muted); font-size: 14px; }
+.members-terms { border-left: 3px solid var(--green-500); padding: 4px 0 4px 16px; }
+.members-terms p { margin: 6px 0 0; }
+form .ui-btn-link { align-self: flex-start; }

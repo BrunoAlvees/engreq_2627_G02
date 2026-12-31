@@ -218,6 +218,7 @@ function FarmModal(props: { amaps: AMAP[]; onClose: () => void; onSent: (amap: s
 function JoinModal(props: { amap: AMAP; onClose: () => void; onSent: () => void; errorText: (e: unknown) => string }) {
   const t = useT(messages)
   const [accepted, setAccepted] = useState(false)
+  const [reading, setReading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
   const submit = async (e: FormEvent) => {
@@ -236,6 +237,15 @@ function JoinModal(props: { amap: AMAP; onClose: () => void; onSent: () => void;
     <Modal title={t('joinModalTitle', { amap: props.amap.name })} hint={t('joinModalHint')} closeLabel={t('close')} onClose={props.onClose}>
       <form className="ui-form" onSubmit={submit}>
         {/* FR-05 (Q-T7-4 provisional): one checkbox; the terms documents stay in the backlog (FR-39). */}
+        <Button type="button" variant="link" aria-expanded={reading} onClick={() => setReading(!reading)}>
+          {t(reading ? 'hideTerms' : 'readTerms')}
+        </Button>
+        {reading && (
+          <div className="members-terms">
+            <strong>{t('termsDraft')}</strong>
+            <p>{t('termsText', { amap: props.amap.name })}</p>
+          </div>
+        )}
         <label className="members-check">
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} required />
           {t('acceptTerms', { amap: props.amap.name })}
