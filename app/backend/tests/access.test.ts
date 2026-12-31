@@ -105,6 +105,7 @@ describe('T6 sign-in and sessions', () => {
       fairAdministrator: false,
       managedAmaps: [],
       coProducerOf: [],
+      formerCoProducerOf: [],
       farms: [
         {
           producer: { id: bioGoods, name: 'BioGoods' },

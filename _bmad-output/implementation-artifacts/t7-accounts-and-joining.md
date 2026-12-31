@@ -266,6 +266,24 @@ the text, the manager reactivating an accepted farm, renaming onto a taken name,
 18. `GET /api/amaps/:amapId/producers` (with the application texts) is readable by any signed-in person, like the
     other reads of Sprint 1.
 
+## Review (31/12, branch `t7-review`): decisions of the story owner
+
+The client has not answered; these replace the open decisions 14 above and the related provisional behaviour.
+
+| # | Decision | Acceptance / tests |
+|---|---|---|
+| D1 | A co-producer who left still sees and pays their subscriptions (card included); subscribing, changing, cancelling and exclusions are refused | `tests/subscription.test.ts` "T7 review"; `src/session/screens.test.ts` |
+| D2 | A manager may approve their own joining request (unchanged) | — |
+| D3 | Rejecting a farm needs a reason (1 to 500 characters), kept with the rejection and sent to whoever applied. Farm on the platform: `PUT /amaps/:amapId/producers/:producerId` `{ status: REJECTED, reason }`; the link stays as `REJECTED` (visible to the AMAP's managers and the farm only) and the farm may apply or be invited again. New farm: `PATCH …/farm-applications/:id` `{ status: REJECTED, reason }` | `tests/people.test.ts` AC13; `tests/farmApplication.test.ts` |
+| D4 | A farm cannot leave an AMAP by itself (unchanged, backlog) | — |
+| D5 | The first manager FAIR names is the official one; only they remove managers, and only those they added (`DELETE /amaps/:amapId/managers/:personId`). FAIR makes a manager official when the AMAP has none | `tests/people.test.ts` "T7 review" |
+| Fix | A new farm's application cannot be approved if the applicant left the AMAP (409 `APPLICANT_LEFT`) | `tests/farmApplication.test.ts` |
+
+Database: migration `20261231000000_t7_review`. Existing AMAPs with one manager get that one as official.
+
+Domain model, proposal for Bruno: `Supply` status `REJECTED` with reason and date; reason on the farm application;
+`AMAPManager` with who added them and whether they are the official one.
+
 ## Review test (Claude Code, asked by Liane as reviewer, 31/12)
 
 Tests run by the AI agent and followed by Liane, who saw the results: first the version of `develop`,

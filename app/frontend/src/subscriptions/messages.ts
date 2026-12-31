@@ -118,6 +118,8 @@ const pt = {
   err_FORBIDDEN: 'Não tem permissão para fazer isto.',
   err_UNAUTHENTICATED: 'A sessão terminou. Entre de novo.',
   err_UNAVAILABLE: 'O servidor está a reiniciar ou não responde. Tente daqui a um minuto.',
+  leftNotice: 'Saiu desta AMAP: pode ver e pagar o que já subscreveu, mas não pode subscrever nem alterar.',
+  err_LEFT_AMAP: 'Saiu desta AMAP: pode ver e pagar, mas não alterar.',
   err_UNKNOWN: 'Algo correu mal. Tente de novo.',
 }
 
@@ -240,6 +242,8 @@ const en: Record<Key, string> = {
   err_FORBIDDEN: 'You are not allowed to do this.',
   err_UNAUTHENTICATED: 'Your session has ended. Please sign in again.',
   err_UNAVAILABLE: 'The server is restarting or not answering. Try again in a minute.',
+  leftNotice: 'You left this AMAP: you can see and pay what you subscribed, but not subscribe or change.',
+  err_LEFT_AMAP: 'You left this AMAP: you can see and pay, not change.',
   err_UNKNOWN: 'Something went wrong. Please try again.',
 }
 

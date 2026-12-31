@@ -24,13 +24,14 @@ export interface Producer {
 }
 // A producer linked to the AMAP; only active ones are notified and can make an offer (proposal P6). Task T7 (FR-08):
 // a farm applies (APPLIED, with its text) or is invited (INVITED); it is ACTIVE only after the other side accepts.
-export type SupplyStatus = 'APPLIED' | 'INVITED' | 'ACTIVE' | 'INACTIVE'
+export type SupplyStatus = 'APPLIED' | 'INVITED' | 'ACTIVE' | 'INACTIVE' | 'REJECTED'
 export interface AmapSupplier {
   producer: Producer
   peopleWithAccount?: number
   status: SupplyStatus
   active: boolean
   application: string | null
+  rejectionReason?: string | null
 }
 export type PeriodStatus = 'DRAFT' | 'OPEN'
 export interface SubscriptionPeriod {
@@ -90,7 +91,9 @@ export const api = {
   // T7: invite a farm (INVITED), approve its application (ACTIVE), make it inactive or active again (P6).
   setSupplier: (amapId: string, producerId: string, status: SupplyStatus) =>
     call<unknown>('PUT', `/amaps/${amapId}/producers/${producerId}`, { status }),
-  // T7: reject an application or withdraw an invitation.
+  rejectSupplier: (amapId: string, producerId: string, reason: string) =>
+    call<unknown>('PUT', `/amaps/${amapId}/producers/${producerId}`, { status: 'REJECTED', reason }),
+  // T7: withdraw an invitation.
   removeSupplier: (amapId: string, producerId: string) => call<void>('DELETE', `/amaps/${amapId}/producers/${producerId}`),
   setProducerEmail: (producerId: string, email: string | null) =>
     call<Producer>('PATCH', `/producers/${producerId}`, { email }),

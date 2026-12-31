@@ -63,7 +63,8 @@ export default function FarmAmaps() {
     if (await act(() => farmApi.apply(producerId, amapId, text))) form.reset()
   }
 
-  const linked = new Set(links.map((l) => l.amap.id))
+  // after a rejection the farm may apply again
+  const linked = new Set(links.filter((l) => l.status !== 'REJECTED').map((l) => l.amap.id))
   const others = all.filter((a) => !linked.has(a.id)).sort((x, y) => x.name.localeCompare(y.name))
 
   return (
@@ -85,7 +86,8 @@ export default function FarmAmaps() {
               {links.map((l) => (
                 <tr key={l.amap.id}>
                   <td>{l.amap.name}</td>
-                  <td><Badge tone={l.status === 'ACTIVE' ? 'success' : l.status === 'INACTIVE' ? 'neutral' : 'warning'}>{t(`st_${l.status}` as Key)}</Badge></td>
+                  <td><Badge tone={l.status === 'ACTIVE' ? 'success' : l.status === 'INACTIVE' || l.status === 'REJECTED' ? 'neutral' : 'warning'}>{t(`st_${l.status}` as Key)}</Badge>
+                    {l.status === 'REJECTED' && l.rejectionReason && <p className="farm-hint">{t('rejectionWhy', { reason: l.rejectionReason })}</p>}</td>
                   <td>
                     <div className="farm-actions">
                       {l.status === 'INVITED' && (

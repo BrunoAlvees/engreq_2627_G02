@@ -26,8 +26,8 @@ export class PrismaFarmApplicationRepository implements FarmApplicationRepositor
   async listByPerson(personId: string) {
     return this.db.farmApplication.findMany({ where: { personId }, orderBy: { requestedAt: 'desc' } });
   }
-  async decide(id: string, status: 'APPROVED' | 'REJECTED', at: Date) {
-    const changed = await this.db.farmApplication.updateMany({ where: { id, status: 'PENDING' }, data: { status, decidedAt: at } });
+  async decide(id: string, status: 'APPROVED' | 'REJECTED', at: Date, rejectionReason: string | null) {
+    const changed = await this.db.farmApplication.updateMany({ where: { id, status: 'PENDING' }, data: { status, decidedAt: at, rejectionReason } });
     return changed.count === 1;
   }
 }

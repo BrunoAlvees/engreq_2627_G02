@@ -10,6 +10,9 @@ export function exclusionRouter(service: ExclusionService, subscriptions: Subscr
   const router = Router();
   const own = (personId: string | undefined, subscriptionId: string) => subscriptions.own(personId ?? '', subscriptionId);
 
+  // T7 review: a person who left the AMAP reads them but changes nothing.
+  const ownAsMember = (personId: string | undefined, subscriptionId: string) => subscriptions.ownAsMember(personId ?? '', subscriptionId);
+
   // AC1, AC2: the exclusions of each basket of the co-producer's subscription, with the farm's products to choose from.
   router.get('/subscriptions/:subscriptionId/exclusions', async (req, res) => {
     const s = await own(req.actor?.personId, req.params.subscriptionId);
@@ -18,13 +21,13 @@ export function exclusionRouter(service: ExclusionService, subscriptions: Subscr
 
   // AC1, AC2, AC6: set (replace) the exclusions of one basket; an empty list removes them. Replacing, so PUT.
   router.put('/subscriptions/:subscriptionId/exclusions/:basketId', async (req, res) => {
-    const s = await own(req.actor?.personId, req.params.subscriptionId);
+    const s = await ownAsMember(req.actor?.personId, req.params.subscriptionId);
     res.json(await service.define(s, req.params.basketId, req.body ?? {}));
   });
 
   // AC6: remove every exclusion of one basket.
   router.delete('/subscriptions/:subscriptionId/exclusions/:basketId', async (req, res) => {
-    const s = await own(req.actor?.personId, req.params.subscriptionId);
+    const s = await ownAsMember(req.actor?.personId, req.params.subscriptionId);
     await service.clear(s, req.params.basketId);
     res.status(204).end();
   });

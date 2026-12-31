@@ -112,7 +112,10 @@ export default function Join(props: { memberOf: { id: string }[] }) {
                       <td>{r.farmName}</td>
                       <td>{r.amap.name}</td>
                       <td>{lisbonDay(r.requestedAt)}</td>
-                      <td>{statusBadge(r)}</td>
+                      <td>
+                        {statusBadge(r)}
+                        {r.status === 'REJECTED' && r.rejectionReason && <p className="members-hint">{t('rejectionWhy', { reason: r.rejectionReason })}</p>}
+                      </td>
                     </tr>
                   ))}
                 </Table>

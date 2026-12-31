@@ -90,6 +90,8 @@ export function accessPolicy(deps: {
     }
   };
   const admin: Rule = (actor) => actor.fairAdministrator;
+  // T7 review: a co-producer, or one who left (they still see and pay what they subscribed).
+  const everCoProducer: Rule = (actor) => actor.coProducerAmapIds.length + actor.formerCoProducerAmapIds.length > 0;
   const farm =
     (permission: FarmPermission): Rule =>
     (actor, req) =>
@@ -102,7 +104,7 @@ export function accessPolicy(deps: {
       const amaps = await deps.supplies.amapsOf(producerId);
       // T7: any link, also an invitation not answered yet, so the manager can type the contact email of the farm
       // they invite (US2, addSupplier). Open decision for the owner: require the farm's acceptance first.
-      return amaps.some((a) => can.manage(actor, a.amap.id));
+      return amaps.some((a) => a.status !== 'REJECTED' && can.manage(actor, a.amap.id));
     } catch (e) {
       if (e instanceof DomainError && e.status === 404) return true;
       throw e;
@@ -169,12 +171,13 @@ export function accessPolicy(deps: {
   // US4: a co-producer subscribes to an offer of a period of their AMAP; they change or cancel only their own
   // subscriptions (the service answers 404 for anyone else's).
   rule('post', '/subscription-periods/:id/subscriptions', coProducerOfPeriodAmap);
-  rule('get', '/subscription-periods/:id/my-subscriptions', coProducerOfPeriodAmap);
+  rule('get', '/subscription-periods/:id/my-subscriptions', async (actor, req) =>
+    coProducerOfPeriodAmap({ ...actor, coProducerAmapIds: [...actor.coProducerAmapIds, ...actor.formerCoProducerAmapIds] }, req));
   rule('put', '/subscriptions/:subscriptionId', (a) => a.coProducerAmapIds.length > 0);
   rule('delete', '/subscriptions/:subscriptionId', (a) => a.coProducerAmapIds.length > 0);
   // US4 phase 2: paying one's own subscription by card (Stripe test mode).
-  rule('post', '/subscriptions/:subscriptionId/checkout', (a) => a.coProducerAmapIds.length > 0);
-  rule('post', '/subscriptions/:subscriptionId/payments', (a) => a.coProducerAmapIds.length > 0);
+  rule('post', '/subscriptions/:subscriptionId/checkout', everCoProducer);
+  rule('post', '/subscriptions/:subscriptionId/payments', everCoProducer);
   // US4 payments (Bruno, 10/12): the AMAP's managers follow the payments and record those made outside the app.
   rule('get', '/subscription-periods/:id/subscriptions', managesPeriodAmap);
   rule('post', '/subscription-periods/:id/subscriptions/:subscriptionId/payments', managesPeriodAmap);
@@ -203,6 +206,8 @@ export function accessPolicy(deps: {
   const adminOrFarmMembers: Rule = (a, req) => a.fairAdministrator || can.farm(a, param(req, 'producerId'), 'MEMBERS');
   rule('get', '/amaps/:amapId/managers', adminOrManages);
   rule('post', '/amaps/:amapId/managers', adminOrManages);
+  // T7 review: the official manager removes the managers they added (the service checks it).
+  rule('delete', '/amaps/:amapId/managers/:personId', managesAmap);
   rule('get', '/producers/:producerId/members', adminOrFarmMembers);
   rule('post', '/producers/:producerId/members', adminOrFarmMembers);
   rule('put', '/producers/:producerId/members/:memberId', farm('MEMBERS'));
@@ -219,7 +224,7 @@ export function accessPolicy(deps: {
   // US9 (AC5): a co-producer's exclusions are seen only by them and by the farm that delivers the basket. The co-producer
   // reads and sets those of their own subscriptions (the service answers 404 for anyone else's); the farm's people with
   // OFFER read them while defining the compositions (US8), those with DELIVERIES while delivering (US6).
-  rule('get', '/subscriptions/:subscriptionId/exclusions', (a) => a.coProducerAmapIds.length > 0);
+  rule('get', '/subscriptions/:subscriptionId/exclusions', everCoProducer);
   rule('put', '/subscriptions/:subscriptionId/exclusions/:basketId', (a) => a.coProducerAmapIds.length > 0);
   rule('delete', '/subscriptions/:subscriptionId/exclusions/:basketId', (a) => a.coProducerAmapIds.length > 0);
   rule('get', '/producers/:producerId/period-offers/:periodOfferId/exclusions', farm('OFFER'));

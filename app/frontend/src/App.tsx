@@ -69,7 +69,7 @@ function SignedInApp() {
     roles: [
       ...(inUse.managedAmaps.length > 0 ? (['manager'] as const) : []),
       ...(inUse.farms.length > 0 ? (['producer'] as const) : []),
-      ...(inUse.coProducerOf.length > 0 ? (['coproducer'] as const) : []),
+      ...(inUse.coProducerOf.length > 0 || (inUse.formerCoProducerOf?.length ?? 0) > 0 ? (['coproducer'] as const) : []),
       ...(inUse.fairAdministrator ? (['admin'] as const) : []),
     ],
     canOpen: (path: string) => allowed.includes(requested(path)),

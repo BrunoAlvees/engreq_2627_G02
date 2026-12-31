@@ -25,6 +25,7 @@ export interface FarmAmap {
   status: SupplyStatus
   active: boolean
   application: string | null
+  rejectionReason?: string | null
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {

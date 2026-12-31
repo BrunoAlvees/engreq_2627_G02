@@ -3,7 +3,7 @@ import { useLanguage, useT } from '../i18n/language.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
 import { AppShell, Badge, Button, Card, formatDate, Modal, Notice, PageHeader, Table, TextField } from '../ui'
-import { type CoProducer, type JoiningRequest, lisbonDay, membersApi, type PersonRef } from './api.ts'
+import { type CoProducer, type JoiningRequest, lisbonDay, type Manager, membersApi } from './api.ts'
 import NamePersonForm from './NamePersonForm.tsx'
 import { type Key, messages } from './messages.ts'
 import './members.css'
@@ -20,7 +20,7 @@ export default function Members() {
   const amap = me.managedAmaps[0] // App narrows "who am I" to the AMAP in use
   const [requests, setRequests] = useState<JoiningRequest[]>([])
   const [coProducers, setCoProducers] = useState<CoProducer[]>([])
-  const [managers, setManagers] = useState<PersonRef[]>([])
+  const [managers, setManagers] = useState<Manager[]>([])
   const [leaving, setLeaving] = useState<CoProducer>()
   const [busy, setBusy] = useState('')
   const [toast, setToast] = useState<string>()
@@ -51,6 +51,19 @@ export default function Members() {
       setError(err)
       throw err
     }
+  }
+  const removeManager = async (m: Manager) => {
+    setBusy(m.id)
+    setError(undefined)
+    setToast(undefined)
+    try {
+      await membersApi.removeManager(amap.id, m.id)
+      setToast(t('removedManagerToast', { name: m.name }))
+    } catch (err) {
+      setError(err)
+    }
+    await load().catch(setError)
+    setBusy('')
   }
   const decide = async (r: JoiningRequest, status: 'APPROVED' | 'REJECTED') => {
     setBusy(r.id)
@@ -112,8 +125,9 @@ export default function Members() {
           <ul className="members-list">
             {managers.map((m) => (
               <li key={m.id}>
-                <span>{m.name}</span>
+                <span>{m.name} {m.official && <Badge tone="success">{t('officialManager')}</Badge>}</span>
                 <span className="members-hint">{m.email}</span>
+                {m.canRemove && <Button variant="link" disabled={busy === m.id} onClick={() => void removeManager(m)}>{t('removeManager')}</Button>}
               </li>
             ))}
           </ul>

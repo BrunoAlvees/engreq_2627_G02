@@ -185,6 +185,7 @@ enum SupplyStatus {
   INVITED
   ACTIVE
   INACTIVE
+  REJECTED
 }
 
 model Supply {
@@ -192,6 +193,8 @@ model Supply {
   amapId      String
   status      SupplyStatus @default(ACTIVE)
   application String? // the farm's text when it applied (AC13)
+  rejectionReason String?
+  rejectedAt  DateTime?
   producer    Producer     @relation(fields: [producerId], references: [id])
   amap        AMAP         @relation(fields: [amapId], references: [id])
 
@@ -323,6 +326,8 @@ model AMAPManager {
   id       String @id
   personId String
   amapId   String
+  addedById String? // T7 review: who added this manager
+  official  Boolean @default(false) // one per AMAP (partial unique index in the migration)
   person   Person @relation(fields: [personId], references: [id])
   amap     AMAP   @relation(fields: [amapId], references: [id])
 
@@ -410,6 +415,7 @@ model FarmApplication {
   status      FarmApplicationStatus @default(PENDING)
   requestedAt DateTime              @default(now())
   decidedAt   DateTime?
+  rejectionReason String?
   person      Person                @relation(fields: [personId], references: [id])
   amap        AMAP                  @relation(fields: [amapId], references: [id])
 

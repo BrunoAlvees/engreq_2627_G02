@@ -76,6 +76,8 @@ const pt = {
   err_INVALID_SUPPLY_CHANGE: 'Esta ligação já mudou. A lista foi atualizada.',
   err_SUPPLY_NOT_PENDING: 'Esta ligação já foi aceite. A lista foi atualizada.',
   err_FORBIDDEN: 'Não tem permissão para fazer isto.',
+  st_REJECTED: 'Recusada',
+  rejectionWhy: 'Motivo: {reason}',
   err_UNKNOWN: 'Não foi possível concluir. Tente novamente.',
 }
 
@@ -154,6 +156,8 @@ const en: Record<Key, string> = {
   err_INVALID_SUPPLY_CHANGE: 'This link has changed. The list was updated.',
   err_SUPPLY_NOT_PENDING: 'This link was already accepted. The list was updated.',
   err_FORBIDDEN: 'You are not allowed to do this.',
+  st_REJECTED: 'Rejected',
+  rejectionWhy: 'Reason: {reason}',
   err_UNKNOWN: 'Could not finish. Try again.',
 }
 
