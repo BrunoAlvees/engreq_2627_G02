@@ -76,7 +76,7 @@ export interface PersonRoles {
 }
 
 // T7 review: who added a manager (null: the account script) and whether they are the AMAP's official manager, the only
-// one who can remove managers, and only those they added.
+// one who can remove the others.
 export interface AmapManagerLink {
   addedById: string | null;
   official: boolean;

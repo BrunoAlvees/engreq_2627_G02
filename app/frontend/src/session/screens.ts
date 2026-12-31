@@ -27,6 +27,11 @@ export function screensOf(me: Me): Screen[] {
   return screens
 }
 
+// Which menu items this person may open: the screens of their roles. Who left the AMAP keeps "my subscriptions" but
+// cannot subscribe any more (T7 review).
+export const canOpenPath = (me: Me, path: string): boolean =>
+  screensOf(me).includes(requested(path)) && !(path === '/coproducer' && me.coProducerOf.length === 0)
+
 export const PATHS: Record<Screen, string> = { home: '/', admin: '/admin', periods: '/periods', farms: '/farms', payments: '/payments', accounts: '/accounts', kpis: '/kpis', members: '/members', offer: '/offer', compositions: '/compositions', deliveries: '/deliveries', farmAmaps: '/farm-amaps', farmPeople: '/farm-people', catalogue: '/catalogue', coproducer: '/coproducer', join: '/join', notifications: '/notifications' }
 export const requested = (path: string): Screen =>
   path.startsWith('/admin') ? 'admin' : path.startsWith('/periods') ? 'periods' : path === '/farms' ? 'farms' : path.startsWith('/payments') ? 'payments' : path.startsWith('/accounts') ? 'accounts' : path.startsWith('/kpis') ? 'kpis' : path.startsWith('/members') ? 'members' : path.startsWith('/offer') ? 'offer' : path.startsWith('/compositions') ? 'compositions' : path.startsWith('/deliveries') ? 'deliveries' : path.startsWith('/farm-amaps') ? 'farmAmaps' : path.startsWith('/farm-people') ? 'farmPeople' : path.startsWith('/coproducer') ? 'coproducer' : path.startsWith('/join') ? 'join' : path.startsWith('/notifications') ? 'notifications' : path.startsWith('/catalogue') ? 'catalogue' : 'home'

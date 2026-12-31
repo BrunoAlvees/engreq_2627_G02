@@ -189,19 +189,20 @@ export function Modal(props: { title: string; hint?: string; closeLabel: string;
   })
   const box = useRef<HTMLElement>(null)
   const [main] = useState(() => document.querySelector('.ui-main'))
+  // where the person was: read before this view is on the page, because the page behind is hidden then (T7 review)
+  const [scroll] = useState(() => window.scrollY)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose.current()
     }
     document.addEventListener('keydown', onKey)
-    const scroll = window.scrollY
     window.scrollTo(0, 0)
     box.current?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true })
     return () => {
       document.removeEventListener('keydown', onKey)
-      window.requestAnimationFrame(() => window.scrollTo(0, scroll))
+      window.scrollTo(0, scroll) // this view is already off the page, so the page behind has its height again
     }
-  }, [])
+  }, [scroll])
   const view = (
     <section ref={box} className="ui-view" aria-labelledby={titleId}>
       <button type="button" className="ui-view-back" onClick={props.onClose}>
@@ -263,11 +264,13 @@ export function Tabs<T extends string>(props: { options: { value: T; label: stri
 }
 
 // Table inside a Card; columns are plain headers, rows are <tr> elements.
+// stack: on a phone each row is a block, so its buttons are in sight without scrolling sideways; the cells whose value
+// needs its name there have data-label.
 // numeric: positions (from 0) of the columns whose values are right-aligned numbers, so the header sits over them.
-export function Table(props: { columns: string[]; numeric?: number[]; children: ReactNode }) {
+export function Table(props: { columns: string[]; numeric?: number[]; stack?: boolean; children: ReactNode }) {
   return (
     <div className="ui-table-wrap">
-      <table className="ui-table">
+      <table className={`ui-table ${props.stack ? 'ui-table-stack' : ''}`}>
         <thead><tr>{props.columns.map((c, i) => <th key={c} className={props.numeric?.includes(i) ? 'ui-th-num' : undefined}>{c}</th>)}</tr></thead>
         <tbody>{props.children}</tbody>
       </table>
@@ -296,6 +299,19 @@ export function SelectField({ label, error, children, ...rest }:
 
 export function Notice(props: { tone?: 'info' | 'error'; children: ReactNode }) {
   return <div className={`ui-notice ${props.tone === 'error' ? 'ui-notice-error' : ''}`} role={props.tone === 'error' ? 'alert' : 'status'}>{props.children}</div>
+}
+
+// What happened, over the bottom of the window until it is closed: seen wherever the person is on the page.
+export function Toast(props: { tone?: 'info' | 'error'; onClose: () => void; children: ReactNode }) {
+  const { lang } = useLanguage()
+  return (
+    <div className="ui-toast">
+      <Notice tone={props.tone}>
+        <span>{props.children}</span>
+        <Button type="button" variant="link" aria-label={lang === 'pt' ? 'Fechar mensagem' : 'Close message'} onClick={props.onClose}>×</Button>
+      </Notice>
+    </div>
+  )
 }
 
 // Money in euro cents (domain type Money) shown as "32,00 €".

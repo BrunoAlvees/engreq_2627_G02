@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { locale, useLanguage, useT } from '../i18n/language.ts'
+import { formatQuantity } from '../basketCompositions/format.ts'
+import { useLanguage, useT } from '../i18n/language.ts'
 import { membersApi } from '../members/api.ts'
 import type { Me } from '../session/api.ts'
 import { api as periodsApi, type SubscriptionPeriod } from '../subscriptionPeriods/api.ts'
@@ -92,7 +93,7 @@ export function OpenOffers({ me }: { me: Me }) {
                     <li key={item.offerId}>
                       <span>
                         {item.name}
-                        {item.packaging && <small> {item.packaging.amount.toLocaleString(locale(lang))} {item.packaging.unit === 'L' ? 'L' : item.packaging.unit.toLowerCase()}</small>}
+                        {item.packaging && <small> {formatQuantity(item.packaging, lang)}</small>}
                       </span>
                       <span>{formatMoney(item.referencePrice.cents)}</span>
                     </li>

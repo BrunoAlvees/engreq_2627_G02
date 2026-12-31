@@ -109,6 +109,19 @@ describe('FR-08: a new farm applies to an AMAP', () => {
     expect(sent.at(-1)!.text).toContain('foi recusada. Motivo: Fora da região');
   });
 
+  it('the management still sees the farms it rejected, with the reason and the date (T7 review)', async () => {
+    const { leonor, manager } = await setup();
+    const { body } = await leonor.post(apply).send(farm).expect(201);
+    expect((await manager.get(`${apply}?status=REJECTED`)).body).toEqual([]);
+    await manager.patch(`${apply}/${body.id}`).send({ status: 'REJECTED', reason: 'Fora da região' }).expect(200);
+    expect((await manager.get(apply)).body).toEqual([]); // no longer waiting
+    expect((await manager.get(`${apply}?status=REJECTED`)).body).toEqual([
+      expect.objectContaining({ farmName: 'Quinta do Vale', status: 'REJECTED', rejectionReason: 'Fora da região', decidedAt: expect.any(String) }),
+    ]);
+    await leonor.get(`${apply}?status=REJECTED`).expect(403);
+    expect((await manager.get(`${apply}?status=OTHER`).expect(422)).body.error.code).toBe('INVALID_STATUS');
+  });
+
   it('cannot be approved if the applicant has left the AMAP meanwhile; it can be rejected (T7 review)', async () => {
     const { leonor, manager, leonorLeaves } = await setup();
     const { body } = await leonor.post(apply).send(farm).expect(201);

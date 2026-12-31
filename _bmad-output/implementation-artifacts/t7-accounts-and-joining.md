@@ -375,8 +375,8 @@ be shown the same way.
 
 **Raised by Liane (finding 9):** the official manager removes only the managers they added (D5 of the T7 review), so
 those named by FAIR or by another manager stay for good. Liane's choice: the official manager can remove every other
-manager of the AMAP, whoever named them; the other managers still cannot remove anyone. To be confirmed by the group
-and changed by Leonor in `t7-review`.
+manager of the AMAP, whoever named them; the other managers still cannot remove anyone. To be confirmed by the group;
+made in `t7-fixes` (below), where it replaces D5.
 
 **Found by Liane (finding 10):** one click on "Despromover" removes the manager without asking for confirmation, and no
 message appears. In the code the message is shown at the top of the page, while the managers are at the bottom, so it
@@ -386,3 +386,24 @@ history (NFR-07 covers orders, deliveries and payments), so it is only a possibl
 **Payment after leaving:** card payments were off at first, so no payment button was shown. With Stripe in test mode
 (test card), Luisa paid instalment 2 of BioGoods (16,50 €) after having left the AMAP: "Pagamento de 16,50 € registado",
 paid 33,00 €, still to pay 66,00 €, and the next payment moved to 12/03/2027.
+
+## Corrections after the review (31/12, branch `t7-fixes`)
+
+Branch from `us10-review` with `t7-review` and `ui-review` merged in. Made by Claude Code for Liane; to be reviewed by
+Leonor before going into `develop`. No new migration.
+
+| Finding | Correction | Checked |
+|---|---|---|
+| 1. "Subscrever" for who left | `canOpenPath` (`session/screens.ts`) hides it in the menu of every screen | `screens.test.ts`; browser |
+| 2. Roles that differ only in capitals | 409 `ROLE_NAME_TAKEN` when creating or renaming; a role may change the capitals of its own name | `people.test.ts` |
+| 3. "1 dozen" in Portuguese | `Overview.tsx` uses the translated quantity of US8 | Browser, PT and EN |
+| 4. Back to the top after a form | `Modal` keeps the place where the person was | Browser, 375 px |
+| 5. "Aprovar" and "Recusar" hidden on a phone | `Table` with `stack`: on a phone each row is a block with its buttons below (`/members` and `/farms`) | Browser, 375 px |
+| 6. "FAIR-AMAP" under "Menu" | Smaller logo and name on a phone | Browser, 375 px, EN |
+| 7. "Gestão" in English | Shown as "Management" (the stored name does not change) | Browser |
+| 8. Rejected new farm not seen | `GET /amaps/:amapId/farm-applications?status=REJECTED`; list "Recusados" with the date and the reason | `farmApplication.test.ts`; browser |
+| 9. Managers nobody could remove | The official manager removes any other manager, whoever named them; not themselves (403 `OFFICIAL_MANAGER_STAYS`). **To be confirmed by the group** | `people.test.ts`; browser |
+| 10. Removing a manager | Asks for confirmation; messages appear over the bottom of the window (`Toast`), also in "Pessoas e papéis" and "Aderir a uma AMAP" | Browser |
+| Small points | Managers' emails aligned; "Nome (só se a pessoa ainda não tiver conta)" | Browser |
+
+All automated tests pass (453 backend, 59 frontend) and both parts build. Not checked: a real phone.

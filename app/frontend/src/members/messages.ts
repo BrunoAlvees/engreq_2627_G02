@@ -90,7 +90,7 @@ const pt = {
   // the AMAP's managers (AC10, AC12) and naming a person by email
   managersTitle: 'Gestores da AMAP',
   managersHint: 'Quem gere esta AMAP. Para nomear outro gestor escreva o email; se a pessoa ainda não tem conta, escreva também o nome: recebe um email para escolher a palavra-passe.',
-  personName: 'Nome (se ainda não tem conta)',
+  personName: 'Nome (só se a pessoa ainda não tiver conta)',
   personEmail: 'Email',
   addManager: 'Nomear gestor',
   namedToast: '{name} foi nomeado(a).',
@@ -102,10 +102,12 @@ const pt = {
   err_FORBIDDEN: 'Não tem permissão para fazer isto.',
   officialManager: 'Gestor oficial',
   removeManager: 'Despromover',
+  removeManagerTitle: 'Despromover {name}?',
+  removeManagerHint: 'Deixa logo de poder gerir esta AMAP. A conta e as subscrições da pessoa ficam como estão, e pode voltar a ser nomeada.',
   removedManagerToast: '{name} deixou de ser gestor desta AMAP.',
   rejectionWhy: 'Motivo: {reason}',
   err_NOT_OFFICIAL_MANAGER: 'Só o gestor oficial pode despromover gestores.',
-  err_NOT_ADDED_BY_YOU: 'Só pode despromover os gestores que adicionou.',
+  err_OFFICIAL_MANAGER_STAYS: 'O gestor oficial não se pode despromover a si próprio.',
   err_UNKNOWN: 'Não foi possível concluir. Tente novamente.',
 }
 
@@ -197,7 +199,7 @@ const en: Record<Key, string> = {
   err_INVALID_DATE: 'Choose a date.',
   managersTitle: 'Managers of the AMAP',
   managersHint: 'Who manages this AMAP. To name another manager type the email; if the person has no account yet, type the name too: they get an email to choose their password.',
-  personName: 'Name (if they have no account yet)',
+  personName: 'Name (only if the person has no account yet)',
   personEmail: 'Email',
   addManager: 'Name manager',
   namedToast: '{name} was named.',
@@ -209,10 +211,12 @@ const en: Record<Key, string> = {
   err_FORBIDDEN: 'You are not allowed to do this.',
   officialManager: 'Official manager',
   removeManager: 'Remove as manager',
+  removeManagerTitle: 'Remove {name} as manager?',
+  removeManagerHint: 'They stop managing this AMAP at once. Their account and subscriptions stay as they are, and they can be named again.',
   removedManagerToast: '{name} no longer manages this AMAP.',
   rejectionWhy: 'Reason: {reason}',
   err_NOT_OFFICIAL_MANAGER: 'Only the official manager can remove managers.',
-  err_NOT_ADDED_BY_YOU: 'You can only remove the managers you added.',
+  err_OFFICIAL_MANAGER_STAYS: 'The official manager cannot remove themselves.',
   err_UNKNOWN: 'Could not finish. Try again.',
 }
 

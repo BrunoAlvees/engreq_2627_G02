@@ -36,6 +36,7 @@ export interface FarmApplicationRepository {
   add(a: FarmApplication): Promise<FarmApplication>;
   find(id: string): Promise<FarmApplication | undefined>;
   listPending(amapId?: string): Promise<FarmApplication[]>; // oldest first
+  listRejected(amapId: string): Promise<FarmApplication[]>; // last rejected first
   listByPerson(personId: string): Promise<FarmApplication[]>; // newest first
   // Only a pending application changes; false when it was decided meanwhile.
   decide(id: string, status: 'APPROVED' | 'REJECTED', at: Date, reason: string | null): Promise<boolean>;
@@ -81,8 +82,11 @@ export class FarmApplicationService {
     return this.repo.add({ id: randomUUID(), personId, amapId, farmName, region, mainProducts, farmingMethod, status: 'PENDING', requestedAt: new Date(), decidedAt: null, rejectionReason: null });
   }
 
-  pendingOf(amapId: string) {
-    return this.repo.listPending(amapId);
+  // The AMAP's applications waiting for an answer, or those it rejected (T7 review: the management still sees them).
+  async ofAmap(amapId: string, status: unknown = 'PENDING') {
+    if (status === 'PENDING') return this.repo.listPending(amapId);
+    if (status === 'REJECTED') return this.repo.listRejected(amapId);
+    throw invalid('INVALID_STATUS', 'status must be PENDING or REJECTED');
   }
 
   mine(personId: string) {

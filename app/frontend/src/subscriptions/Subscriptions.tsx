@@ -136,7 +136,7 @@ export default function Subscriptions() {
   const total = mine.reduce((sum, s) => sum + s.total.cents, 0)
 
   return (
-    <AppShell role="coproducer" active={view === 'mine' ? 'my-subscriptions' : 'subscribe'} only={onlyFormer ? ['my-subscriptions', 'join', 'notifications'] : undefined} user={{ name: me.person.name, detail: amaps }}>
+    <AppShell role="coproducer" active={view === 'mine' ? 'my-subscriptions' : 'subscribe'} user={{ name: me.person.name, detail: amaps }}>
       <PageHeader eyebrow={t('kicker')} title={view === 'mine' ? t('titleMine') : t('titleSubscribe')} />
       <div className="sub-stack">
         {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}

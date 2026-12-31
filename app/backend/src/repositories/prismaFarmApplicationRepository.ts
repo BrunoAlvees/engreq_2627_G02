@@ -23,6 +23,9 @@ export class PrismaFarmApplicationRepository implements FarmApplicationRepositor
   async listPending(amapId?: string) {
     return this.db.farmApplication.findMany({ where: { status: 'PENDING', ...(amapId ? { amapId } : {}) }, orderBy: { requestedAt: 'asc' } });
   }
+  async listRejected(amapId: string) {
+    return this.db.farmApplication.findMany({ where: { amapId, status: 'REJECTED' }, orderBy: { decidedAt: 'desc' } });
+  }
   async listByPerson(personId: string) {
     return this.db.farmApplication.findMany({ where: { personId }, orderBy: { requestedAt: 'desc' } });
   }

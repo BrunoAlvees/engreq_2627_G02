@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Me } from './api.ts'
-import { whatToShow } from './screens.ts'
+import { canOpenPath, whatToShow } from './screens.ts'
 
 // Task T7: which screen App opens, and with which AMAP (AC6, AC8).
 const porto = { id: 'porto', name: 'AMAP Porto' }
@@ -87,5 +87,12 @@ describe('T7 review: a co-producer who left the AMAP', () => {
     expect(shown.screen).toBe('coproducer')
     expect(shown.amap).toEqual(porto)
     expect(whatToShow(person({ formerCoProducerOf: [porto] }), '/members', '', null).screen).not.toBe('members')
+  })
+
+  it('has "my subscriptions" in the menu but not "subscribe"', () => {
+    const left = person({ formerCoProducerOf: [porto] })
+    expect(canOpenPath(left, '/coproducer/mine')).toBe(true)
+    expect(canOpenPath(left, '/coproducer')).toBe(false)
+    expect(canOpenPath(person({ coProducerOf: [porto] }), '/coproducer')).toBe(true)
   })
 })

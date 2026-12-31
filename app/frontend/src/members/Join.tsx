@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
-import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField } from '../ui'
+import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, Toast } from '../ui'
 import { type AMAP, type FarmApplication, type FarmingMethod, type JoiningRequest, lisbonDay, membersApi } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import { requestStatus } from './requestStatus.ts'
@@ -79,7 +79,6 @@ export default function Join(props: { memberOf: { id: string }[] }) {
           <Button variant="link" onClick={() => window.location.assign('/amaps')}>{t('seePublicOffer')}</Button>
         </p>
         {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}
-        {toast && <Notice>{toast}</Notice>}
         <Card title={t('amaps')}>
           {amaps.length === 0 ? <p>{t('noAmaps')}</p> : (
             <ul className="members-list">
@@ -158,6 +157,7 @@ export default function Join(props: { memberOf: { id: string }[] }) {
         <JoinModal amap={asking} onClose={() => setAsking(undefined)} errorText={errorText}
           onSent={() => { setToast(t('requestSent', { amap: asking.name })); setAsking(undefined); load().catch(setError) }} />
       )}
+      {toast && <Toast onClose={() => setToast(undefined)}>{toast}</Toast>}
     </AppShell>
   )
 }

@@ -30,6 +30,7 @@ export interface FarmApplication {
   farmingMethod: FarmingMethod
   status: JoiningRequestStatus
   requestedAt: string
+  decidedAt?: string | null
   rejectionReason?: string | null
 }
 export interface CoProducer {
@@ -58,7 +59,7 @@ export interface AMAP {
 }
 
 // The day of a moment (ISO 8601 with time) in Portugal, as dd/mm/yyyy (NFR-14): 23:30 UTC in summer is the next day.
-// T7 review: who may be removed by the person asking (the official manager, those they added).
+// T7 review: who may be removed by the person asking (the official manager removes the others).
 export type Manager = PersonRef & { official: boolean; canRemove: boolean }
 
 export const lisbonDay = (iso: string) =>
@@ -84,6 +85,8 @@ export const membersApi = {
     call<FarmApplication>('POST', `/amaps/${amapId}/farm-applications`, farm),
   myFarmApplications: () => call<FarmApplication[]>('GET', '/me/farm-applications'),
   farmApplications: (amapId: string) => call<FarmApplication[]>('GET', `/amaps/${amapId}/farm-applications`),
+  // T7 review: the new farms the AMAP rejected, last first
+  rejectedFarmApplications: (amapId: string) => call<FarmApplication[]>('GET', `/amaps/${amapId}/farm-applications?status=REJECTED`),
   decideFarm: (amapId: string, id: string, status: 'APPROVED' | 'REJECTED', reason?: string) =>
     call<FarmApplication>('PATCH', `/amaps/${amapId}/farm-applications/${id}`, { status, reason }),
   myRequests: () => call<JoiningRequest[]>('GET', '/me/joining-requests'),

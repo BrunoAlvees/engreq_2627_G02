@@ -77,7 +77,7 @@ export default function AmapProducers(props: {
       {suppliers.length === 0 ? (
         <p className="periods-hint">{t('noSuppliers')}</p>
       ) : (
-        <Table columns={[t('colProducer'), t('colEmail'), t('colState'), '']}>
+        <Table stack columns={[t('colProducer'), t('colEmail'), t('colState'), '']}>
           {suppliers.map(({ producer, status, application, peopleWithAccount, rejectionReason }) => (
             <tr key={producer.id}>
               <td>

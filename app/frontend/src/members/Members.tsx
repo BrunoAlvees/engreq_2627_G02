@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
-import { AppShell, Badge, Button, Card, formatDate, Modal, Notice, PageHeader, Table, TextField } from '../ui'
+import { AppShell, Badge, Button, Card, formatDate, Modal, Notice, PageHeader, Table, TextField, Toast } from '../ui'
 import { type CoProducer, type JoiningRequest, lisbonDay, type Manager, membersApi } from './api.ts'
 import NamePersonForm from './NamePersonForm.tsx'
 import { type Key, messages } from './messages.ts'
@@ -22,6 +22,7 @@ export default function Members() {
   const [coProducers, setCoProducers] = useState<CoProducer[]>([])
   const [managers, setManagers] = useState<Manager[]>([])
   const [leaving, setLeaving] = useState<CoProducer>()
+  const [removing, setRemoving] = useState<Manager>()
   const [busy, setBusy] = useState('')
   const [toast, setToast] = useState<string>()
   const [error, setError] = useState<unknown>()
@@ -83,17 +84,15 @@ export default function Members() {
     <AppShell role="manager" active="members" user={{ name: me.person.name, detail: amap.name }}>
       <PageHeader eyebrow={`${t('manager')} · ${amap.name}`} title={t('membersTitle')} />
       <div className="members-stack">
-        {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}
-        {toast && <Notice>{toast}</Notice>}
         <Card title={t('requestsTitle')}>
           {requests.length === 0 ? <p>{t('noPending')}</p> : (
-            <Table columns={[t('colName'), t('colEmail'), t('colPhone'), t('colRequested'), '']}>
+            <Table stack columns={[t('colName'), t('colEmail'), t('colPhone'), t('colRequested'), '']}>
               {requests.map((r) => (
                 <tr key={r.id}>
                   <td>{r.person.name}</td>
                   <td>{r.person.email}</td>
-                  <td>{r.person.phone ?? '—'}</td>
-                  <td>{lisbonDay(r.requestedAt)}</td>
+                  <td data-label={t('colPhone')}>{r.person.phone ?? '—'}</td>
+                  <td data-label={t('colRequested')}>{lisbonDay(r.requestedAt)}</td>
                   <td>
                     <div className="members-actions">
                       <Button disabled={busy === r.id} onClick={() => decide(r, 'APPROVED')}>{t('approve')}</Button>
@@ -107,12 +106,12 @@ export default function Members() {
         </Card>
         <Card title={t('coProducersTitle')}>
           {coProducers.length === 0 ? <p>{t('noCoProducers')}</p> : (
-            <Table columns={[t('colName'), t('colEmail'), t('colJoined'), t('colStatus'), '']}>
+            <Table stack columns={[t('colName'), t('colEmail'), t('colJoined'), t('colStatus'), '']}>
               {coProducers.map((c) => (
                 <tr key={c.id}>
                   <td>{c.name}</td>
                   <td>{c.email}</td>
-                  <td>{formatDate(c.joinedOn)}</td>
+                  <td data-label={t('colJoined')}>{formatDate(c.joinedOn)}</td>
                   <td>{c.leftOn ? <Badge tone="neutral">{`${t('left')} ${formatDate(c.leftOn)}`}</Badge> : <Badge tone="success">{t('active')}</Badge>}</td>
                   <td>{!c.leftOn && <Button variant="link" onClick={() => { setLeaving(c); setToast(undefined) }}>{t('recordLeaving')}</Button>}</td>
                 </tr>
@@ -122,12 +121,12 @@ export default function Members() {
         </Card>
         <Card title={t('managersTitle')}>
           <p className="members-hint">{t('managersHint')}</p>
-          <ul className="members-list">
+          <ul className="members-list members-managers">
             {managers.map((m) => (
               <li key={m.id}>
                 <span>{m.name} {m.official && <Badge tone="success">{t('officialManager')}</Badge>}</span>
                 <span className="members-hint">{m.email}</span>
-                {m.canRemove && <Button variant="link" disabled={busy === m.id} onClick={() => void removeManager(m)}>{t('removeManager')}</Button>}
+                {m.canRemove && <Button variant="link" disabled={busy === m.id} onClick={() => { setRemoving(m); setToast(undefined) }}>{t('removeManager')}</Button>}
               </li>
             ))}
           </ul>
@@ -138,6 +137,16 @@ export default function Members() {
         <LeavingModal amapId={amap.id} coProducer={leaving} errorText={errorText} onClose={() => setLeaving(undefined)}
           onSaved={() => { setToast(t('leftToast', { name: leaving.name })); setLeaving(undefined); load().catch(setError) }} />
       )}
+      {removing && (
+        <Modal title={t('removeManagerTitle', { name: removing.name })} hint={t('removeManagerHint')} closeLabel={t('close')} onClose={() => setRemoving(undefined)}>
+          <div className="ui-actions">
+            <Button type="button" variant="secondary" onClick={() => setRemoving(undefined)}>{t('cancel')}</Button>
+            <Button type="button" onClick={() => { setRemoving(undefined); void removeManager(removing) }}>{t('removeManager')}</Button>
+          </div>
+        </Modal>
+      )}
+      {error !== undefined ? <Toast tone="error" onClose={() => setError(undefined)}>{errorText(error)}</Toast>
+        : toast && <Toast onClose={() => setToast(undefined)}>{toast}</Toast>}
     </AppShell>
   )
 }

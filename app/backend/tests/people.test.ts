@@ -259,6 +259,10 @@ describe("T7 AC15 to AC17: a farm's people and roles", () => {
     const shop = (await sofia.post(`/api/producers/${bioGoods}/farm-roles`).send({ name: 'Loja', permissions: ['OFFER'] })).body;
     const renamedOnto = await sofia.put(`/api/producers/${bioGoods}/farm-roles/${shop.id}`).send({ name: 'Campo', permissions: ['OFFER'] });
     expect(renamedOnto.body.error.code).toBe('ROLE_NAME_TAKEN');
+    // capitals do not make another name (T7 review); a role may change the capitals of its own
+    expect((await sofia.post(`/api/producers/${bioGoods}/farm-roles`).send({ name: 'CAMPO', permissions: ['OFFER'] })).body.error.code).toBe('ROLE_NAME_TAKEN');
+    expect((await sofia.put(`/api/producers/${bioGoods}/farm-roles/${shop.id}`).send({ name: 'campo', permissions: ['OFFER'] })).body.error.code).toBe('ROLE_NAME_TAKEN');
+    expect((await sofia.put(`/api/producers/${bioGoods}/farm-roles/${shop.id}`).send({ name: 'LOJA', permissions: ['OFFER'] })).status).toBe(200);
     // the management role's name is kept for it, in any case
     expect((await sofia.post(`/api/producers/${bioGoods}/farm-roles`).send({ name: 'gestão', permissions: ['OFFER'] })).body.error.code).toBe('ROLE_NAME_TAKEN');
     for (const permissions of [[], ['FLY'], 'OFFER', undefined]) {
@@ -435,11 +439,11 @@ describe('T7 AC13, AC14: a farm applies to an AMAP or is invited; it supplies on
   });
 });
 
-describe('T7 review: the official manager removes the managers they added', () => {
+describe('T7 review: the official manager removes the other managers', () => {
   const managers = async (agent: ReturnType<typeof request.agent>) =>
     (await agent.get(`/api/amaps/${porto}/managers`)).body as { id: string; name: string; official: boolean; canRemove: boolean }[];
 
-  it('removes one they added, who loses the access at once; not one added by FAIR, nor themselves', async () => {
+  it('removes any other manager, whoever named them, who loses the access at once; not themselves', async () => {
     const fair = await signIn('fair@example.org');
     const official = await person('Oficial', 'oficial@example.org');
     await person('Outra FAIR', 'outra@example.org');
@@ -450,12 +454,18 @@ describe('T7 review: the official manager removes the managers they added', () =
     const paulo = (await boss.post(`/api/amaps/${porto}/managers`).send({ email: 'paulo@example.org' })).body.person.id as string;
 
     const list = await managers(boss);
-    expect(list.map((m) => [m.name, m.official, m.canRemove])).toEqual([['Oficial', true, false], ['Outra FAIR', false, false], ['Paulo', false, true]]);
-    const other = list.find((m) => m.name === 'Outra FAIR')!.id;
-    expect((await boss.delete(`/api/amaps/${porto}/managers/${other}`)).body.error.code).toBe('NOT_ADDED_BY_YOU');
-    expect((await boss.delete(`/api/amaps/${porto}/managers/${official}`)).body.error.code).toBe('NOT_ADDED_BY_YOU');
+    expect(list.map((m) => [m.name, m.official, m.canRemove])).toEqual([['Oficial', true, false], ['Outra FAIR', false, true], ['Paulo', false, true]]);
+    expect((await boss.delete(`/api/amaps/${porto}/managers/${official}`)).body.error.code).toBe('OFFICIAL_MANAGER_STAYS');
 
     const pauloSession = await signIn('paulo@example.org');
+    await person('Zita', 'zita@example.org');
+    const zita = (await pauloSession.post(`/api/amaps/${porto}/managers`).send({ email: 'zita@example.org' })).body.person.id as string;
+    expect((await managers(pauloSession)).some((m) => m.canRemove)).toBe(false);
+    expect((await pauloSession.delete(`/api/amaps/${porto}/managers/${zita}`)).body.error.code).toBe('NOT_OFFICIAL_MANAGER');
+    // named by another manager, and named by FAIR
+    expect((await boss.delete(`/api/amaps/${porto}/managers/${zita}`)).status).toBe(204);
+    const other = list.find((m) => m.name === 'Outra FAIR')!.id;
+    expect((await boss.delete(`/api/amaps/${porto}/managers/${other}`)).status).toBe(204);
     expect((await pauloSession.delete(`/api/amaps/${porto}/managers/${official}`)).body.error.code).toBe('NOT_OFFICIAL_MANAGER');
     expect((await boss.delete(`/api/amaps/${porto}/managers/${paulo}`)).status).toBe(204);
     expect((await pauloSession.get('/api/me')).body.managedAmaps).toEqual([]);

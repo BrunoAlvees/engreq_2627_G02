@@ -206,7 +206,7 @@ export function accessPolicy(deps: {
   const adminOrFarmMembers: Rule = (a, req) => a.fairAdministrator || can.farm(a, param(req, 'producerId'), 'MEMBERS');
   rule('get', '/amaps/:amapId/managers', adminOrManages);
   rule('post', '/amaps/:amapId/managers', adminOrManages);
-  // T7 review: the official manager removes the managers they added (the service checks it).
+  // T7 review: the official manager removes the other managers (the service checks it).
   rule('delete', '/amaps/:amapId/managers/:personId', managesAmap);
   rule('get', '/producers/:producerId/members', adminOrFarmMembers);
   rule('post', '/producers/:producerId/members', adminOrFarmMembers);

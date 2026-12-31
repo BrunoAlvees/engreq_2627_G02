@@ -9,7 +9,7 @@ import { DomainError } from './types.js';
 // in a farm, with which FarmRoles. The access rules (src/access/policy.ts) say who may call each method:
 // - the FAIR administrator names the first manager of an AMAP (AC10) and the first person of a farm (AC11);
 // - a manager of an AMAP names other managers of it (AC12);
-// - the official manager (the first one, named by FAIR) removes the managers they added (T7 review);
+// - the official manager (the first one, named by FAIR) removes any other manager, whoever named them (T7 review);
 // - a farm's person with the MEMBERS permission adds people to the farm (AC12), sees them and their roles (AC15),
 //   defines the farm's roles (AC16), and changes or removes its people (AC17).
 // A person named by email who has no account gets one, with a link to choose the password (AccessService).
@@ -52,7 +52,7 @@ export class PeopleService {
     return (await this.repo.listAmapManagers(amapId)).map((p) => ({
       ...ref(p),
       official: links.get(p.id)?.official ?? false,
-      canRemove: actorIsOfficial && p.id !== actorId && links.get(p.id)?.addedById === actorId,
+      canRemove: actorIsOfficial && p.id !== actorId,
     }));
   }
 
@@ -62,10 +62,9 @@ export class PeopleService {
     if (!links.find((l) => l.personId === actorId)?.official) {
       throw new DomainError(403, 'NOT_OFFICIAL_MANAGER', 'only the official manager can remove managers');
     }
-    const target = links.find((l) => l.personId === personId);
-    if (!target) throw notFound('AMAPManager');
-    if (personId === actorId || target.addedById !== actorId) {
-      throw new DomainError(403, 'NOT_ADDED_BY_YOU', 'you can only remove the managers you added');
+    if (!links.some((l) => l.personId === personId)) throw notFound('AMAPManager');
+    if (personId === actorId) {
+      throw new DomainError(403, 'OFFICIAL_MANAGER_STAYS', 'the official manager cannot remove themselves');
     }
     await this.repo.removeAmapManager(personId, amapId);
   }
@@ -143,7 +142,9 @@ export class PeopleService {
   // AC16: a new role of the farm, with a name and the permissions it gives.
   async createRole(producerId: string, input: { name?: unknown; permissions?: unknown }): Promise<FarmRoleView> {
     await this.requireProducer(producerId);
-    const role = await this.repo.addFarmRole({ id: randomUUID(), producerId, ...checkRole(input) });
+    const checked = checkRole(input);
+    await this.requireFreeRoleName(producerId, checked.name);
+    const role = await this.repo.addFarmRole({ id: randomUUID(), producerId, ...checked });
     return { ...role, people: 0 };
   }
 
@@ -152,6 +153,7 @@ export class PeopleService {
   async changeRole(producerId: string, roleId: string, input: { name?: unknown; permissions?: unknown }): Promise<FarmRoleView> {
     await this.requireChangeableRole(producerId, roleId);
     const changed = { id: roleId, producerId, ...checkRole(input) };
+    await this.requireFreeRoleName(producerId, changed.name, roleId);
     await this.keepMembersPermission(producerId, (m) => m, (r) => (r.id === roleId ? changed : r));
     const role = await this.repo.updateFarmRole(changed);
     const members = await this.repo.listFarmMembers(producerId);
@@ -178,6 +180,14 @@ export class PeopleService {
       roles: own.map((r) => ({ id: r.id, name: r.name })),
       permissions: FARM_PERMISSIONS.filter((p) => own.some((r) => r.permissions.includes(p))),
     };
+  }
+
+  // A farm's role names differ in more than capitals ("Entregador" and "entregador" are the same), like farm names.
+  private async requireFreeRoleName(producerId: string, name: string, exceptId?: string): Promise<void> {
+    const same = (r: FarmRole) => r.name.toLocaleLowerCase('pt') === name.toLocaleLowerCase('pt');
+    if ((await this.repo.listFarmRoles(producerId)).some((r) => r.id !== exceptId && same(r))) {
+      throw new DomainError(409, 'ROLE_NAME_TAKEN', 'this farm already has a role with this name');
+    }
   }
 
   // The roles must be a non-empty list of this farm's FarmRoles (no repeats).
