@@ -21,7 +21,7 @@ export class PrismaSupplyRepository implements SupplyRepository {
     const { producerId, amapId } = supply;
     const { count } = await this.db.supply.updateMany({
       where: { producerId, amapId, status: expected },
-      data: { status: supply.status, application: supply.application },
+      data: { status: supply.status, application: supply.application, rejectionReason: supply.rejectionReason, rejectedAt: supply.rejectedAt },
     });
     return count === 1 ? { supply: { ...supply }, created: false } : undefined;
   }

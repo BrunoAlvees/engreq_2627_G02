@@ -1,6 +1,6 @@
 # US5 (Sprint 2): account aggregation, with the AMAP as intermediary
 
-**Owner:** Bruno · **Branch:** `us5-account-aggregation` (from `main`, 26/12) · **Sprint:** 2 · **Due:** 03/01/2027
+**Owner:** Bruno · **Branch:** `us5-account-aggregation` (from `main`, 26/12) · **Sprint:** 2 · **Due:** 05/01/2027
 **Status:** review (implemented by the hpserver agent, 27/12; not reviewed yet by the owner). The acceptance criteria
 are still **proposals**: where the client has not answered, the code follows the provisional assumptions below
 (marked **provisional** in the code comments).

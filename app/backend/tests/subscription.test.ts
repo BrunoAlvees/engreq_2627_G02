@@ -728,3 +728,26 @@ describe('AC7 subscription deadline of the period (FR-17): no subscribing, chang
     expect((await luisa.delete(`/api/subscriptions/${res.body.id}`)).body.error.code).toBe('SUBSCRIPTIONS_CLOSED');
   });
 });
+
+describe('T7 review: a co-producer who left still sees and pays what they subscribed, and changes nothing', () => {
+  it('sees and pays; cannot subscribe, change, cancel or set exclusions', async () => {
+    const { luisa, res } = await luisaSubscribesToBioGoods();
+    const luisaId = (await luisa.get('/api/me')).body.person.id;
+    const membership = (await access.coProducersOf(porto)).find((c) => c.personId === luisaId)!;
+    await access.recordLeaving(porto, membership.id, { leftOn: membership.joinedOn.toString() });
+
+    const me = (await luisa.get('/api/me')).body;
+    expect([me.coProducerOf, me.formerCoProducerOf]).toEqual([[], [{ id: porto, name: 'AMAP Porto' }]]);
+    const mine = await luisa.get(`/api/subscription-periods/${period}/my-subscriptions`);
+    expect(mine.body).toHaveLength(1);
+    const started = await luisa.post(`/api/subscriptions/${res.body.id}/checkout`).send();
+    expect(started.status).toBe(201);
+    const sessionId = started.body.checkoutUrl.split('/').pop() as string;
+    sessions.get(sessionId)!.status = 'paid';
+    expect((await luisa.post(`/api/subscriptions/${res.body.id}/payments`).send({ checkoutSessionId: sessionId })).status).toBe(201);
+
+    expect((await luisa.post(`/api/subscription-periods/${period}/subscriptions`).send({})).status).toBe(403);
+    expect((await luisa.put(`/api/subscriptions/${res.body.id}`).send({})).status).toBe(403);
+    expect((await luisa.delete(`/api/subscriptions/${res.body.id}`)).status).toBe(403);
+  });
+});

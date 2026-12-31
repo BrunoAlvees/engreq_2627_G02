@@ -1,6 +1,6 @@
 # T7: accounts, joining an AMAP and people in several AMAPs
 
-**Owner:** to assign at Sprint 2 planning · **Sprint:** 2 · **Due:** 03/01/2027
+**Owner:** Leonor · **Sprint:** 2 · **Due:** 02/01/2027
 **Status:** review: AC1 to AC17 implemented on branch `t7-accounts-and-joining` (hpserver agent, 27/12: part 1 AC1 to
 AC9, part 2 AC10 to AC17), not reviewed yet by the owner. Acceptance criteria are still the 26/12 **proposals** (see
 "Implementation" below).
@@ -265,3 +265,145 @@ the text, the manager reactivating an accepted farm, renaming onto a taken name,
     without MEMBERS the address opens their first screen.
 18. `GET /api/amaps/:amapId/producers` (with the application texts) is readable by any signed-in person, like the
     other reads of Sprint 1.
+
+## Review (31/12, branch `t7-review`): decisions of the story owner
+
+The client has not answered; these replace the open decisions 14 above and the related provisional behaviour.
+
+| # | Decision | Acceptance / tests |
+|---|---|---|
+| D1 | A co-producer who left still sees and pays their subscriptions (card included); subscribing, changing, cancelling and exclusions are refused | `tests/subscription.test.ts` "T7 review"; `src/session/screens.test.ts` |
+| D2 | A manager may approve their own joining request (unchanged) | — |
+| D3 | Rejecting a farm needs a reason (1 to 500 characters), kept with the rejection and sent to whoever applied. Farm on the platform: `PUT /amaps/:amapId/producers/:producerId` `{ status: REJECTED, reason }`; the link stays as `REJECTED` (visible to the AMAP's managers and the farm only) and the farm may apply or be invited again. New farm: `PATCH …/farm-applications/:id` `{ status: REJECTED, reason }` | `tests/people.test.ts` AC13; `tests/farmApplication.test.ts` |
+| D4 | A farm cannot leave an AMAP by itself (unchanged, backlog) | — |
+| D5 | The first manager FAIR names is the official one; only they remove managers, and only those they added (`DELETE /amaps/:amapId/managers/:personId`). FAIR makes a manager official when the AMAP has none | `tests/people.test.ts` "T7 review" |
+| Fix | A new farm's application cannot be approved if the applicant left the AMAP (409 `APPLICANT_LEFT`) | `tests/farmApplication.test.ts` |
+
+Database: migration `20261231000000_t7_review`. Existing AMAPs with one manager get that one as official.
+
+Domain model, proposal for Bruno: `Supply` status `REJECTED` with reason and date; reason on the farm application;
+`AMAPManager` with who added them and whether they are the official one.
+
+## Review test (Claude Code, asked by Liane as reviewer, 31/12)
+
+Tests run by the AI agent and followed by Liane, who saw the results: first the version of `develop`,
+then Leonor's changes of 31/12 (`t7-review` and `ui-review`). Liane then tried the main steps herself (last part).
+
+### First test: version of `develop`
+
+Branch `us10-review` (the code of `develop`,
+`12022dd`), on a local copy of the data with every migration applied. The main steps were done on the screens; the
+invitations, the naming of managers and first farm people, and several refusals were checked with direct requests to
+the API.
+
+**Result:** AC1 to AC17 work; no serious error found.
+
+| AC | Checked |
+|---|---|
+| AC1 to AC5 | New account; used email refused (also in capitals); request without the terms refused; second pending request refused; one request approved, one rejected; both people were notified and see the state |
+| AC6, AC8 | A person in two AMAPs changes between them and "Início" follows; a person without an AMAP lands on `/join` |
+| AC7 | Leaving recorded; a date in the future or before joining is refused; the person can no longer subscribe there |
+| AC9 | Same answer for an unknown email; short password refused; the link works once and older links stop; open sessions end |
+| AC10 to AC12 | First manager without an account, who then chose a password and approved a request; first person of a farm; a person added to a farm with a role |
+| AC13, AC14 | Application rejected; invitation accepted and declined; the manager cannot accept for the farm. Also the application of a farm not on the platform yet (FR-08), approved |
+| AC15 to AC17 | Roles created; a role without permissions refused; a role in use cannot be deleted; the last person with MEMBERS cannot be removed; a person with only DELIVERIES cannot read the farm's people |
+
+### Findings of the first test
+
+1. **Phone, `/members`:** at 375 px wide the manager has to scroll the table sideways to find "Aprovar" and "Recusar".
+   The most important one.
+2. **Role names (AC16):** a farm can have "Entregador" and "entregador" as two roles (farm names already ignore case).
+3. **Phone, English:** at 375 px wide the name "FAIR-AMAP" touches the "Menu" button in the top bar.
+4. **English:** the role "Gestão" is shown in Portuguese.
+
+**Not checked:** real email delivery, a real phone (only the screen size was simulated), the expiry of the password
+link after one hour.
+
+### Second test: `t7-review` (`cc8730d`) and `ui-review` (`93a617b`) together
+
+Both branches merged in a separate local copy, with the new migration applied. All automated tests pass (452 backend,
+58 frontend) and both parts build. The rules were checked mostly with direct requests to the API; the new screens in
+the browser, also at 375 px wide.
+
+**Result:** the changes work; no serious error found.
+
+| Change | Checked |
+|---|---|
+| Farm rejected by an AMAP | Refused without a reason; the application is kept and the farm sees the reason; the farm can apply again. Same for a farm not on the platform yet; if its applicant has left, it can no longer be approved |
+| Official manager | Can add managers and remove only those they added, who lose access at once; an added manager cannot remove the official one |
+| Person who left the AMAP | Still sees the subscriptions and the payment plan; cannot subscribe, change or cancel |
+| New screens | Forms open in the page, errors appear under the fields in PT and EN, new "Início" for manager, co-producer and farm |
+
+**Still to fix:**
+
+| # | Branch | Finding |
+|---|---|---|
+| 1 | `t7-review` | A person who left still sees "Subscrever" in the menu; it only opens "As minhas subscrições". `menuGroups` ignores `only` when the session has roles |
+| 2 | `t7-review` | Role names that differ only in capitals (finding 2 above): code unchanged, not tested again |
+| 3 | `ui-review` | "Início" in Portuguese shows "1 dozen": `Overview.tsx` prints the unit without translating it |
+| 4 | `ui-review` | Closing a form goes back to the top of the page: `Modal` saves the scroll position after the page is already hidden |
+| 5 | `ui-review` | Phone, `/members`: "Aprovar" and "Recusar" still need sideways scrolling (finding 1 above). The most important one |
+| 6 | `ui-review` | Phone, English: "FAIR-AMAP" still overlaps the "Menu" button (finding 3 above) |
+| 7 | either | English: the role "Gestão" in Portuguese (finding 4 above): code unchanged, not tested again |
+| 8 | `t7-review` | After rejecting a farm that is not on the platform yet, the manager no longer sees it (found by Liane, below). Suggestion, not asked by AC13 |
+| 9 | `t7-review` | A manager named by FAIR or by another manager cannot be removed by anyone (raised by Liane, below) |
+| 10 | `t7-review` | Removing a manager: no confirmation is asked and no message is seen (found by Liane, below) |
+
+The two branches conflict only in `docs/tp2/ai-usage-log.md`: keep everybody's lines.
+
+**Not checked:** real email delivery, a real phone. The card payment was tried later, by Liane (below).
+
+### Test by Liane (31/12)
+
+Done by Liane in her own browser, signed in as the manager of AMAP Porto and then as Luisa Marques, on the same
+copy as the second test.
+
+| Step | Result |
+|---|---|
+| Reject the new farm "Quinta do Mel" without a reason | Refused, with "Preencha este campo." under the field |
+| Reject it with a reason | Rejected; the reason and the date are in the database |
+| Approve the joining request of Sofia Araújo | Approved; she is now a co-producer of the AMAP and still belongs to the farm BioGoods |
+| Name Rui Costa (has an account) as manager, by email only | Named; the official manager sees "Despromover" next to Rui, but not next to Daniel, named by FAIR |
+| Remove Rui ("Despromover") | Removed at once from the list and from the database |
+| Sign in as Luisa Marques, who left the AMAP, and open "As minhas subscrições" | Notice "Saiu desta AMAP…"; both subscriptions, the amounts paid and due and the payment plan are shown; no buttons to change or cancel |
+| Choose "Subscrever" in the menu as Luisa | The page reloads and opens "As minhas subscrições": confirms finding 1 |
+
+**Found by Liane (finding 8):** the rejected farm disappears from the manager's screen. The rejection is saved, but
+"Pedidos de quintas novas" lists only pending requests, so the manager cannot see that a farm was rejected before, or
+why. A rejected farm that is already on the platform stays in the list as "Recusada" with the reason; a new farm could
+be shown the same way.
+
+**Raised by Liane (finding 9):** the official manager removes only the managers they added (D5 of the T7 review), so
+those named by FAIR or by another manager stay for good. Liane's choice: the official manager can remove every other
+manager of the AMAP, whoever named them; the other managers still cannot remove anyone. To be confirmed by the group;
+made in `t7-fixes` (below), where it replaces D5.
+
+**Found by Liane (finding 10):** one click on "Despromover" removes the manager without asking for confirmation, and no
+message appears. In the code the message is shown at the top of the page, while the managers are at the bottom, so it
+is most likely out of sight. The removal also leaves no record: the row is deleted. No requirement asks for that
+history (NFR-07 covers orders, deliveries and payments), so it is only a possible backlog item.
+
+**Payment after leaving:** card payments were off at first, so no payment button was shown. With Stripe in test mode
+(test card), Luisa paid instalment 2 of BioGoods (16,50 €) after having left the AMAP: "Pagamento de 16,50 € registado",
+paid 33,00 €, still to pay 66,00 €, and the next payment moved to 12/03/2027.
+
+## Corrections after the review (31/12, branch `t7-fixes`)
+
+Branch from `us10-review` with `t7-review` and `ui-review` merged in. Made by Claude Code for Liane; to be reviewed by
+Leonor before going into `develop`. No new migration.
+
+| Finding | Correction | Checked |
+|---|---|---|
+| 1. "Subscrever" for who left | `canOpenPath` (`session/screens.ts`) hides it in the menu of every screen | `screens.test.ts`; browser |
+| 2. Roles that differ only in capitals | 409 `ROLE_NAME_TAKEN` when creating or renaming; a role may change the capitals of its own name | `people.test.ts` |
+| 3. "1 dozen" in Portuguese | `Overview.tsx` uses the translated quantity of US8 | Browser, PT and EN |
+| 4. Back to the top after a form | `Modal` keeps the place where the person was | Browser, 375 px |
+| 5. "Aprovar" and "Recusar" hidden on a phone | `Table` with `stack`: on a phone each row is a block with its buttons below (`/members` and `/farms`) | Browser, 375 px |
+| 6. "FAIR-AMAP" under "Menu" | Smaller logo and name on a phone | Browser, 375 px, EN |
+| 7. "Gestão" in English | Shown as "Management" (the stored name does not change) | Browser |
+| 8. Rejected new farm not seen | `GET /amaps/:amapId/farm-applications?status=REJECTED`; list "Recusados" with the date and the reason | `farmApplication.test.ts`; browser |
+| 9. Managers nobody could remove | The official manager removes any other manager, whoever named them; not themselves (403 `OFFICIAL_MANAGER_STAYS`). **To be confirmed by the group** | `people.test.ts`; browser |
+| 10. Removing a manager | Asks for confirmation; messages appear over the bottom of the window (`Toast`), also in "Pessoas e papéis" and "Aderir a uma AMAP" | Browser |
+| Small points | Managers' emails aligned; "Nome (só se a pessoa ainda não tiver conta)" | Browser |
+
+All automated tests pass (453 backend, 59 frontend) and both parts build. Not checked: a real phone.

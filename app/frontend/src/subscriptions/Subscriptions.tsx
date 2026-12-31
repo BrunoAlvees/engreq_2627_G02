@@ -27,7 +27,11 @@ export default function Subscriptions() {
   const t = useT(messages)
   const tx = useT(exclusionMessages)
   const me = useSession()
-  const view = location.pathname.startsWith('/coproducer/mine') ? 'mine' : 'subscribe'
+  // T7 review: in an AMAP the person left, only "my subscriptions" (see and pay).
+  const former = me.formerCoProducerOf ?? []
+  const allAmaps = [...me.coProducerOf, ...former]
+  const onlyFormer = me.coProducerOf.length === 0
+  const view = onlyFormer || location.pathname.startsWith('/coproducer/mine') ? 'mine' : 'subscribe'
   const [periods, setPeriods] = useState<(SubscriptionPeriod & { amapName: string })[]>([])
   const [periodId, setPeriodId] = useState('')
   const [offers, setOffers] = useState<PeriodOffers>()
@@ -44,7 +48,7 @@ export default function Subscriptions() {
 
   // The open periods of every AMAP the person is a co-producer of; the latest is chosen.
   useEffect(() => {
-    Promise.all(me.coProducerOf.map((a) => api.periods(a.id).then((ps) => ps.map((p) => ({ ...p, amapName: a.name })))))
+    Promise.all(allAmaps.map((a) => api.periods(a.id).then((ps) => ps.map((p) => ({ ...p, amapName: a.name })))))
       .then((lists) => {
         const openOnes = lists.flat().filter((p) => p.status === 'OPEN')
         setPeriods(openOnes)
@@ -127,7 +131,8 @@ export default function Subscriptions() {
     o.schedule === 'UPFRONT' ? t('payUpfront') : o.schedule === 'MONTHLY' ? t('payMonthly', { n: instalments }) : t('payPerDelivery')
 
   const period = periods.find((p) => p.id === periodId)
-  const amaps = me.coProducerOf.map((a) => a.name).join(', ')
+  const left = !!period && former.some((a) => a.id === period.amapId)
+  const amaps = allAmaps.map((a) => a.name).join(', ')
   const total = mine.reduce((sum, s) => sum + s.total.cents, 0)
 
   return (
@@ -144,7 +149,9 @@ export default function Subscriptions() {
         )}
         {!loading && periods.length === 0 && <Notice>{t('noPeriod')}</Notice>}
 
-        {view === 'subscribe' && offers && (
+        {left && <Notice>{t('leftNotice')}</Notice>}
+
+        {view === 'subscribe' && offers && !left && (
           <>
             {period && <p className="sub-hint">{periods.length === 1 && <strong>{periodName(period.start, period.end, lang)}{closed ? '' : ' · '}</strong>}{closed ? null : offers?.subscriptionDeadline ? t('introDeadline', { date: formatDate(offers.subscriptionDeadline) }) : t('intro')}</p>}
             {closed && offers?.subscriptionDeadline && <Notice>{t('closedNotice', { date: formatDate(offers.subscriptionDeadline) })}</Notice>}
@@ -159,7 +166,7 @@ export default function Subscriptions() {
           mine.length === 0 ? (
             <Card>
               <p className="sub-hint">{t('mineEmpty')}</p>
-              <p><Button onClick={() => window.location.assign('/coproducer')}>{t('goSubscribe')}</Button></p>
+              {!left && <p><Button onClick={() => window.location.assign('/coproducer')}>{t('goSubscribe')}</Button></p>}
             </Card>
           ) : (
             <>
@@ -170,9 +177,9 @@ export default function Subscriptions() {
                 return (
                   <Card key={s.id} title={farm?.producer.name ?? '—'}
                     aside={<>{option && <Badge>{t('paymentOf', { option: optionLabel(option, s.payment?.plan.length || undefined) })}</Badge>}{' '}
-                      {farm && <Button variant="link" onClick={() => window.location.assign(`/coproducer#farm-${farm.periodOfferId}`)}>{locked(s) ? t('viewOnly') : t('view')}</Button>}
+                      {farm && !left && <Button variant="link" onClick={() => window.location.assign(`/coproducer#farm-${farm.periodOfferId}`)}>{locked(s) ? t('viewOnly') : t('view')}</Button>}
                       {/* US9: valid for every delivery until changed, so it stays open after the first delivery */}
-                      {s.lines.some((l) => l.offerKind === 'composite') && (
+                      {!left && s.lines.some((l) => l.offerKind === 'composite') && (
                         <Button variant="link" onClick={() => setPreferences({ subscriptionId: s.id, farm: farm?.producer.name ?? '—' })}>{tx('open')}</Button>
                       )}</>}>
                     <Table numeric={[2, 3]} columns={[t('colDate'), t('product'), t('colQuantity'), t('colValue')]}>

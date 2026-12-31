@@ -45,8 +45,8 @@ flowchart TD
 
 A person who belongs to several AMAPs sees the one in use at the top of every page and changes it there; each screen
 shows the data of that AMAP only. A person with no AMAP lands on the list of AMAPs. When a co-producer leaves, the
-manager records the date, and the person can no longer subscribe in that AMAP; the dates feed the average time
-co-producers stay (US7).
+manager records the date, and the person can no longer subscribe or change anything in that AMAP, but still sees and
+pays what they had subscribed; the dates feed the average time co-producers stay (US7).
 
 ## Farms entering an AMAP (FR-08)
 
@@ -56,8 +56,11 @@ co-producers stay (US7).
 | Farm already on the platform applies | A farm person with the MEMBERS permission | The AMAP's managers | The farm becomes an active supplier | Farm on the decision |
 | AMAP invites a farm | The AMAP's manager | The farm (MEMBERS) | The farm becomes an active supplier | None for the invitation or the answer |
 
-A rejected application of a new farm registers nothing. A farm supplies an AMAP (offers, subscriptions) only after
-the acceptance.
+To reject a farm the managers have to write the reason. The rejection is kept with the reason and the date, and whoever
+applied sees it on screen and by email. A rejected application of a new farm registers no farm. A farm already on the
+platform may apply again, which replaces its previous rejection (the email sent remains in the notifications). A new
+farm can only be approved while the applicant is still a co-producer of the AMAP. A farm supplies an AMAP (offers,
+subscriptions) only after the acceptance.
 
 ## Forgotten password and named people
 
@@ -65,6 +68,8 @@ the acceptance.
   the person's sessions. The answer is the same whether or not the email has an account.
 - The FAIR administrator names the first manager of an AMAP and the first person of a farm; managers and farm people
   add others. A person without an account receives a link, valid for 7 days, to choose a password.
+- The first manager FAIR names is the AMAP's **official manager**. Only the official manager can remove managers, and
+  only those they added.
 
 ## Assumptions (provisional, the client has not answered)
 
@@ -76,14 +81,20 @@ the acceptance.
 | A4 | The management records that a co-producer left; withdrawal with refunds is in the backlog |
 | A5 | A person applies with a new farm only after being accepted as a co-producer of the AMAP (TP1 lets a producer apply directly; the group has to confirm) |
 
+## Decisions of the group member responsible (31/12, the client has not answered)
+
+| # | Question | Decision |
+|---|---|---|
+| D1 | Does a co-producer who left still see and pay what they owe? | Yes; they cannot subscribe or change |
+| D2 | May a manager approve their own joining request? | Yes: a small AMAP may have a single manager |
+| D3 | Is a rejected farm application kept? | Yes, with the reason, which is mandatory |
+| D4 | May a farm stop supplying an AMAP on its own? | No: only the AMAP makes it inactive; in the backlog |
+| D5 | How is an AMAP manager removed? | By the official manager, only those they added |
+
 ## Open points
 
-- Does a co-producer who left still see and pay what they owe? Today they lose the access.
-- May a manager approve their own joining request? Today they may.
-- Should a rejected farm application or a declined invitation be kept? Today the link is removed.
-- May a farm stop supplying an AMAP on its own? Today only the AMAP can make it inactive.
-- How is an AMAP manager removed? Today managers can only be added.
-- Known limitation: the application of a new farm can still be approved if the applicant has meanwhile left the AMAP.
+- A manager added by someone other than the official manager cannot be removed by anyone.
+- A declined or withdrawn invitation is not kept.
 
 ## For section 3 (product backlog and story map)
 

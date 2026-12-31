@@ -9,3 +9,13 @@
 .members-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .members-detail { display: block; color: var(--muted); font-size: 14px; }
+.members-terms { border-left: 3px solid var(--green-500); padding: 4px 0 4px 16px; }
+.members-terms p { margin: 6px 0 0; }
+form .ui-btn-link { align-self: flex-start; }
+/* The managers' emails start at the same place, with or without "Despromover" at the end. */
+.members-managers li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 160px; overflow-wrap: anywhere; }
+.members-managers .ui-btn-link { justify-self: end; }
+@media (max-width: 860px) {
+  .members-managers li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .members-managers .ui-btn-link { justify-self: start; min-height: 44px; }
+}

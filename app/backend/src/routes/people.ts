@@ -7,9 +7,13 @@ export function peopleRouter(people: PeopleService): Router {
   const router = Router();
 
   // AC10, AC12: the AMAP's managers; naming one by email (201; `invited` when an account was created for them).
-  router.get('/amaps/:amapId/managers', async (req, res) => res.json(await people.managersOf(req.params.amapId)));
+  router.get('/amaps/:amapId/managers', async (req, res) => res.json(await people.managersOf(req.params.amapId, req.actor?.personId)));
+  router.delete('/amaps/:amapId/managers/:personId', async (req, res) => {
+    await people.removeManager(req.params.amapId, req.params.personId, req.actor!.personId);
+    res.status(204).end();
+  });
   router.post('/amaps/:amapId/managers', async (req, res) => {
-    const named = await people.addManager(req.params.amapId, req.body ?? {});
+    const named = await people.addManager(req.params.amapId, req.body ?? {}, req.actor!);
     res.status(201).location(`/api/amaps/${req.params.amapId}/managers`).json(named);
   });
 

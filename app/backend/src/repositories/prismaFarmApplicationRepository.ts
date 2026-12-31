@@ -23,11 +23,14 @@ export class PrismaFarmApplicationRepository implements FarmApplicationRepositor
   async listPending(amapId?: string) {
     return this.db.farmApplication.findMany({ where: { status: 'PENDING', ...(amapId ? { amapId } : {}) }, orderBy: { requestedAt: 'asc' } });
   }
+  async listRejected(amapId: string) {
+    return this.db.farmApplication.findMany({ where: { amapId, status: 'REJECTED' }, orderBy: { decidedAt: 'desc' } });
+  }
   async listByPerson(personId: string) {
     return this.db.farmApplication.findMany({ where: { personId }, orderBy: { requestedAt: 'desc' } });
   }
-  async decide(id: string, status: 'APPROVED' | 'REJECTED', at: Date) {
-    const changed = await this.db.farmApplication.updateMany({ where: { id, status: 'PENDING' }, data: { status, decidedAt: at } });
+  async decide(id: string, status: 'APPROVED' | 'REJECTED', at: Date, rejectionReason: string | null) {
+    const changed = await this.db.farmApplication.updateMany({ where: { id, status: 'PENDING' }, data: { status, decidedAt: at, rejectionReason } });
     return changed.count === 1;
   }
 }

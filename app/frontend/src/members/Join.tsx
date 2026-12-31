@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { useLanguage, useT } from '../i18n/language.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
-import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField } from '../ui'
+import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, Toast } from '../ui'
 import { type AMAP, type FarmApplication, type FarmingMethod, type JoiningRequest, lisbonDay, membersApi } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import { requestStatus } from './requestStatus.ts'
@@ -79,7 +79,6 @@ export default function Join(props: { memberOf: { id: string }[] }) {
           <Button variant="link" onClick={() => window.location.assign('/amaps')}>{t('seePublicOffer')}</Button>
         </p>
         {error !== undefined && <Notice tone="error">{errorText(error)}</Notice>}
-        {toast && <Notice>{toast}</Notice>}
         <Card title={t('amaps')}>
           {amaps.length === 0 ? <p>{t('noAmaps')}</p> : (
             <ul className="members-list">
@@ -112,7 +111,10 @@ export default function Join(props: { memberOf: { id: string }[] }) {
                       <td>{r.farmName}</td>
                       <td>{r.amap.name}</td>
                       <td>{lisbonDay(r.requestedAt)}</td>
-                      <td>{statusBadge(r)}</td>
+                      <td>
+                        {statusBadge(r)}
+                        {r.status === 'REJECTED' && r.rejectionReason && <p className="members-hint">{t('rejectionWhy', { reason: r.rejectionReason })}</p>}
+                      </td>
                     </tr>
                   ))}
                 </Table>
@@ -155,6 +157,7 @@ export default function Join(props: { memberOf: { id: string }[] }) {
         <JoinModal amap={asking} onClose={() => setAsking(undefined)} errorText={errorText}
           onSent={() => { setToast(t('requestSent', { amap: asking.name })); setAsking(undefined); load().catch(setError) }} />
       )}
+      {toast && <Toast onClose={() => setToast(undefined)}>{toast}</Toast>}
     </AppShell>
   )
 }
@@ -215,6 +218,7 @@ function FarmModal(props: { amaps: AMAP[]; onClose: () => void; onSent: (amap: s
 function JoinModal(props: { amap: AMAP; onClose: () => void; onSent: () => void; errorText: (e: unknown) => string }) {
   const t = useT(messages)
   const [accepted, setAccepted] = useState(false)
+  const [reading, setReading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
   const submit = async (e: FormEvent) => {
@@ -233,6 +237,15 @@ function JoinModal(props: { amap: AMAP; onClose: () => void; onSent: () => void;
     <Modal title={t('joinModalTitle', { amap: props.amap.name })} hint={t('joinModalHint')} closeLabel={t('close')} onClose={props.onClose}>
       <form className="ui-form" onSubmit={submit}>
         {/* FR-05 (Q-T7-4 provisional): one checkbox; the terms documents stay in the backlog (FR-39). */}
+        <Button type="button" variant="link" aria-expanded={reading} onClick={() => setReading(!reading)}>
+          {t(reading ? 'hideTerms' : 'readTerms')}
+        </Button>
+        {reading && (
+          <div className="members-terms">
+            <strong>{t('termsDraft')}</strong>
+            <p>{t('termsText', { amap: props.amap.name })}</p>
+          </div>
+        )}
         <label className="members-check">
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} required />
           {t('acceptTerms', { amap: props.amap.name })}

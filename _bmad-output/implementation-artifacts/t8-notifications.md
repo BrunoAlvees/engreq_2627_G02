@@ -1,6 +1,6 @@
 # T8: notifications of the actions that concern each person
 
-**Owner:** to assign at Sprint 2 planning · **Sprint:** 2 · **Due:** 03/01/2027
+**Owner:** Liane · **Sprint:** 2 · **Due:** 07/01/2027
 **Status:** review (implemented by the hpserver agent, 27/12; not reviewed yet by the owner). Drafted by Bruno with Claude Code, 26/12; the acceptance criteria are still **proposals** to confirm with the client.
 **Continues:** the email of US2 (opening of a period), the only notification in `main`.
 

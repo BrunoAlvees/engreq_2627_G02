@@ -2,7 +2,7 @@
 
 **Read this before changing anything, whether you are a person or an AI agent.** [AGENTS.md](../../AGENTS.md) still applies; this page adds what Sprint 2 needs.
 
-**Sprint 2 ends on 10/01/2027** ([brief, version 2.1](../briefs/engreq_tp2_2026_27.pdf)). Written on 28/12/2026, dates updated on 29/12 (Leonor). The division in section 1 is a **proposal until the group confirms it**; record the confirmation here with its date.
+**Sprint 2 ends on 10/01/2027** ([brief, version 2.1](../briefs/engreq_tp2_2026_27.pdf)). Written on 28/12/2026, dates updated on 29/12 (Leonor). The division in section 1 is a **proposal until the group confirms it**; record the confirmation here with its date. **Confirmed on 29/12 (group chat):** Liane and João. Jakub and Bruno still to confirm.
 
 ## 1. Owners and deadlines
 
@@ -62,15 +62,28 @@ The lecturer's feedback was that stories existed but did not link to each other.
 - [ ] Story file updated (status, files changed) and report section written.
 - [ ] Reviewed by the reviewer in section 1.
 
-## 6. Still to be agreed by the group
+## 6. Decided and still to be agreed by the group
+
+**Decided** (the report states these as assumptions, because the client is not asked again):
+
+| Point | Decision |
+|---|---|
+| Questions for the client | None are sent any more; the group answers them (Liane and Leonor, 29/12) |
+| A farm cannot deliver | The co-producers share the risk: the amount does not change and the farm compensates in products later (group, 08/12; Sprint 1 plan, Q3) |
+| `FarmApplication` is a new class | It goes into the domain model (Bruno, 28/12); not added yet |
+| Scrum Master of Sprint 2 | Bruno (31/12) |
+| Report | One report: the Sprint 1 report, updated (31/12) |
+
+**Still to be agreed:**
 
 | Point | Today in the code |
 |---|---|
 | Must a person be a member of the AMAP before applying with a farm? TP1 does not ask for it | Yes |
 | The new look departs from the TP1 mockups | Applied |
-| Who pays whom: the co-producer pays the farm (Pagamentos) or the AMAP (Contas)? The brief (US5) asks that payment through the AMAP is possible; ask the client whether direct payment stays | Both screens exist and contradict each other |
+| Who pays whom: the co-producer pays the farm (Pagamentos) or the AMAP (Contas)? The brief (US5) asks that payment through the AMAP is possible; João and Leonor (29/12): to the AMAP, with direct payment to the farm as the exception; the others still to confirm | Both screens exist and contradict each other |
 | US8 asks for KPIs useful to the producer and the manager: is what the producer sees today enough? | Indicadores is for managers only; a producer sees the quantities delivered, for planning |
-| `FarmApplication` is a new class | To add to the domain model |
+| A co-producer leaves in the middle of a period: what happens to what they subscribed and owe? | A manager records the leaving date; the person can no longer see or pay their subscriptions (T7, open decision 2) |
+| What does it mean to conclude a period? | Periods are only draft or open; nothing closes them |
 | Farm applications: documents, farm visit and waiting list (FR-08) | Not built |
 
 ## Prompt to give your AI

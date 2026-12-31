@@ -71,7 +71,15 @@ export interface PersonRoles {
   fairAdministrator: boolean;
   managedAmapIds: string[];
   coProducerAmapIds: string[];
+  formerCoProducerAmapIds: string[]; // left the AMAP: still sees and pays what they subscribed
   farms: { producerId: string; roles: FarmRole[] }[];
+}
+
+// T7 review: who added a manager (null: the account script) and whether they are the AMAP's official manager, the only
+// one who can remove the others.
+export interface AmapManagerLink {
+  addedById: string | null;
+  official: boolean;
 }
 
 // Storage port: PostgreSQL in production, memory in the tests.
@@ -81,7 +89,11 @@ export interface AccessRepository {
   findPersonByEmail(email: string): Promise<Person | undefined>;
   rolesOf(personId: string): Promise<PersonRoles>;
   setFairAdministrator(personId: string): Promise<void>;
-  addAmapManager(personId: string, amapId: string): Promise<void>; // idempotent
+  // idempotent; `link` says who added this manager and whether they are the official one (the first, named by FAIR)
+  addAmapManager(personId: string, amapId: string, link?: AmapManagerLink): Promise<void>;
+  listAmapManagerLinks(amapId: string): Promise<(AmapManagerLink & { personId: string })[]>;
+  setOfficialManager(personId: string, amapId: string): Promise<void>;
+  removeAmapManager(personId: string, amapId: string): Promise<void>;
   // Idempotent for a current member; a person who left becomes a member again from joinedOn (T7).
   addCoProducer(personId: string, amapId: string, joinedOn: CalendarDate): Promise<void>;
   // T7: the co-producers of one AMAP (current and past), with the person's name and email, by name.
@@ -117,6 +129,7 @@ export interface Actor {
   fairAdministrator: boolean;
   managedAmapIds: string[];
   coProducerAmapIds: string[];
+  formerCoProducerAmapIds: string[]; // left the AMAP: still sees and pays what they subscribed
   farms: { producerId: string; permissions: FarmPermission[] }[];
 }
 
@@ -126,6 +139,7 @@ export interface Me {
   fairAdministrator: boolean;
   managedAmaps: { id: string; name: string }[];
   coProducerOf: { id: string; name: string }[];
+  formerCoProducerOf: { id: string; name: string }[];
   farms: { producer: { id: string; name: string }; roles: string[]; permissions: FarmPermission[] }[];
 }
 
@@ -222,6 +236,7 @@ export class AccessService implements Authenticator {
       fairAdministrator: roles.fairAdministrator,
       managedAmapIds: roles.managedAmapIds,
       coProducerAmapIds: roles.coProducerAmapIds,
+      formerCoProducerAmapIds: roles.formerCoProducerAmapIds,
       farms: roles.farms.map((f) => ({ producerId: f.producerId, permissions: permissionsOf(f.roles) })),
     };
   }
@@ -365,7 +380,8 @@ export class AccessService implements Authenticator {
   async makeAmapManager(personId: string, amapId: string) {
     await this.requirePerson(personId);
     if (!(await this.periods.findAmap(amapId))) throw notFound('AMAP');
-    await this.repo.addAmapManager(personId, amapId);
+    const official = !(await this.repo.listAmapManagerLinks(amapId)).some((m) => m.official);
+    await this.repo.addAmapManager(personId, amapId, { addedById: null, official });
   }
 
   // joinedOn: today unless given (T7: the day the joining request is approved).
@@ -451,6 +467,7 @@ export class AccessService implements Authenticator {
       fairAdministrator: roles.fairAdministrator,
       managedAmaps: await Promise.all(roles.managedAmapIds.map(amap)),
       coProducerOf: await Promise.all(roles.coProducerAmapIds.map(amap)),
+      formerCoProducerOf: await Promise.all(roles.formerCoProducerAmapIds.map(amap)),
       farms: await Promise.all(
         roles.farms.map(async (f) => ({
           producer: { id: f.producerId, name: (await this.catalogue.findProducer(f.producerId))?.name ?? '' },

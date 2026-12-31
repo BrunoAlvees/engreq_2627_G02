@@ -4,6 +4,7 @@ import { Badge, Button, Card, SelectField, Table, TextField } from '../ui'
 import { addSupplier } from './addSupplier.ts'
 import { type AmapSupplier, api, type Producer, type SupplyStatus } from './api.ts'
 import { messages } from './messages.ts'
+import RejectModal from './RejectModal.tsx'
 
 // Proposal P6, finding F1 of the persona walkthrough (docs/tp2/PersonaTestSprint1EN.md): the AMAP Manager says
 // which farms supply the AMAP, whether each is active, and the farm's contact email used to notify it (US2).
@@ -21,6 +22,7 @@ export default function AmapProducers(props: {
   const [suppliers, setSuppliers] = useState<AmapSupplier[]>([])
   const [producers, setProducers] = useState<Producer[]>([])
   const [saved, setSaved] = useState('')
+  const [rejecting, setRejecting] = useState<Producer>()
 
   const load = useCallback(async () => {
     const [list, all] = await Promise.all([api.suppliers(amapId), api.producers()])
@@ -75,8 +77,8 @@ export default function AmapProducers(props: {
       {suppliers.length === 0 ? (
         <p className="periods-hint">{t('noSuppliers')}</p>
       ) : (
-        <Table columns={[t('colProducer'), t('colEmail'), t('colState'), '']}>
-          {suppliers.map(({ producer, status, application, peopleWithAccount }) => (
+        <Table stack columns={[t('colProducer'), t('colEmail'), t('colState'), '']}>
+          {suppliers.map(({ producer, status, application, peopleWithAccount, rejectionReason }) => (
             <tr key={producer.id}>
               <td>
                 <strong>{producer.name}</strong>
@@ -85,6 +87,7 @@ export default function AmapProducers(props: {
                     {application}
                   </p>
                 )}
+                {status === 'REJECTED' && rejectionReason && <p className="periods-hint">{t('rejectionWhy', { reason: rejectionReason })}</p>}
               </td>
               <td>
                 <form className="periods-inline" onSubmit={(e) => onEmail(e, producer.id)}>
@@ -113,7 +116,7 @@ export default function AmapProducers(props: {
                     <Button variant="link" onClick={() => act(producer.id, () => api.setSupplier(amapId, producer.id, 'ACTIVE'))}>
                       {t('approve')}
                     </Button>{' '}
-                    <Button variant="link" onClick={() => act(producer.id, () => api.removeSupplier(amapId, producer.id))}>
+                    <Button variant="link" onClick={() => setRejecting(producer)}>
                       {t('reject')}
                     </Button>
                   </>
@@ -121,6 +124,11 @@ export default function AmapProducers(props: {
                 {status === 'INVITED' && (
                   <Button variant="link" onClick={() => act(producer.id, () => api.removeSupplier(amapId, producer.id))}>
                     {t('withdrawInvite')}
+                  </Button>
+                )}
+                {status === 'REJECTED' && (
+                  <Button variant="link" onClick={() => act(producer.id, () => api.setSupplier(amapId, producer.id, 'INVITED'))}>
+                    {t('inviteAgain')}
                   </Button>
                 )}
                 {(status === 'ACTIVE' || status === 'INACTIVE') && (
@@ -157,6 +165,10 @@ export default function AmapProducers(props: {
           {saved === 'add' && <span className="periods-saved">{t('saved')}</span>}
         </form>
       )}
+      {rejecting && (
+        <RejectModal name={rejecting.name} onClose={() => setRejecting(undefined)}
+          onReject={(reason) => { setRejecting(undefined); void act(rejecting.id, () => api.rejectSupplier(amapId, rejecting.id, reason)) }} />
+      )}
     </Card>
   )
 }
@@ -166,5 +178,6 @@ function StatusBadge({ status }: { status: SupplyStatus }) {
   if (status === 'ACTIVE') return <Badge tone="success">{t('active')}</Badge>
   if (status === 'APPLIED') return <Badge tone="warning">{t('applied')}</Badge>
   if (status === 'INVITED') return <Badge tone="warning">{t('invited')}</Badge>
+  if (status === 'REJECTED') return <Badge tone="neutral">{t('rejected')}</Badge>
   return <Badge tone="neutral">{t('inactive')}</Badge>
 }

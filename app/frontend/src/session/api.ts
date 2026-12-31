@@ -7,6 +7,7 @@ export interface Me {
   fairAdministrator: boolean
   managedAmaps: { id: string; name: string }[]
   coProducerOf: { id: string; name: string }[]
+  formerCoProducerOf?: { id: string; name: string }[] // left: still sees and pays what they subscribed
   farms: { producer: { id: string; name: string }; roles: string[]; permissions: FarmPermission[] }[]
 }
 

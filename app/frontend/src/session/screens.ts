@@ -22,10 +22,15 @@ export function screensOf(me: Me): Screen[] {
   if (farmsWith(me, 'OFFER').length > 0) screens.push('offer', 'compositions')
   if (farmsWith(me, 'DELIVERIES').length > 0) screens.push('deliveries')
   if (farmsWith(me, 'MEMBERS').length > 0) screens.push('farmAmaps', 'farmPeople')
-  if (me.coProducerOf.length > 0) screens.push('coproducer')
+  if (me.coProducerOf.length > 0 || (me.formerCoProducerOf?.length ?? 0) > 0) screens.push('coproducer')
   screens.push('join', 'notifications')
   return screens
 }
+
+// Which menu items this person may open: the screens of their roles. Who left the AMAP keeps "my subscriptions" but
+// cannot subscribe any more (T7 review).
+export const canOpenPath = (me: Me, path: string): boolean =>
+  screensOf(me).includes(requested(path)) && !(path === '/coproducer' && me.coProducerOf.length === 0)
 
 export const PATHS: Record<Screen, string> = { home: '/', admin: '/admin', periods: '/periods', farms: '/farms', payments: '/payments', accounts: '/accounts', kpis: '/kpis', members: '/members', offer: '/offer', compositions: '/compositions', deliveries: '/deliveries', farmAmaps: '/farm-amaps', farmPeople: '/farm-people', catalogue: '/catalogue', coproducer: '/coproducer', join: '/join', notifications: '/notifications' }
 export const requested = (path: string): Screen =>

@@ -1,10 +1,10 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { useLanguage, useT } from '../i18n/language.ts'
+import { type Lang, useLanguage, useT } from '../i18n/language.ts'
 import NamePersonForm from '../members/NamePersonForm.tsx'
 import { type FarmPermission, farmsWith } from '../session/api.ts'
 import { useSession } from '../session/SessionContext.ts'
 import { ApiError } from '../shared/apiError.ts'
-import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField } from '../ui'
+import { AppShell, Badge, Button, Card, Modal, Notice, PageHeader, SelectField, Table, TextField, Toast } from '../ui'
 import { type FarmPerson, type FarmRole, farmApi, PERMISSIONS } from './api.ts'
 import { type Key, messages } from './messages.ts'
 import './farm.css'
@@ -12,6 +12,8 @@ import './farm.css'
 type Dialog = { kind: 'roles'; person: FarmPerson } | { kind: 'role'; role?: FarmRole } | { kind: 'remove'; person: FarmPerson }
 // The farm's management role: every permission, fixed (the backend answers 409 MANAGEMENT_ROLE_FIXED).
 const MANAGEMENT_ROLE = 'Gestão'
+// The farm wrote the names of its own roles; the management role comes with the platform, so its name is translated.
+const roleName = (name: string, lang: Lang) => (lang === 'en' && name === MANAGEMENT_ROLE ? 'Management' : name)
 
 // Task T7, for a farm's people with the MEMBERS permission (domain model D6): the farm's people with their roles and
 // permissions (AC15); adding a person by email with chosen roles (AC12); changing a person's roles or removing them
@@ -94,8 +96,6 @@ export default function FarmPeople() {
             {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </SelectField>
         )}
-        {error !== undefined && !dialog && <Notice tone="error">{errorText(error)}</Notice>}
-        {toast && <Notice>{toast}</Notice>}
 
         <Card title={t('peopleCard')}>
           <p className="farm-hint">{t('peopleHint')}</p>
@@ -104,7 +104,7 @@ export default function FarmPeople() {
               <tr key={p.id}>
                 <td>{p.person.name}</td>
                 <td>{p.person.email}</td>
-                <td>{p.roles.map((r) => r.name).join(', ')}</td>
+                <td>{p.roles.map((r) => roleName(r.name, lang)).join(', ')}</td>
                 <td>{permissionNames(p.permissions)}</td>
                 <td>
                   <div className="farm-actions">
@@ -133,7 +133,7 @@ export default function FarmPeople() {
           <Table columns={[t('roleName'), t('colPermissions'), t('colPeople'), '']} numeric={[2]}>
             {roles.map((r) => (
               <tr key={r.id}>
-                <td>{r.name}</td>
+                <td>{roleName(r.name, lang)}</td>
                 <td>{r.permissions.map((p) => <Badge key={p} tone="neutral">{t(`perm_${p}` as Key)}</Badge>)}</td>
                 <td>{r.people}</td>
                 <td>
@@ -219,6 +219,8 @@ export default function FarmPeople() {
           </form>
         </Modal>
       )}
+      {error !== undefined && !dialog ? <Toast tone="error" onClose={() => setError(undefined)}>{errorText(error)}</Toast>
+        : toast && <Toast onClose={() => setToast(undefined)}>{toast}</Toast>}
     </AppShell>
   )
 }
@@ -228,13 +230,14 @@ const checked = (form: HTMLFormElement, name: string) =>
   Array.from(form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]:checked`)).map((i) => i.value)
 
 function RoleChecks(props: { roles: FarmRole[]; legend: string; chosen?: string[] }) {
+  const { lang } = useLanguage()
   return (
     <fieldset className="farm-checks">
       <legend>{props.legend}</legend>
       {props.roles.map((r) => (
         <label key={r.id} className="farm-check">
           <input type="checkbox" name="roleIds" value={r.id} defaultChecked={props.chosen?.includes(r.id)} />
-          {r.name}
+          {roleName(r.name, lang)}
         </label>
       ))}
     </fieldset>

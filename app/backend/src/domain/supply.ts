@@ -1,5 +1,6 @@
 import type { CatalogueRepository } from './catalogue.js';
 import { invalid, notFound } from './errors.js';
+import { parseReason } from './rejection.js';
 import type { AMAP, SubscriptionPeriodRepository } from './subscriptionPeriod.js';
 import { DomainError, type Producer } from './types.js';
 
@@ -12,9 +13,10 @@ import { DomainError, type Producer } from './types.js';
 // - the farm applies (APPLIED), saying what it produces and how (Q-T7-9 provisional: a short text, no documents);
 //   a manager of the AMAP approves (ACTIVE) or rejects it;
 // - a manager invites the farm (INVITED); the farm accepts (ACTIVE) or declines.
-// Only then is the farm an active supplier. A rejected application or a declined (or withdrawn) invitation removes
-// the link, so the farm can apply or be invited again (provisional). Domain model proposal (Bruno owns the model).
-export const SUPPLY_STATUSES = ['APPLIED', 'INVITED', 'ACTIVE', 'INACTIVE'] as const;
+// Only then is the farm an active supplier. A rejected application is kept (REJECTED) with the reason and the date
+// (T7 review); the farm can apply or be invited again. A withdrawn application or a declined (or withdrawn)
+// invitation removes the link. Domain model proposal (Bruno owns the model).
+export const SUPPLY_STATUSES = ['APPLIED', 'INVITED', 'ACTIVE', 'INACTIVE', 'REJECTED'] as const;
 export type SupplyStatus = (typeof SUPPLY_STATUSES)[number];
 
 export interface Supply {
@@ -22,6 +24,8 @@ export interface Supply {
   amapId: string;
   status: SupplyStatus;
   application: string | null; // the farm's text when it applied
+  rejectionReason?: string | null;
+  rejectedAt?: Date | null;
 }
 
 // Storage port: PostgreSQL in production, memory in the tests.
@@ -38,6 +42,7 @@ export interface SupplyRepository {
 
 export interface SupplyInput {
   status?: unknown;
+  reason?: unknown; // why the AMAP rejects
   application?: unknown;
 }
 
@@ -50,12 +55,16 @@ export interface AmapSupplier {
   status: SupplyStatus;
   active: boolean;
   application: string | null;
+  rejectionReason: string | null;
+  rejectedAt: Date | null;
 }
 export interface SuppliedAmap {
   amap: AMAP;
   status: SupplyStatus;
   active: boolean;
   application: string | null;
+  rejectionReason: string | null;
+  rejectedAt: Date | null;
 }
 
 export const isActiveSupply = (s: Supply | undefined) => s?.status === 'ACTIVE';
@@ -67,6 +76,8 @@ const MAX_APPLICATION = 1000;
 const AMAP_CHANGES: [SupplyStatus | undefined, SupplyStatus][] = [
   [undefined, 'INVITED'],
   ['APPLIED', 'ACTIVE'],
+  ['APPLIED', 'REJECTED'],
+  ['REJECTED', 'INVITED'],
   ['ACTIVE', 'INACTIVE'],
   ['INACTIVE', 'ACTIVE'],
 ];
@@ -74,6 +85,7 @@ const AMAP_CHANGES: [SupplyStatus | undefined, SupplyStatus][] = [
 const FARM_CHANGES: [SupplyStatus | undefined, SupplyStatus][] = [
   [undefined, 'APPLIED'],
   ['APPLIED', 'APPLIED'],
+  ['REJECTED', 'APPLIED'],
   ['INVITED', 'ACTIVE'],
 ];
 
@@ -116,7 +128,7 @@ export class SupplyService {
       const producer = await this.catalogue.findProducer(s.producerId);
       if (!producer) continue;
       const peopleWithAccount = (await this.countPeople?.(producer.id)) ?? 0;
-      result.push({ producer, status: s.status, active: isActiveSupply(s), application: s.application, peopleWithAccount });
+      result.push({ producer, status: s.status, active: isActiveSupply(s), application: s.application, peopleWithAccount, ...rejection(s) });
     }
     return result.sort((a, b) => a.producer.name.localeCompare(b.producer.name));
   }
@@ -127,7 +139,7 @@ export class SupplyService {
     const result: SuppliedAmap[] = [];
     for (const s of await this.supplies.listByProducer(producerId)) {
       const amap = await this.periods.findAmap(s.amapId);
-      if (amap) result.push({ amap, status: s.status, active: isActiveSupply(s), application: s.application });
+      if (amap) result.push({ amap, status: s.status, active: isActiveSupply(s), application: s.application, ...rejection(s) });
     }
     return result.sort((a, b) => a.amap.name.localeCompare(b.amap.name));
   }
@@ -156,7 +168,8 @@ export class SupplyService {
       }
       application = text;
     }
-    const saved = await this.supplies.save({ producerId, amapId, status, application }, current?.status);
+    const rejected = status === 'REJECTED' ? { rejectionReason: parseReason(input.reason), rejectedAt: new Date() } : { rejectionReason: null, rejectedAt: null };
+    const saved = await this.supplies.save({ producerId, amapId, status, application, ...rejected }, current?.status);
     if (!saved) throw changeNotAllowed(); // the other side changed it at the same moment
     return { supply: view(saved.supply), created: saved.created };
   }
@@ -174,4 +187,5 @@ export class SupplyService {
   }
 }
 
+const rejection = (s: Supply) => ({ rejectionReason: s.rejectionReason ?? null, rejectedAt: s.rejectedAt ?? null });
 const view = (s: Supply): SupplyView => ({ ...s, active: isActiveSupply(s) });
