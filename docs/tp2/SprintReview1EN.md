@@ -109,6 +109,15 @@ payment was made. Real email sending was tested after the steps (see below).
 | 11 | Passed | Co-producers owe 107.00 € (Luisa, after 9.50 € paid) and 16.00 €; BioGoods receives 123.00 €, Serrinha settled. The missing eggs do not change the amounts (shared risk). |
 | 12 | Passed | K1 = 16.00 € (two baskets delivered on 12/01); K2 = 132.50 € / 2 = 66.25 €. PT/EN switch works. |
 
+**Second run, by hand (13/12, evening).** A group member then ran all 12 steps again by hand, in their own browser, on
+a new empty local database with the account emails of the published site (`admin@fair.pt`, `gestor@amap.pt`,
+`sofia@amap.pt`, `daniel@amap.pt`, `luisa@amap.pt`, plus `rui@amap.pt` as the second co-producer). Differences: the
+period kept 12 dates (29/06 removed while it was a draft), and step 2 was redone by script after F5 (a family and a
+type typed wrongly could not be corrected). Every step passed, F1 included (farms added with their email at once).
+Results: Luisa 108.50 € (BioGoods 99.00 € in 6 instalments of 16.50 €, first paid with the Stripe test card;
+Serrinha 9.50 € paid in cash); second co-producer 16.00 €; K1 = 16.00 €; K2 = (108.50 + 16.00) / 2 = 62.25 €; the
+PT/EN switch works.
+
 **Findings for the Sprint 2 backlog**
 - **F1 (defect, US2):** adding a farm with its contact email in one go is refused (step 4); **fixed on 13/12** after the
   review (the farm is linked first, then its email is saved; 2 new tests).
