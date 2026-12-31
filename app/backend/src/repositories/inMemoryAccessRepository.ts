@@ -1,4 +1,4 @@
-import type { AccessRepository, CoProducer, FarmMember, FarmRole, PasswordResetToken, Person, PersonRoles, Session } from '../domain/access.js';
+import type { AccessRepository, AmapManagerLink, CoProducer, FarmMember, FarmRole, PasswordResetToken, Person, PersonRoles, Session } from '../domain/access.js';
 import type { CalendarDate } from '../domain/calendarDate.js';
 import { DomainError } from '../domain/types.js';
 
@@ -6,7 +6,7 @@ import { DomainError } from '../domain/types.js';
 export class InMemoryAccessRepository implements AccessRepository {
   private people: Person[] = [];
   private admins = new Set<string>();
-  private managers: { personId: string; amapId: string }[] = [];
+  private managers: ({ personId: string; amapId: string } & AmapManagerLink)[] = [];
   private coProducers: CoProducer[] = [];
   private resetTokens = new Map<string, PasswordResetToken>();
   private roles: FarmRole[] = [];
@@ -31,6 +31,7 @@ export class InMemoryAccessRepository implements AccessRepository {
       fairAdministrator: this.admins.has(personId),
       managedAmapIds: this.managers.filter((m) => m.personId === personId).map((m) => m.amapId),
       coProducerAmapIds: this.coProducers.filter((c) => c.personId === personId && !c.leftOn).map((c) => c.amapId),
+      formerCoProducerAmapIds: this.coProducers.filter((c) => c.personId === personId && c.leftOn).map((c) => c.amapId),
       farms: this.members
         .filter((m) => m.personId === personId)
         .map((m) => ({
@@ -42,8 +43,17 @@ export class InMemoryAccessRepository implements AccessRepository {
   async setFairAdministrator(personId: string) {
     this.admins.add(personId);
   }
-  async addAmapManager(personId: string, amapId: string) {
-    if (!this.managers.some((m) => m.personId === personId && m.amapId === amapId)) this.managers.push({ personId, amapId });
+  async addAmapManager(personId: string, amapId: string, link: AmapManagerLink = { addedById: null, official: false }) {
+    if (!this.managers.some((m) => m.personId === personId && m.amapId === amapId)) this.managers.push({ personId, amapId, ...link });
+  }
+  async listAmapManagerLinks(amapId: string) {
+    return this.managers.filter((m) => m.amapId === amapId).map(({ personId, addedById, official }) => ({ personId, addedById, official }));
+  }
+  async setOfficialManager(personId: string, amapId: string) {
+    for (const m of this.managers) if (m.personId === personId && m.amapId === amapId) m.official = true;
+  }
+  async removeAmapManager(personId: string, amapId: string) {
+    this.managers = this.managers.filter((m) => !(m.personId === personId && m.amapId === amapId));
   }
   async addCoProducer(personId: string, amapId: string, joinedOn: CalendarDate) {
     const current = this.coProducers.find((c) => c.personId === personId && c.amapId === amapId);
@@ -57,6 +67,12 @@ export class InMemoryAccessRepository implements AccessRepository {
     if (!c) return undefined;
     const person = this.people.find((p) => p.id === personId);
     return { id: c.id, name: person?.name ?? '' };
+  }
+  // T7 review: also a co-producer who left, to see and pay what they subscribed.
+  async findMembership(personId: string, amapId: string) {
+    const c = this.coProducers.find((x) => x.personId === personId && x.amapId === amapId);
+    if (!c) return undefined;
+    return { id: c.id, name: this.people.find((p) => p.id === personId)?.name ?? '', left: c.leftOn !== null };
   }
   async listCoProducers(amapId: string) {
     return this.coProducers

@@ -24,6 +24,7 @@ export function farmApplicationRouter(
       mainProducts: a.mainProducts,
       farmingMethod: a.farmingMethod,
       status: a.status,
+      rejectionReason: a.rejectionReason,
       requestedAt: a.requestedAt.toISOString(),
     };
   };
@@ -37,7 +38,7 @@ export function farmApplicationRouter(
     res.json(await Promise.all((await service.pendingOf(req.params.amapId)).map(view))),
   );
   router.patch('/amaps/:amapId/farm-applications/:applicationId', async (req, res) => {
-    const decided = await service.decide(req.params.amapId, req.params.applicationId, req.body?.status);
+    const decided = await service.decide(req.params.amapId, req.params.applicationId, req.body?.status, req.body?.reason);
     await events.farmApplicationDecided(decided);
     res.json(await view(decided));
   });

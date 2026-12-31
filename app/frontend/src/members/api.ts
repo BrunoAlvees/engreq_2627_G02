@@ -30,6 +30,7 @@ export interface FarmApplication {
   farmingMethod: FarmingMethod
   status: JoiningRequestStatus
   requestedAt: string
+  rejectionReason?: string | null
 }
 export interface CoProducer {
   id: string
@@ -57,6 +58,9 @@ export interface AMAP {
 }
 
 // The day of a moment (ISO 8601 with time) in Portugal, as dd/mm/yyyy (NFR-14): 23:30 UTC in summer is the next day.
+// T7 review: who may be removed by the person asking (the official manager, those they added).
+export type Manager = PersonRef & { official: boolean; canRemove: boolean }
+
 export const lisbonDay = (iso: string) =>
   new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
 
@@ -80,8 +84,8 @@ export const membersApi = {
     call<FarmApplication>('POST', `/amaps/${amapId}/farm-applications`, farm),
   myFarmApplications: () => call<FarmApplication[]>('GET', '/me/farm-applications'),
   farmApplications: (amapId: string) => call<FarmApplication[]>('GET', `/amaps/${amapId}/farm-applications`),
-  decideFarm: (amapId: string, id: string, status: 'APPROVED' | 'REJECTED') =>
-    call<FarmApplication>('PATCH', `/amaps/${amapId}/farm-applications/${id}`, { status }),
+  decideFarm: (amapId: string, id: string, status: 'APPROVED' | 'REJECTED', reason?: string) =>
+    call<FarmApplication>('PATCH', `/amaps/${amapId}/farm-applications/${id}`, { status, reason }),
   myRequests: () => call<JoiningRequest[]>('GET', '/me/joining-requests'),
   // AC3, AC4, AC7: the managers' side
   pendingRequests: (amapId: string) => call<JoiningRequest[]>('GET', `/amaps/${amapId}/joining-requests?status=PENDING`),
@@ -91,7 +95,8 @@ export const membersApi = {
   recordLeaving: (amapId: string, id: string, leftOn: string) =>
     call<CoProducer>('PATCH', `/amaps/${amapId}/co-producers/${id}`, { leftOn }),
   // AC10, AC12: the AMAP's managers (FAIR names the first one, a manager names others)
-  managers: (amapId: string) => call<PersonRef[]>('GET', `/amaps/${amapId}/managers`),
+  managers: (amapId: string) => call<Manager[]>('GET', `/amaps/${amapId}/managers`),
+  removeManager: (amapId: string, personId: string) => call<void>('DELETE', `/amaps/${amapId}/managers/${personId}`),
   addManager: (amapId: string, person: { name: string; email: string }) =>
     call<Named>('POST', `/amaps/${amapId}/managers`, person),
 }

@@ -96,6 +96,12 @@ const pt = {
   err_INVALID_FIELD: 'O nome não é válido.',
   err_ALREADY_MANAGER: 'Esta pessoa já é gestora desta AMAP.',
   err_FORBIDDEN: 'Não tem permissão para fazer isto.',
+  officialManager: 'Gestor oficial',
+  removeManager: 'Despromover',
+  removedManagerToast: '{name} deixou de ser gestor desta AMAP.',
+  rejectionWhy: 'Motivo: {reason}',
+  err_NOT_OFFICIAL_MANAGER: 'Só o gestor oficial pode despromover gestores.',
+  err_NOT_ADDED_BY_YOU: 'Só pode despromover os gestores que adicionou.',
   err_UNKNOWN: 'Não foi possível concluir. Tente novamente.',
 }
 
@@ -193,6 +199,12 @@ const en: Record<Key, string> = {
   err_INVALID_FIELD: 'The name is not valid.',
   err_ALREADY_MANAGER: 'This person already manages this AMAP.',
   err_FORBIDDEN: 'You are not allowed to do this.',
+  officialManager: 'Official manager',
+  removeManager: 'Remove as manager',
+  removedManagerToast: '{name} no longer manages this AMAP.',
+  rejectionWhy: 'Reason: {reason}',
+  err_NOT_OFFICIAL_MANAGER: 'Only the official manager can remove managers.',
+  err_NOT_ADDED_BY_YOU: 'You can only remove the managers you added.',
   err_UNKNOWN: 'Could not finish. Try again.',
 }
 

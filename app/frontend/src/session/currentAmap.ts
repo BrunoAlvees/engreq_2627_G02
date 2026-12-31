@@ -14,7 +14,7 @@ export interface AmapRef {
 // Every AMAP the person belongs to, once each, by name.
 export function amapsOf(me: Me): AmapRef[] {
   const all = new Map<string, AmapRef>()
-  for (const a of [...me.managedAmaps, ...me.coProducerOf]) all.set(a.id, a)
+  for (const a of [...me.managedAmaps, ...me.coProducerOf, ...(me.formerCoProducerOf ?? [])]) all.set(a.id, a)
   return [...all.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
@@ -31,6 +31,7 @@ export function scopedTo(me: Me, amap: AmapRef | undefined): Me {
     ...me,
     managedAmaps: me.managedAmaps.filter((a) => a.id === amap.id),
     coProducerOf: me.coProducerOf.filter((a) => a.id === amap.id),
+    formerCoProducerOf: me.formerCoProducerOf?.filter((a) => a.id === amap.id),
   }
 }
 

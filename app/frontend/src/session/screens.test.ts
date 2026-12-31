@@ -80,3 +80,12 @@ describe('home and catalogue addresses', () => {
     expect(whatToShow(sofia, '/catalogue', '', null).screen).toBe('catalogue')
   })
 })
+
+describe('T7 review: a co-producer who left the AMAP', () => {
+  it('still reaches their subscriptions, and nothing else of that AMAP', () => {
+    const shown = whatToShow(person({ formerCoProducerOf: [porto] }), '/coproducer/mine', '', null)
+    expect(shown.screen).toBe('coproducer')
+    expect(shown.amap).toEqual(porto)
+    expect(whatToShow(person({ formerCoProducerOf: [porto] }), '/members', '', null).screen).not.toBe('members')
+  })
+})

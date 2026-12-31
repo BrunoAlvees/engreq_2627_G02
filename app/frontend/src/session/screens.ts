@@ -22,7 +22,7 @@ export function screensOf(me: Me): Screen[] {
   if (farmsWith(me, 'OFFER').length > 0) screens.push('offer', 'compositions')
   if (farmsWith(me, 'DELIVERIES').length > 0) screens.push('deliveries')
   if (farmsWith(me, 'MEMBERS').length > 0) screens.push('farmAmaps', 'farmPeople')
-  if (me.coProducerOf.length > 0) screens.push('coproducer')
+  if (me.coProducerOf.length > 0 || (me.formerCoProducerOf?.length ?? 0) > 0) screens.push('coproducer')
   screens.push('join', 'notifications')
   return screens
 }

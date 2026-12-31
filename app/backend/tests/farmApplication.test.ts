@@ -46,7 +46,11 @@ async function setup() {
   const leonor = await signedIn('Leonor', 'leonor@example.org');
   await access.makeCoProducer(leonor.id, 'porto');
   const stranger = await signedIn('Rita', 'rita@example.org'); // not a member of the AMAP
-  return { app, sent, manager: manager.agent, leonor: leonor.agent, stranger: stranger.agent };
+  const leonorLeaves = async () => {
+    const [c] = await access.coProducersOf('porto');
+    await access.recordLeaving('porto', c.id, { leftOn: c.joinedOn.toString() });
+  };
+  return { app, sent, leonorLeaves, manager: manager.agent, leonor: leonor.agent, stranger: stranger.agent };
 }
 const farm = { name: 'Quinta do Vale', region: 'PORTO', mainProducts: 'Legumes da época', farmingMethod: 'ORGANIC' };
 const apply = '/api/amaps/porto/farm-applications';
@@ -92,15 +96,25 @@ describe('FR-08: a new farm applies to an AMAP', () => {
     expect((await leonor.get(`/api/producers/${mine.producer.id}/amaps`)).body[0]).toMatchObject({ status: 'ACTIVE', application: 'Legumes da época (modo de produção: biológico)' });
     expect(sent.at(-1)).toMatchObject({ to: 'leonor@example.org', event: 'JOINING_DECIDED' });
     expect(sent.at(-1)!.text).toContain('foi aprovada');
-    expect((await manager.patch(`${apply}/${body.id}`).send({ status: 'REJECTED' })).body.error.code).toBe('ALREADY_DECIDED');
+    expect((await manager.patch(`${apply}/${body.id}`).send({ status: 'REJECTED', reason: 'x' })).body.error.code).toBe('ALREADY_DECIDED');
   });
 
   it('a refusal registers nothing and is told', async () => {
     const { sent, leonor, manager } = await setup();
     const { body } = await leonor.post(apply).send(farm).expect(201);
-    await manager.patch(`${apply}/${body.id}`).send({ status: 'REJECTED' }).expect(200);
+    expect((await manager.patch(`${apply}/${body.id}`).send({ status: 'REJECTED' }).expect(422)).body.error.code).toBe('REASON_REQUIRED');
+    await manager.patch(`${apply}/${body.id}`).send({ status: 'REJECTED', reason: 'Fora da região' }).expect(200);
     expect((await leonor.get('/api/me')).body.farms).toEqual([]);
-    expect((await leonor.get('/api/me/farm-applications')).body[0].status).toBe('REJECTED');
-    expect(sent.at(-1)!.text).toContain('foi recusada');
+    expect((await leonor.get('/api/me/farm-applications')).body[0]).toMatchObject({ status: 'REJECTED', rejectionReason: 'Fora da região' });
+    expect(sent.at(-1)!.text).toContain('foi recusada. Motivo: Fora da região');
+  });
+
+  it('cannot be approved if the applicant has left the AMAP meanwhile; it can be rejected (T7 review)', async () => {
+    const { leonor, manager, leonorLeaves } = await setup();
+    const { body } = await leonor.post(apply).send(farm).expect(201);
+    await leonorLeaves();
+    expect((await manager.patch(`${apply}/${body.id}`).send({ status: 'APPROVED' }).expect(409)).body.error.code).toBe('APPLICANT_LEFT');
+    expect((await manager.get('/api/producers')).body).toEqual([]);
+    await manager.patch(`${apply}/${body.id}`).send({ status: 'REJECTED', reason: 'Saiu da AMAP' }).expect(200);
   });
 });

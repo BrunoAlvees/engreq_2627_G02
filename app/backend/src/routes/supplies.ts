@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import { can } from '../access/policy.js';
 import type { SupplyService } from '../domain/supply.js';
+import { DomainError } from '../domain/types.js';
 import type { NotificationEvents } from '../notifications/notificationEvents.js';
 
 // Proposal P6: which producers supply which AMAP. Task T7 (FR-08): each side has its own address for the same link,
@@ -16,18 +18,24 @@ export function supplyRouter(service: SupplyService, events: NotificationEvents)
     const applied = await isApplication(producerId, amapId).catch(() => false); // unknown farm: the service answers 404
     const { supply, created } = await service.changeByAmap(amapId, producerId, req.body ?? {});
     if (applied && supply.status === 'ACTIVE') await events.farmDecided(amapId, producerId, true);
+    if (applied && supply.status === 'REJECTED') await events.farmDecided(amapId, producerId, false, supply.rejectionReason ?? undefined);
     res.status(created ? 201 : 200).json(supply);
   });
-  // Reject an application or withdraw an invitation.
+  // Withdraw an invitation. An application is rejected with PUT { status: 'REJECTED', reason } (T7 review).
   router.delete('/amaps/:amapId/producers/:producerId', async (req, res) => {
     const { amapId, producerId } = req.params;
     const applied = await isApplication(producerId, amapId).catch(() => false);
+    if (applied) throw new DomainError(409, 'REASON_REQUIRED', 'reject an application with the reason');
     await service.removePending(amapId, producerId);
-    if (applied) await events.farmDecided(amapId, producerId, false);
     res.status(204).end();
   });
   // The producers of one AMAP, with the status of each link (and the text of an application).
-  router.get('/amaps/:amapId/producers', async (req, res) => res.json(await service.suppliersOf(req.params.amapId)));
+  // Rejections (and their reasons) are only for the AMAP's managers and, below, for the farm.
+  router.get('/amaps/:amapId/producers', async (req, res) => {
+    const all = await service.suppliersOf(req.params.amapId);
+    const manages = !!req.actor && can.manage(req.actor, req.params.amapId);
+    res.json(manages ? all : all.filter((s) => s.status !== 'REJECTED').map((s) => ({ ...s, rejectionReason: null, rejectedAt: null })));
+  });
 
   // The farm's side: apply to an AMAP (201) or accept its invitation (200); decline it or withdraw the application.
   router.put('/producers/:producerId/amaps/:amapId', async (req, res) => {
@@ -39,7 +47,11 @@ export function supplyRouter(service: SupplyService, events: NotificationEvents)
     res.status(204).end();
   });
   // The AMAPs one producer is linked to.
-  router.get('/producers/:producerId/amaps', async (req, res) => res.json(await service.amapsOf(req.params.producerId)));
+  router.get('/producers/:producerId/amaps', async (req, res) => {
+    const all = await service.amapsOf(req.params.producerId);
+    const ofFarm = !!req.actor && can.farm(req.actor, req.params.producerId, 'MEMBERS');
+    res.json(ofFarm ? all : all.filter((s) => s.status !== 'REJECTED').map((s) => ({ ...s, rejectionReason: null, rejectedAt: null })));
+  });
 
   return router;
 }

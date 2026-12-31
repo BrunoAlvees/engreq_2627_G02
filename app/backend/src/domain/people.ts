@@ -9,6 +9,7 @@ import { DomainError } from './types.js';
 // in a farm, with which FarmRoles. The access rules (src/access/policy.ts) say who may call each method:
 // - the FAIR administrator names the first manager of an AMAP (AC10) and the first person of a farm (AC11);
 // - a manager of an AMAP names other managers of it (AC12);
+// - the official manager (the first one, named by FAIR) removes the managers they added (T7 review);
 // - a farm's person with the MEMBERS permission adds people to the farm (AC12), sees them and their roles (AC15),
 //   defines the farm's roles (AC16), and changes or removes its people (AC17).
 // A person named by email who has no account gets one, with a link to choose the password (AccessService).
@@ -43,22 +44,48 @@ export class PeopleService {
 
   // ---- AMAP managers (AC10, AC12) ----
 
-  async managersOf(amapId: string): Promise<PersonRef[]> {
+  // `actorId`: who is asking, to say which managers they may remove.
+  async managersOf(amapId: string, actorId?: string): Promise<(PersonRef & { official: boolean; canRemove: boolean })[]> {
     await this.requireAmap(amapId);
-    return (await this.repo.listAmapManagers(amapId)).map(ref);
+    const links = new Map((await this.repo.listAmapManagerLinks(amapId)).map((l) => [l.personId, l]));
+    const actorIsOfficial = !!(actorId && links.get(actorId)?.official);
+    return (await this.repo.listAmapManagers(amapId)).map((p) => ({
+      ...ref(p),
+      official: links.get(p.id)?.official ?? false,
+      canRemove: actorIsOfficial && p.id !== actorId && links.get(p.id)?.addedById === actorId,
+    }));
+  }
+
+  async removeManager(amapId: string, personId: string, actorId: string): Promise<void> {
+    await this.requireAmap(amapId);
+    const links = await this.repo.listAmapManagerLinks(amapId);
+    if (!links.find((l) => l.personId === actorId)?.official) {
+      throw new DomainError(403, 'NOT_OFFICIAL_MANAGER', 'only the official manager can remove managers');
+    }
+    const target = links.find((l) => l.personId === personId);
+    if (!target) throw notFound('AMAPManager');
+    if (personId === actorId || target.addedById !== actorId) {
+      throw new DomainError(403, 'NOT_ADDED_BY_YOU', 'you can only remove the managers you added');
+    }
+    await this.repo.removeAmapManager(personId, amapId);
   }
 
   // Names a manager of the AMAP by email (the first one by FAIR, AC10; another one by a manager, AC12).
-  async addManager(amapId: string, input: { name?: unknown; email?: unknown }) {
+  async addManager(amapId: string, input: { name?: unknown; email?: unknown }, actor: { personId: string; fairAdministrator: boolean }) {
     const amap = await this.requireAmap(amapId);
     const { person, invited, sendInvitation } = await this.access.personToName(input, {
       pt: `gestor(a) da ${amap.name}`,
       en: `manager of ${amap.name}`,
     });
-    if ((await this.repo.listAmapManagers(amapId)).some((p) => p.id === person.id)) {
-      throw new DomainError(409, 'ALREADY_MANAGER', 'this person already manages this AMAP');
+    const links = await this.repo.listAmapManagerLinks(amapId);
+    // the first manager FAIR names becomes the official one (also one who already manages an AMAP without it)
+    const official = actor.fairAdministrator && !links.some((l) => l.official);
+    if (links.some((l) => l.personId === person.id)) {
+      if (!official) throw new DomainError(409, 'ALREADY_MANAGER', 'this person already manages this AMAP');
+      await this.repo.setOfficialManager(person.id, amapId);
+    } else {
+      await this.repo.addAmapManager(person.id, amapId, { addedById: actor.personId, official });
     }
-    await this.repo.addAmapManager(person.id, amapId);
     await sendInvitation();
     return { person: ref(person), invited };
   }

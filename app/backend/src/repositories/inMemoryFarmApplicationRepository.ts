@@ -17,10 +17,10 @@ export class InMemoryFarmApplicationRepository implements FarmApplicationReposit
   async listByPerson(personId: string) {
     return this.all.filter((a) => a.personId === personId).map((a) => ({ ...a })).reverse();
   }
-  async decide(id: string, status: 'APPROVED' | 'REJECTED', at: Date) {
+  async decide(id: string, status: 'APPROVED' | 'REJECTED', at: Date, rejectionReason: string | null) {
     const found = this.all.find((a) => a.id === id && a.status === 'PENDING');
     if (!found) return false;
-    Object.assign(found, { status, decidedAt: at });
+    Object.assign(found, { status, decidedAt: at, rejectionReason });
     return true;
   }
 }

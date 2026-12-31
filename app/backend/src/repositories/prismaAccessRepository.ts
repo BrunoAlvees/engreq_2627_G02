@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { AccessRepository, CoProducer, FarmMember, FarmRole, PasswordResetToken, Person, PersonRoles, Session } from '../domain/access.js';
+import type { AccessRepository, AmapManagerLink, CoProducer, FarmMember, FarmRole, PasswordResetToken, Person, PersonRoles, Session } from '../domain/access.js';
 import { CalendarDate } from '../domain/calendarDate.js';
 import { DomainError } from '../domain/types.js';
 
@@ -28,25 +28,36 @@ export class PrismaAccessRepository implements AccessRepository {
     const [admin, managers, coProducers, members] = await Promise.all([
       this.db.fAIRAdministrator.findUnique({ where: { personId } }),
       this.db.aMAPManager.findMany({ where: { personId } }),
-      this.db.coProducer.findMany({ where: { personId, leftOn: null } }), // T7: a co-producer who left is no longer one
+      this.db.coProducer.findMany({ where: { personId } }), // T7: one who left is kept apart (former)
       this.db.farmMember.findMany({ where: { personId }, include: { roles: true } }),
     ]);
     return {
       fairAdministrator: admin !== null,
       managedAmapIds: managers.map((m) => m.amapId),
-      coProducerAmapIds: coProducers.map((c) => c.amapId),
+      coProducerAmapIds: coProducers.filter((c) => !c.leftOn).map((c) => c.amapId),
+      formerCoProducerAmapIds: coProducers.filter((c) => c.leftOn).map((c) => c.amapId),
       farms: members.map((m) => ({ producerId: m.producerId, roles: m.roles })),
     };
   }
   async setFairAdministrator(personId: string) {
     await this.db.fAIRAdministrator.upsert({ where: { personId }, create: { personId }, update: {} });
   }
-  async addAmapManager(personId: string, amapId: string) {
+  async addAmapManager(personId: string, amapId: string, link: AmapManagerLink = { addedById: null, official: false }) {
     await this.db.aMAPManager.upsert({
       where: { personId_amapId: { personId, amapId } },
-      create: { id: randomUUID(), personId, amapId },
+      create: { id: randomUUID(), personId, amapId, ...link },
       update: {},
     });
+  }
+  async listAmapManagerLinks(amapId: string) {
+    const rows = await this.db.aMAPManager.findMany({ where: { amapId } });
+    return rows.map(({ personId, addedById, official }) => ({ personId, addedById, official }));
+  }
+  async setOfficialManager(personId: string, amapId: string) {
+    await this.db.aMAPManager.updateMany({ where: { personId, amapId }, data: { official: true } });
+  }
+  async removeAmapManager(personId: string, amapId: string) {
+    await this.db.aMAPManager.deleteMany({ where: { personId, amapId } });
   }
   async addCoProducer(personId: string, amapId: string, joinedOn: CalendarDate) {
     const where = { personId_amapId: { personId, amapId } };
@@ -64,6 +75,11 @@ export class PrismaAccessRepository implements AccessRepository {
   async findCoProducer(personId: string, amapId: string) {
     const c = await this.db.coProducer.findUnique({ where: { personId_amapId: { personId, amapId } }, include: { person: true } });
     return c && !c.leftOn ? { id: c.id, name: c.person.name } : undefined;
+  }
+  // T7 review: also a co-producer who left, to see and pay what they subscribed.
+  async findMembership(personId: string, amapId: string) {
+    const c = await this.db.coProducer.findUnique({ where: { personId_amapId: { personId, amapId } }, include: { person: true } });
+    return c ? { id: c.id, name: c.person.name, left: c.leftOn !== null } : undefined;
   }
   async listCoProducers(amapId: string) {
     const rows = await this.db.coProducer.findMany({ where: { amapId }, include: { person: true }, orderBy: { person: { name: 'asc' } } });

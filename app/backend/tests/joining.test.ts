@@ -247,6 +247,8 @@ describe('T7 AC7: a co-producer leaves the AMAP', () => {
     expect(await accessRepository.findCoProducer(ritaId, porto)).toBeUndefined();
     expect(await accessRepository.findCoProducer(ritaId, braga)).toEqual(expect.objectContaining({ name: 'Rita Sousa' }));
     expect((await rita.get('/api/me')).body.coProducerOf).toEqual([{ id: braga, name: 'AMAP Braga' }]);
+    // T7 review: the membership of Porto is still found, marked as left, to see and pay; changes need it active
+    expect(await accessRepository.findMembership(ritaId, porto)).toMatchObject({ left: true });
   });
 
   it('a person who left may ask to join again; on approval they are a member again', async () => {

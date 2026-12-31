@@ -201,13 +201,13 @@ export class NotificationEvents {
         '',
         approved
           ? `A candidatura foi aprovada: a quinta ${a.farmName} já fornece a ${amapName}. Já pode criar o catálogo e a oferta.`
-          : `A candidatura da quinta ${a.farmName} à ${amapName} foi recusada. Para saber mais, contacte a gestão da AMAP.`,
+          : `A candidatura da quinta ${a.farmName} à ${amapName} foi recusada. Motivo: ${a.rejectionReason}`,
       ], approved ? '/' : '/join');
     });
   }
 
   // FR-08: the farm is told whether its application was approved.
-  async farmDecided(amapId: string, producerId: string, approved: boolean): Promise<void> {
+  async farmDecided(amapId: string, producerId: string, approved: boolean, reason?: string): Promise<void> {
     await this.quietly(async () => {
       const amapName = (await this.periods.findAmap(amapId))?.name ?? '';
       const farm = await this.farmName(producerId);
@@ -217,7 +217,7 @@ export class NotificationEvents {
         '',
         approved
           ? `A candidatura foi aprovada: a quinta já fornece a ${amapName} e pode fazer a oferta nos períodos abertos.`
-          : `A candidatura à ${amapName} foi recusada. Para saber mais, contacte a gestão da AMAP.`,
+          : `A candidatura à ${amapName} foi recusada. Motivo: ${reason}`,
       ], approved ? '/' : '/farm-amaps');
     });
   }

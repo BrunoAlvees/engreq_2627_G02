@@ -86,7 +86,8 @@ describe('T7 AC10: FAIR names the first manager of an AMAP by email', () => {
     expect(res.status).toBe(201);
     expect(res.body).toEqual({ person: { id: expect.any(String), name: 'Ana Gestora', email: 'ana@example.org' }, invited: false });
     expect(sent).toHaveLength(0);
-    expect((await fair.get(`/api/amaps/${porto}/managers`)).body).toEqual([res.body.person]);
+    // the first one FAIR names is the official manager (T7 review)
+    expect((await fair.get(`/api/amaps/${porto}/managers`)).body).toEqual([{ ...res.body.person, official: true, canRemove: false }]);
     const ana = await signIn('ana@example.org');
     expect((await ana.get('/api/me')).body.managedAmaps).toEqual([{ id: porto, name: 'AMAP Porto' }]);
   });
@@ -326,21 +327,33 @@ describe('T7 AC13, AC14: a farm applies to an AMAP or is invited; it supplies on
   it('AC13: the farm applies saying what it produces and how; the manager sees it and approves: the farm is active', async () => {
     const applied = await sofia.put(`/api/producers/${bioGoods}/amaps/${porto}`).send({ status: 'APPLIED', application: ' Legumes biológicos, sem estufa. ' });
     expect(applied.status).toBe(201);
-    expect(applied.body).toEqual({ producerId: bioGoods, amapId: porto, status: 'APPLIED', active: false, application: 'Legumes biológicos, sem estufa.' });
+    expect(applied.body).toEqual({ producerId: bioGoods, amapId: porto, status: 'APPLIED', active: false, application: 'Legumes biológicos, sem estufa.', rejectionReason: null, rejectedAt: null });
     expect(await status(porto, bioGoods)).toMatchObject({ status: 'APPLIED', active: false, application: 'Legumes biológicos, sem estufa.' });
     const approved = await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({ status: 'ACTIVE' });
     expect(approved.status).toBe(200);
     expect(approved.body).toMatchObject({ status: 'ACTIVE', active: true });
     expect((await sofia.get(`/api/producers/${bioGoods}/amaps`)).body).toEqual([
-      { amap: { id: porto, name: 'AMAP Porto' }, status: 'ACTIVE', active: true, application: 'Legumes biológicos, sem estufa.' },
+      { amap: { id: porto, name: 'AMAP Porto' }, status: 'ACTIVE', active: true, application: 'Legumes biológicos, sem estufa.', rejectionReason: null, rejectedAt: null },
     ]);
   });
 
-  it('AC13: the manager rejects the application: the link is removed and the farm may apply again', async () => {
+  it('AC13: a rejection needs the reason and is kept; the farm sees it and may apply again (T7 review)', async () => {
     await sofia.put(`/api/producers/${bioGoods}/amaps/${porto}`).send({ status: 'APPLIED', application: 'Fruta' });
-    expect((await manager.delete(`/api/amaps/${porto}/producers/${bioGoods}`)).status).toBe(204);
-    expect(await status(porto, bioGoods)).toBeUndefined();
-    expect((await sofia.put(`/api/producers/${bioGoods}/amaps/${porto}`).send({ status: 'APPLIED', application: 'Fruta' })).status).toBe(201);
+    const silent = await manager.delete(`/api/amaps/${porto}/producers/${bioGoods}`);
+    expect([silent.status, silent.body.error.code]).toEqual([409, 'REASON_REQUIRED']);
+    const noReason = await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({ status: 'REJECTED', reason: ' ' });
+    expect([noReason.status, noReason.body.error.code]).toEqual([422, 'REASON_REQUIRED']);
+    expect((await sofia.put(`/api/producers/${bioGoods}/amaps/${porto}`).send({ status: 'REJECTED', reason: 'x' })).status).toBe(409);
+    expect((await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({ status: 'REJECTED', reason: ' Já temos fruta. ' })).status).toBe(200);
+    expect(await status(porto, bioGoods)).toMatchObject({ status: 'REJECTED', active: false, rejectionReason: 'Já temos fruta.', rejectedAt: expect.any(String) });
+    expect((await sofia.get(`/api/producers/${bioGoods}/amaps`)).body[0]).toMatchObject({ status: 'REJECTED', rejectionReason: 'Já temos fruta.' });
+    // nobody else sees the rejection
+    await person('Rita', 'rita@example.org');
+    const rita = await signIn('rita@example.org');
+    expect((await rita.get(`/api/amaps/${porto}/producers`)).body).toEqual([]);
+    expect((await rita.get(`/api/producers/${bioGoods}/amaps`)).body).toEqual([]);
+    const again = await sofia.put(`/api/producers/${bioGoods}/amaps/${porto}`).send({ status: 'APPLIED', application: 'Fruta biológica' });
+    expect(again.body).toMatchObject({ status: 'APPLIED', rejectionReason: null });
   });
 
   it('AC13: the application needs its text (422); the farm cannot make itself active (409) nor apply for another farm (403)', async () => {
@@ -367,7 +380,7 @@ describe('T7 AC13, AC14: a farm applies to an AMAP or is invited; it supplies on
     const asManagerActive = await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({ status: 'ACTIVE' });
     expect(asManagerActive.status).toBe(409); // only the farm accepts an invitation
     expect((await sofia.get(`/api/producers/${bioGoods}/amaps`)).body).toEqual([
-      { amap: { id: porto, name: 'AMAP Porto' }, status: 'INVITED', active: false, application: null },
+      { amap: { id: porto, name: 'AMAP Porto' }, status: 'INVITED', active: false, application: null, rejectionReason: null, rejectedAt: null },
     ]);
     // not active yet: it cannot make an offer in Porto's periods (US3)
     const period = await periods.createPeriod(porto, { start: '2027-01-01', end: '2027-06-30' });
@@ -419,5 +432,43 @@ describe('T7 AC13, AC14: a farm applies to an AMAP or is invited; it supplies on
     expect(removeActive.status).toBe(409);
     expect(removeActive.body.error.code).toBe('SUPPLY_NOT_PENDING');
     expect((await manager.put(`/api/amaps/${porto}/producers/${bioGoods}`).send({ status: 'INACTIVE' })).body.status).toBe('INACTIVE');
+  });
+});
+
+describe('T7 review: the official manager removes the managers they added', () => {
+  const managers = async (agent: ReturnType<typeof request.agent>) =>
+    (await agent.get(`/api/amaps/${porto}/managers`)).body as { id: string; name: string; official: boolean; canRemove: boolean }[];
+
+  it('removes one they added, who loses the access at once; not one added by FAIR, nor themselves', async () => {
+    const fair = await signIn('fair@example.org');
+    const official = await person('Oficial', 'oficial@example.org');
+    await person('Outra FAIR', 'outra@example.org');
+    await person('Paulo', 'paulo@example.org');
+    await fair.post(`/api/amaps/${porto}/managers`).send({ email: 'oficial@example.org' });
+    await fair.post(`/api/amaps/${porto}/managers`).send({ email: 'outra@example.org' });
+    const boss = await signIn('oficial@example.org');
+    const paulo = (await boss.post(`/api/amaps/${porto}/managers`).send({ email: 'paulo@example.org' })).body.person.id as string;
+
+    const list = await managers(boss);
+    expect(list.map((m) => [m.name, m.official, m.canRemove])).toEqual([['Oficial', true, false], ['Outra FAIR', false, false], ['Paulo', false, true]]);
+    const other = list.find((m) => m.name === 'Outra FAIR')!.id;
+    expect((await boss.delete(`/api/amaps/${porto}/managers/${other}`)).body.error.code).toBe('NOT_ADDED_BY_YOU');
+    expect((await boss.delete(`/api/amaps/${porto}/managers/${official}`)).body.error.code).toBe('NOT_ADDED_BY_YOU');
+
+    const pauloSession = await signIn('paulo@example.org');
+    expect((await pauloSession.delete(`/api/amaps/${porto}/managers/${official}`)).body.error.code).toBe('NOT_OFFICIAL_MANAGER');
+    expect((await boss.delete(`/api/amaps/${porto}/managers/${paulo}`)).status).toBe(204);
+    expect((await pauloSession.get('/api/me')).body.managedAmaps).toEqual([]);
+    expect((await pauloSession.get(`/api/amaps/${porto}/managers`)).status).toBe(403);
+    expect((await boss.delete(`/api/amaps/${porto}/managers/${paulo}`)).status).toBe(404);
+  });
+
+  it('FAIR makes a manager the official one when the AMAP has none', async () => {
+    const ana = await person('Ana', 'ana@example.org');
+    await accessRepository.addAmapManager(ana, porto); // as data from before the rule
+    const fair = await signIn('fair@example.org');
+    expect((await fair.post(`/api/amaps/${porto}/managers`).send({ email: 'ana@example.org' })).status).toBe(201);
+    expect(await managers(fair)).toEqual([expect.objectContaining({ id: ana, official: true })]);
+    expect((await fair.post(`/api/amaps/${porto}/managers`).send({ email: 'ana@example.org' })).body.error.code).toBe('ALREADY_MANAGER');
   });
 });

@@ -53,6 +53,8 @@ export interface SubscriptionRepository {
 // Which CoProducer (membership of one AMAP) a signed-in person is (task T6).
 export interface CoProducerDirectory {
   findCoProducer(personId: string, amapId: string): Promise<{ id: string; name: string } | undefined>;
+  // also one who left the AMAP (T7 review)
+  findMembership(personId: string, amapId: string): Promise<{ id: string; name: string; left: boolean } | undefined>;
 }
 
 export interface SubscriptionInput {
@@ -174,7 +176,7 @@ export class SubscriptionService {
   // AC6: the signed-in co-producer's own subscriptions in a period.
   async mine(personId: string, periodId: string): Promise<Subscription[]> {
     const period = await this.requirePeriod(periodId);
-    const coProducer = await this.coProducers.findCoProducer(personId, period.amapId);
+    const coProducer = await this.coProducers.findMembership(personId, period.amapId); // T7: also after leaving
     if (!coProducer) throw notACoProducer();
     return (await this.subscriptions.listByPeriod(period.id)).filter((s) => s.coProducer.id === coProducer.id);
   }
@@ -202,7 +204,7 @@ export class SubscriptionService {
   // AC7: the co-producer changes the lines or the payment option until the subscription's first delivery; once
   // something is paid, the new total cannot be less than that (review D1).
   async change(personId: string, id: string, input: SubscriptionInput): Promise<Subscription> {
-    const { current, period } = await this.requireOwn(personId, id);
+    const { current, period } = await this.requireOwnAsMember(personId, id);
     if (input.periodOfferId !== undefined && input.periodOfferId !== current.periodOfferId) {
       throw invalid('INVALID_FIELD', 'periodOfferId cannot be changed: subscribe to the other offer instead');
     }
@@ -218,7 +220,7 @@ export class SubscriptionService {
 
   // AC7: the co-producer cancels a subscription until its first delivery.
   async cancel(personId: string, id: string): Promise<void> {
-    const { current, period } = await this.requireOwn(personId, id);
+    const { current, period } = await this.requireOwnAsMember(personId, id);
     this.requireBeforeDeadline(period);
     this.requireNotStarted(period, current);
     if ((await this.paidOrPending(current.id)) > 0) throw alreadyPaid();
@@ -298,9 +300,20 @@ export class SubscriptionService {
     const current = await this.subscriptions.find(id);
     if (!current) throw notFound('Subscription');
     const period = await this.requirePeriod(current.periodId);
-    const coProducer = await this.coProducers.findCoProducer(personId, period.amapId);
+    const coProducer = await this.coProducers.findMembership(personId, period.amapId);
     if (!coProducer || coProducer.id !== current.coProducer.id) throw notFound('Subscription');
-    return { current, period };
+    return { current, period, left: coProducer.left };
+  }
+
+  // T7 review: changing anything needs the person to still be in the AMAP.
+  private async requireOwnAsMember(personId: string, id: string) {
+    const own = await this.requireOwn(personId, id);
+    if (own.left) throw new DomainError(409, 'LEFT_AMAP', 'you left this AMAP: you can see and pay, not change');
+    return own;
+  }
+
+  async ownAsMember(personId: string, id: string): Promise<Subscription> {
+    return (await this.requireOwnAsMember(personId, id)).current;
   }
 
   // FR-17 (Bruno, 10/12): after the period's subscription deadline nobody subscribes, changes or cancels, so the

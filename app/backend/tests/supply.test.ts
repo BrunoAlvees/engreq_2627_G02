@@ -131,13 +131,13 @@ describe('P6 supplies: a producer supplies several AMAPs, and is active or not i
     const producerId = await newProducer('BioGoods');
     const first = await amapSide(amapId, producerId, { status: 'INVITED' });
     expect(first.status).toBe(201);
-    expect(first.body).toEqual({ producerId, amapId, status: 'INVITED', active: false, application: null });
+    expect(first.body).toEqual({ producerId, amapId, status: 'INVITED', active: false, application: null, rejectionReason: null, rejectedAt: null });
     const accepted = await farmSide(amapId, producerId, { status: 'ACTIVE' });
     expect(accepted.status).toBe(200);
     expect(accepted.body).toMatchObject({ status: 'ACTIVE', active: true });
     const again = await amapSide(amapId, producerId, { status: 'INACTIVE' });
     expect(again.status).toBe(200);
-    expect(again.body).toEqual({ producerId, amapId, status: 'INACTIVE', active: false, application: null });
+    expect(again.body).toEqual({ producerId, amapId, status: 'INACTIVE', active: false, application: null, rejectionReason: null, rejectedAt: null });
     expect((await request(app).get(`/api/amaps/${amapId}/producers`)).body).toHaveLength(1);
   });
 
@@ -150,8 +150,8 @@ describe('P6 supplies: a producer supplies several AMAPs, and is active or not i
 
     const producers = (await request(app).get(`/api/amaps/${amapId}/producers`)).body;
     expect(producers).toEqual([
-      { producer: { id: bio, name: 'BioGoods', email: null, photoUrl: null }, status: 'INACTIVE', active: false, application: null, peopleWithAccount: 0 },
-      { producer: { id: serrinha, name: 'Quinta da Serrinha', email: 'serrinha@example.org', photoUrl: null }, status: 'ACTIVE', active: true, application: null, peopleWithAccount: 0 },
+      { producer: { id: bio, name: 'BioGoods', email: null, photoUrl: null }, status: 'INACTIVE', active: false, application: null, peopleWithAccount: 0, rejectionReason: null, rejectedAt: null },
+      { producer: { id: serrinha, name: 'Quinta da Serrinha', email: 'serrinha@example.org', photoUrl: null }, status: 'ACTIVE', active: true, application: null, peopleWithAccount: 0, rejectionReason: null, rejectedAt: null },
     ]);
     const amaps = (await request(app).get(`/api/producers/${serrinha}/amaps`)).body;
     expect(amaps.map((a: { amap: { name: string } }) => a.amap.name)).toEqual(['AMAP Braga', 'AMAP Porto']);
